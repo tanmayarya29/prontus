@@ -24,3 +24,6 @@ code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywher
 table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--line);vertical-align:top}
 footer{margin:56px 0 32px;padding-top:16px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+.more{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 12px}
+details{border-bottom:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600}

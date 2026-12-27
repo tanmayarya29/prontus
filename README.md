@@ -1,7 +1,7 @@
 <p align="center"><img src="docs/icon.png" width="120" alt=""></p>
 <h1 align="center">Prontus</h1>
 <p align="center"><b>Say it, and your Mac does it.</b> Open source, offline first, in English, Hindi and Hinglish.</p>
-<p align="center"><a href="https://tanmayarya29.github.io/prontus/">Website</a> · <a href="https://tanmayarya29.github.io/prontus/download.html">Download</a> · <a href="https://tanmayarya29.github.io/prontus/guide.html">Guide</a></p>
+<p align="center"><a href="https://tanmayarya29.github.io/prontus/">Website</a> · <a href="https://tanmayarya29.github.io/prontus/download.html">Download</a> · <a href="https://tanmayarya29.github.io/prontus/guide.html">Guide</a> · <a href="https://tanmayarya29.github.io/prontus/skydive-alternative.html">Skydive alternative</a> · <a href="https://tanmayarya29.github.io/prontus/offline-voice-control-mac.html">Offline voice control</a> · <a href="https://tanmayarya29.github.io/prontus/hindi-voice-control-mac.html">Hindi and Hinglish</a></p>
 <p align="center">
   <a href="https://github.com/tanmayarya29/prontus/actions/workflows/ci.yml"><img src="https://github.com/tanmayarya29/prontus/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0b7a77" alt="Apache 2.0"></a>
