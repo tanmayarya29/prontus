@@ -35,6 +35,13 @@ FEATURES = [
 ]
 
 
+def shot(name: str, words: str, alt: str) -> str:
+    """A picture of the app from docs/shots, with a line under it."""
+    head = (ROOT / "docs" / "shots" / f"{name}.png").read_bytes()[16:24]  # where a PNG keeps its size
+    wide, high = int.from_bytes(head[:4], "big"), int.from_bytes(head[4:], "big")
+    return f'<figure><img src="shots/{name}.png" width="{wide}" height="{high}" loading="lazy" alt="{alt}"><figcaption>{words}</figcaption></figure>'
+
+
 # the pages that answer one search each, linked from every footer
 PAGES = [
     ("skydive-alternative.html", "Open source Skydive alternative"),
@@ -63,8 +70,8 @@ def page(name: str, title: str, about: str, body: str, data: dict | None = None,
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><meta name="description" content="{about}"><link rel="canonical" href="{address}">
 <meta property="og:type" content="website"><meta property="og:site_name" content="Prontus"><meta property="og:title" content="{title}"><meta property="og:description" content="{about}">
-<meta property="og:url" content="{address}"><meta property="og:image" content="{URL}window.png">
-<meta property="og:image:width" content="1880"><meta property="og:image:height" content="1320">
+<meta property="og:url" content="{address}"><meta property="og:image" content="{URL}shots/social.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Prontus: say it, and your Mac does it">
 <meta name="twitter:card" content="summary_large_image"><link rel="icon" href="icon.png"><link rel="stylesheet" href="style.css">{ld}
 {proof}
 </head><body><div class="wrap">
@@ -81,6 +88,7 @@ def build() -> None:
     OUT.mkdir(parents=True)
     for f in (ROOT / "site" / "style.css", ROOT / "docs" / "icon.png", ROOT / "docs" / "window.png"):
         shutil.copy(f, OUT / f.name)
+    shutil.copytree(ROOT / "docs" / "shots", OUT / "shots", ignore=shutil.ignore_patterns("frames"))
 
     cards = "".join(f'<div class="card">{icon(p)}<h3>{t}</h3><p>{d}</p></div>' for p, t, d in FEATURES)
     page("index.html", "Prontus: open source, offline voice control for Mac in Hindi and English",
@@ -89,7 +97,13 @@ def build() -> None:
 <p class="lead">Prontus is an open source voice assistant for Mac. It works offline first, understands English, Hindi and Hinglish,
 and handles most everyday commands without calling any model.</p>
 <p><a class="button" href="download.html">Download</a><a class="button quiet" href="guide.html">Read the guide</a></p>
-<img class="shot" src="window.png" width="1880" height="1320" alt="The Prontus main window with a request box and recent requests">
+<picture><source media="(prefers-color-scheme:dark)" srcset="shots/window-home-dark.png">
+<img class="shot" src="shots/window-home.png" width="1600" height="1161" alt="The Prontus main window with a request box, suggestions and recent requests in English and Hinglish"></picture>
+<h2>See it</h2>
+<picture><source media="(prefers-reduced-motion:reduce)" srcset="shots/question.png">
+<img class="shot" src="shots/demo.gif" width="960" height="640" loading="lazy" alt="Prontus hears youtube pe lofi chalao, ticks off a plan and shows a table of prices, then asks before it clicks Buy now"></picture>
+<div class="shots">{shot("question", "Asks before it buys", "A card asks: Click Buy now? The buttons are Don't and Do it")}{shot("card-table", "Shows answers as cards", "A card with a table of three shoes, their prices and whether they are in stock")}</div>
+<p class="note">Pictures of the real app on a pretend Mac, with made-up data. The film is shortened, so it says nothing about speed.</p>
 <h2>What makes it different</h2><div class="cards">{cards}</div>
 <h2>An open source Skydive alternative</h2>
 <p>ChatGPT Skydive sends your screen to the cloud. Prontus keeps plain commands on your Mac. Skydive is stronger on long visual work;
@@ -97,7 +111,7 @@ Prontus is free, can run offline and is built for Hindi and Hinglish. <a href="s
 <h2>Read more</h2><ul><li><a href="offline-voice-control-mac.html">What works offline</a></li>
 <li><a href="hindi-voice-control-mac.html">Commands in Hindi and Hinglish</a></li><li><a href="claude-code-mac-control.html">Let Claude Code use your Mac</a></li></ul>""",
          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Prontus", "applicationCategory": "UtilitiesApplication",
-          "operatingSystem": "macOS", "softwareVersion": "0.1.0", "screenshot": URL + "window.png", "sameAs": [REPO],
+          "operatingSystem": "macOS", "softwareVersion": "0.1.0", "screenshot": URL + "shots/window-home.png", "sameAs": [REPO],
           "description": "Open source, offline first voice and text control for the Mac in English, Hindi and Hinglish.",
           "featureList": ["Voice control for Mac apps", "Works offline", "Hindi and Hinglish commands", "Local models", "MCP server for AI coding agents"], "url": URL, "downloadUrl": URL + "download.html",
           "license": "https://www.apache.org/licenses/LICENSE-2.0", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}})
@@ -132,6 +146,7 @@ System Settings, Privacy &amp; Security, Accessibility.</p>
 <tr><th>Runs offline</th><td>no</td><td>yes</td></tr>
 <tr><th>Price</th><td>from $100 a month (19 December 2026)</td><td>free, plus any model you pay for</td></tr>
 <tr><th>Systems</th><td>macOS, Windows</td><td>macOS</td></tr></tbody></table></div>
+{shot("question", "Prontus stops and asks before it buys something", "A card over the Prontus bar asks: Click Buy now? The buttons are Don't and Do it")}
 <h2>Pick Skydive if</h2><p>You want long jobs on visual apps done for you, or you use Windows.</p>
 <h2>Pick Prontus if</h2><p>You want quick everyday commands, your screen to stay on your Mac, Hindi or Hinglish, or code you can read and change.
 It is version 0.1, so expect rough edges.</p>
@@ -143,6 +158,7 @@ It is version 0.1, so expect rough edges.</p>
 <p class="lead">Set <code>offline = true</code> and no model or helper outside your Mac sees anything.</p>
 <h2>What stays on your Mac</h2><ul><li>Opening apps, clicking by name, typing, scrolling and sound, handled by plain code</li><li>Speech recognition</li>
 <li>Harder requests, answered by a model running in Ollama</li><li>Your history, memory and settings, in <code>~/.prontus</code></li></ul>
+""" + shot("window-models", "Choose a model that runs on your Mac. With nobody to help, everything stays there", "The Models page of Prontus with a local model in use and help from outside set to nobody") + """
 <h2>What still goes online</h2><p>What you ask for from the internet, such as a web search, the weather or a speed test. Screen sharing is separate and optional:
 while it is on, your voice and pictures of the front window go to Google.</p>
 <h2>What to download</h2><p>3 to 9 GB for a local model, about 650 MB for speech, and 840 MB more for a second speech model that checks every phrase.</p>
@@ -154,6 +170,7 @@ while it is on, your voice and pictures of the front window go to Google.</p>
          "Talk to your Mac in Hindi, Hinglish or English. Example commands such as awaaz kam karo and youtube pe lofi chalao, free and open source.",
          """<h1>Hindi and Hinglish voice control for Mac</h1>
 <p class="lead">Talk the way you normally do. Prontus understands Hindi and English mixed in one sentence.</p>
+""" + shot("icon", "Asked in Hinglish, answered in Hinglish", "The small Prontus icon with a tick, beside the request youtube pe lofi chalao and the answer YouTube pe lofi dhundh diya") + """
 <h2>Things to say</h2><div class="table"><table><thead><tr><th>Say</th><th>What happens</th></tr></thead><tbody>
 <tr><td>awaaz kam karo</td><td>turns the volume down</td></tr>
 <tr><td>youtube pe lofi chalao</td><td>plays lofi on YouTube</td></tr>
@@ -162,6 +179,7 @@ while it is on, your voice and pictures of the front window go to Google.</p>
 <tr><td>neeche scroll karo</td><td>scrolls down</td></tr>
 <tr><td>chrome mat kholo</td><td>does not open Chrome</td></tr>
 <tr><td>is page pe refund ke baare mein kya likha hai</td><td>tells you what the page says about refunds</td></tr></tbody></table></div>
+""" + shot("card-day", "\u201caaj ka plan kya hai\u201d", "The request aaj ka plan kya hai in the Prontus bar, and a card with four calendar entries") + """
 <p>If it mishears you, set the language with <code>prontus language hindi</code> and teach it your voice by saying "learn my voice".</p>
 <p><a class="button" href="download.html">Download Prontus</a><a class="button quiet" href="guide.html">All commands and settings</a></p>""",
          questions=(("Is there a free Hindi voice assistant for Mac?", "Prontus is free and open source, and takes commands in Hindi, Hinglish and English."),
