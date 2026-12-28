@@ -122,9 +122,9 @@ def build() -> None:
 
     cards = "".join(f'<div class="card">{icon(p)}<h3>{t}</h3><p>{d}</p></div>' for p, t, d in FEATURES)
     say = "".join(f"<li><q>{words}</q><span>{does}</span></li>" for words, does in SAY)
-    page("index.html", "Prontus: open source, offline voice control for Mac in Hindi and English",
-         "A free, open source voice and text assistant that controls your Mac. Offline first. An open source alternative to Skydive.",
-         f"""<div class="hero"><h1>Say it, and your Mac does it.</h1>
+    page("index.html", "Prontus: open source, offline voice control for Mac",
+         "A free, open source voice and text assistant for Mac, offline first, in English, Hindi and Hinglish. An alternative to ChatGPT Skydive.",
+         f"""<div class="hero"><h1><span class="kicker">Offline voice control for Mac</span> Say it, and your Mac does it.</h1>
 <p class="lead">A free voice assistant for your Mac. It opens, types, searches and clicks for you, works offline, and understands
 English, Hindi and Hinglish.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="#see">See it work</a></p>
@@ -159,7 +159,8 @@ run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names 
           "featureList": ["Voice control for Mac apps", "Works offline", "Hindi and Hinglish commands", "Local models", "MCP server for AI coding agents"], "url": URL, "downloadUrl": URL + "download.html",
           "license": "https://www.apache.org/licenses/LICENSE-2.0", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}})
 
-    page("download.html", "Download Prontus for Mac", "Install Prontus, the free open source voice assistant for Mac, with two commands.",
+    page("download.html", "Download Prontus: free voice control for Mac",
+         "Download Prontus, the free, open source voice assistant for Mac. Get the latest release or install it with git. For Apple Silicon.",
          f"""<h1>Download Prontus</h1>
 <p class="lead">Free. There is no signed app yet, so you run a short installer in Terminal.</p>
 <p><a class="button" href="{REPO}/releases/latest">Download the latest release</a></p>
@@ -181,7 +182,7 @@ System Settings, Privacy &amp; Security, Accessibility.</p>
          "How to install Prontus, what to say in English, Hindi or Hinglish, how to choose a model, and how to fix problems.", body)
 
     page("skydive-alternative.html", "Open source Skydive alternative for Mac: Prontus",
-         "Prontus is a free, open source alternative to ChatGPT Skydive for Mac. It runs offline and speaks Hindi. An honest side by side, including where Skydive is better.",
+         "A free, open source alternative to ChatGPT Skydive for Mac that runs offline and speaks Hindi. An honest side by side, including where Skydive is better.",
          f"""<h1>An open source Skydive alternative for Mac</h1>
 <p class="lead">Prontus is free, open source voice control that keeps everyday commands on your Mac. Skydive is stronger at long visual work, so here is both sides.</p>
 <div class="table"><table><thead><tr><th></th><th>Skydive</th><th>Prontus</th></tr></thead><tbody>
