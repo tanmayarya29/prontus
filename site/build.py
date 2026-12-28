@@ -71,7 +71,7 @@ def page(name: str, title: str, about: str, body: str, data: dict | None = None,
 <nav aria-label="Main"><a class="home" href="./"><img src="icon.png" width="28" height="28" alt="">Prontus</a>
 <a href="download.html">Download</a><a href="guide.html">Guide</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contribute</a><a href="{REPO}">GitHub</a></nav>
 <main>{body}</main>
-<footer><p class="more">{more}</p>Prontus is open source under Apache-2.0. Version 0.1, early. Not affiliated with OpenAI or Anthropic.</footer>
+<footer><p class="more">{more}</p>Prontus is open source under Apache-2.0. Version 0.1, early. Not affiliated with OpenAI or Anthropic.<p><a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="28"></a></p></footer>
 </div></body></html>
 """, encoding="utf-8")
 
