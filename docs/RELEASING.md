@@ -3,7 +3,8 @@
 1. Set the new version in `pyproject.toml`, `src/prontus/__init__.py` and
    `integrations/claude-plugin/.claude-plugin/plugin.json`.
 2. Add a `## <version>` section to `CHANGELOG.md`. It becomes the release notes.
-3. Merge to `main`, then tag that commit: `git tag v<version> && git push origin v<version>`.
+3. Merge to `main`, then either tag that commit (`git tag v<version> && git push origin v<version>`), or on GitHub draft
+   a new release, create the tag `v<version>` on `main` there and publish it. The workflow fills in the files and notes.
 
 The tag starts `.github/workflows/release.yml`. It runs the tests, builds the Mac download and the wheel, installs both on
 a real Mac, and only then creates the GitHub release with checksums and a build attestation
