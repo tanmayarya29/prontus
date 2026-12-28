@@ -115,7 +115,68 @@ def shoot(bar: Bar, engine: Engine) -> None:
     space = NSScreen.screens()[0].frame().size
     left, low = (space.width - 600) / 2, 260.0
 
+    # the wide bar with its cards
+    _main(lambda: bar.show(keyboard=False))
+    _main(lambda: bar.panel.setHasShadow_(False))
+    _main(lambda: bar.panel.setFrameOrigin_((left, low)))
+    _main(bar._mood)
+    stage = (left - 60, space.height - low - 420, 720, 480)
+    time.sleep(1.2)
+    studio.take("bar", bar.panel)
+
+    def fill(text: str) -> None:
+        bar.field.setStringValue_(text)
+        if editor := bar.field.currentEditor():
+            editor.setSelectedRange_((len(text), 0))  # the cursor at the end, as after typing
+
+    def write(text: str, scene: str) -> None:
+        for n in range(3, len(text) + 3, 3):
+            _main(lambda n=n: fill(text[:n]))
+            time.sleep(0.05)
+            studio.region(f"frames/{scene}-{n:02d}", *stage)
+
+    write("compare these shoes in a table", "plan")
+    parts = ["Open the shop's page", "Read the prices of three shoes", "Put them in a table"]
+    _main(lambda: bar._mood("working"))
+    for at in range(len(parts) + 1):
+        _main(lambda at=at: bar._card(cards.plan(parts, at), None))
+        time.sleep(3 if at == 0 else 0.6)
+        studio.region(f"frames/plan-{40 + at}", *stage)
+        if at == 1:
+            _main(lambda: bar._mood("thinking"))
+            time.sleep(0.5)
+            studio.take("card-plan", bar.panel, bar._pane.panel)
+            _main(lambda: bar._mood("working"))
+    _main(lambda: bar._mood("done"))
+    table = cards.clean({"kind": "table", "title": "Running shoes", "sub": "From the page in front", "head": ["Shoe", "Price", "In stock"],
+                         "rows": [["Blue runner", "Rs 2,499", "Yes"], ["Red runner", "Rs 1,899", "Yes"], ["Black sandal", "Rs 799", "No"]]})
+    _main(lambda: bar._card(table, None))
+    time.sleep(1)
+    studio.region("frames/plan-50", *stage)
+    time.sleep(1.6)
+    studio.take("card-table", bar.panel, bar._pane.panel)
+    day = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
+    events = [(day + timedelta(minutes=a), day + timedelta(minutes=a + b), what, False) for a, b, what in (
+        (0, 30, "Team stand-up"), (180, 60, "Lunch with Priya"), (300, 45, "Design review"), (510, 60, "Badminton"))]
+    _main(lambda: fill("aaj ka plan kya hai"))
+    _main(lambda: bar._card(cards.agenda(events, 0, day - timedelta(hours=1)), None))
+    time.sleep(1.5)
+    studio.take("card-day", bar.panel, bar._pane.panel)
+    _main(bar._pane.hide)
+
+    # a step that needs a yes: the real gate stops it, and the real card asks
+    engine.backend.front = engine.backend._apps["Shop"]
+    write("click Buy now", "ask")
+    _main(lambda: bar.ask("click Buy now"))
+    time.sleep(1.6)
+    studio.region("frames/ask-50", *stage)
+    studio.take("question", bar.panel, bar.card)
+    _main(lambda: bar.settle(False))
+    time.sleep(2.5)
+    _main(lambda: bar._reply(""))
+
     # the small icon: what it hears, what it does, and that it is done
+    engine.backend.front = engine.backend._apps["Editor"]
     _main(lambda: bar.resize("mini"))
     _main(lambda: bar.orb.setFrameOrigin_((space.width / 2 + 90, space.height / 2 - 30)))
     still = (space.width / 2 - 240, space.height / 2 - 160, 480, 320)
@@ -134,62 +195,7 @@ def shoot(bar: Bar, engine: Engine) -> None:
         studio.region(f"frames/voice-{10 + n}", *still)
     time.sleep(1)
     _main(bar.caption.hide)
-
-    # the wide bar with its cards
-    _main(lambda: bar.show(keyboard=False))
-    _main(lambda: bar.panel.setHasShadow_(False))
-    _main(lambda: bar.panel.setFrameOrigin_((left, low)))
-    _main(bar._mood)
-    stage = (left - 60, space.height - low - 420, 720, 480)
-    time.sleep(1.2)
-    studio.take("bar", bar.panel)
-
-    def write(text: str, scene: str) -> None:
-        for n in range(3, len(text) + 3, 3):
-            _main(lambda n=n: bar.field.setStringValue_(text[:n]))
-            time.sleep(0.05)
-            studio.region(f"frames/{scene}-{n:02d}", *stage)
-
-    write("compare these shoes in a table", "plan")
-    parts = ["Open the shop's page", "Read the prices of three shoes", "Put them in a table"]
-    _main(lambda: bar._mood("working"))
-    for at in range(len(parts) + 1):
-        _main(lambda at=at: bar._card(cards.plan(parts, at), None))
-        time.sleep(1.6 if at == 0 else 0.6)
-        studio.region(f"frames/plan-{40 + at}", *stage)
-        if at == 1:
-            _main(lambda: bar._mood("thinking"))
-            time.sleep(0.5)
-            studio.take("card-plan", bar.panel, bar._pane.panel)
-            _main(lambda: bar._mood("working"))
-    _main(lambda: bar._mood("done"))
-    table = cards.clean({"kind": "table", "title": "Running shoes", "sub": "From the page in front", "head": ["Shoe", "Price", "In stock"],
-                         "rows": [["Blue runner", "Rs 2,499", "Yes"], ["Red runner", "Rs 1,899", "Yes"], ["Black sandal", "Rs 799", "No"]]})
-    _main(lambda: bar._card(table, None))
-    time.sleep(1)
-    studio.region("frames/plan-50", *stage)
-    time.sleep(1.6)
-    studio.take("card-table", bar.panel, bar._pane.panel)
-    day = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
-    events = [(day + timedelta(minutes=a), day + timedelta(minutes=a + b), what, False) for a, b, what in (
-        (0, 30, "Team stand-up"), (180, 60, "Lunch with Priya"), (300, 45, "Design review"), (510, 60, "Badminton"))]
-    _main(lambda: bar.field.setStringValue_("aaj ka plan kya hai"))
-    _main(lambda: bar._card(cards.agenda(events, 0, day - timedelta(hours=1)), None))
-    time.sleep(1.5)
-    studio.take("card-day", bar.panel, bar._pane.panel)
-    _main(bar._pane.hide)
-
-    # a step that needs a yes: the real gate stops it, and the real card asks
-    engine.backend.front = engine.backend._apps["Shop"]
-    write("click Buy now", "ask")
-    _main(lambda: bar.ask("click Buy now"))
-    time.sleep(1.6)
-    studio.region("frames/ask-50", *stage)
-    studio.take("question", bar.panel, bar.card)
-    _main(lambda: bar.settle(False))
-    time.sleep(2.5)
-    _main(lambda: bar._reply(""))
-    _main(lambda: bar.panel.orderOut_(None))
+    _main(lambda: bar.orb.orderOut_(None))
 
     # the window
     engine.history.rows = kept
@@ -203,7 +209,7 @@ def shoot(bar: Bar, engine: Engine) -> None:
     for theme in ("light", "dark"):
         _main(lambda theme=theme: studio.light(theme))
         _main(lambda: win.makeKeyAndOrderFront_(None))
-        for page in ("home", "history", "models"):
+        for page in ("home", "history", "models") if theme == "light" else ("home",):
             _main(lambda page=page: bar._window.tell({"open": page}))
             time.sleep(1.5)
             studio.take(f"window-{page}" + ("-dark" if theme == "dark" else ""), win, room=40)
@@ -215,7 +221,7 @@ def main() -> None:
     set_up_mac()
     screen = sharp_screen()  # it is there for as long as we hold on to it
     (OUT / "frames").mkdir(parents=True, exist_ok=True)
-    cfg = config.Config(home=HOME, offline=True, model=MODEL, tray="wide", watch=False)
+    cfg = config.Config(home=HOME, offline=True, model=MODEL, tray="mini", watch=False)
     engine = Engine(exam.world(), skills=Skills(), history=History(HOME / "history.jsonl"), memory=Memory(HOME / "memory.md"), machine=exam.MACHINE,
                     me=Me(name="Asha Rao", about="Designer in Pune. I mostly use Chrome, Slack and Figma.", wants="Keep answers short", sign="Thanks, Asha"))
     now = int(time.time())
