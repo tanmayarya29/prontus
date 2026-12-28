@@ -4,28 +4,10 @@ Creating virtual environment at: .venv
 Downloading rapidfuzz (1.3MiB)
  Downloaded rapidfuzz
       Built prontus @ file:///Users/runner/work/prontus/prontus
-Installed 14 packages in 11ms
+Installed 14 packages in 10ms
 sharp screen 0
 May see the screen: yes.
 screens [(1440.0, 900.0, 2.0), (1920.0, 1080.0, 1.0)]
-shot frames/voice-00 0 
-shot frames/voice-01 0 
-shot frames/voice-02 0 
-shot frames/voice-03 0 
-shot frames/voice-04 0 
-shot icon 0 
-shot frames/voice-10 0 
-shot frames/voice-11 0 
-shot frames/voice-12 0 
-shot frames/voice-13 0 
-shot frames/voice-14 0 
-shot frames/voice-15 0 
-shot frames/voice-16 0 
-shot frames/voice-17 0 
-shot frames/voice-18 0 
-shot frames/voice-19 0 
-shot frames/voice-20 0 
-shot frames/voice-21 0 
 shot bar 0 
 shot frames/plan-03 0 
 shot frames/plan-06 0 
@@ -52,10 +34,26 @@ shot frames/ask-12 0
 shot frames/ask-15 0 
 shot frames/ask-50 0 
 shot question 0 
+shot frames/voice-00 0 
+shot frames/voice-01 0 
+shot frames/voice-02 0 
+shot frames/voice-03 0 
+shot frames/voice-04 0 
+shot icon 0 
+shot frames/voice-10 0 
+shot frames/voice-11 0 
+shot frames/voice-12 0 
+shot frames/voice-13 0 
+shot frames/voice-14 0 
+shot frames/voice-15 0 
+shot frames/voice-16 0 
+shot frames/voice-17 0 
+shot frames/voice-18 0 
+shot frames/voice-19 0 
+shot frames/voice-20 0 
+shot frames/voice-21 0 
 shot window-home 0 
 shot window-history 0 
 shot window-models 0 
 shot window-home-dark 0 
-shot window-history-dark 0 
-shot window-models-dark 0 
 done
