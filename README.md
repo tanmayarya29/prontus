@@ -8,7 +8,7 @@
   <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
-![The main window](docs/window.png)
+![The main window, with a request box and recent requests in English and Hinglish](docs/shots/window-home.png)
 
 ## See it
 <p align="center"><img src="docs/shots/demo.gif" width="760" alt="Prontus hears “youtube pe lofi chalao” and says it is done, ticks off a plan and shows a table of prices, then asks before it clicks Buy now"></p>
@@ -19,7 +19,7 @@
 | **Your day, asked in Hinglish** | **Dark mode** |
 | ![The request aaj ka plan kya hai, and a card with four calendar entries](docs/shots/card-day.png) | ![The main window in dark mode](docs/shots/window-home-dark.png) |
 
-These are pictures of the real app, taken by [a workflow](.github/workflows/shots.yml) on a pretend Mac with made-up data. The film is shortened, so it says nothing about speed.
+These are pictures of the real app, taken by [a workflow](.github/workflows/shots.yml) on a pretend Mac with made-up data; the cards and the plan are examples, not a model's answers. The film is shortened, so it says nothing about speed.
 
 > "open Notes and type buy milk" · "awaaz kam karo" · "youtube pe lofi chalao" · "reply that Friday works" · "is page pe refund ke baare mein kya likha hai"
 

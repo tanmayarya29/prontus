@@ -103,7 +103,7 @@ and handles most everyday commands without calling any model.</p>
 <picture><source media="(prefers-reduced-motion:reduce)" srcset="shots/question.png">
 <img class="shot" src="shots/demo.gif" width="960" height="640" loading="lazy" alt="Prontus hears youtube pe lofi chalao, ticks off a plan and shows a table of prices, then asks before it clicks Buy now"></picture>
 <div class="shots">{shot("question", "Asks before it buys", "A card asks: Click Buy now? The buttons are Don't and Do it")}{shot("card-table", "Shows answers as cards", "A card with a table of three shoes, their prices and whether they are in stock")}</div>
-<p class="note">Pictures of the real app on a pretend Mac, with made-up data. The film is shortened, so it says nothing about speed.</p>
+<p class="note">Pictures of the real app on a pretend Mac, with made-up data; the cards and the plan are examples. The film is shortened, so it says nothing about speed.</p>
 <h2>What makes it different</h2><div class="cards">{cards}</div>
 <h2>An open source Skydive alternative</h2>
 <p>ChatGPT Skydive sends your screen to the cloud. Prontus keeps plain commands on your Mac. Skydive is stronger on long visual work;
