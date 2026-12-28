@@ -1,0 +1,31 @@
+# Takes the pictures in docs/shots on a real Mac and commits them to the branch it runs on. Only for branches of this repository named
+# shots/..., or by hand: never for a pull request, because it may write. What it runs is the code of that branch and nothing else.
+name: Screenshots
+on:
+  push:
+    branches: ["shots/**"]
+    paths: [tests/shots.py, .github/workflows/shots.yml, src/prontus/**]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: shots-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  take:
+    if: github.repository == 'tanmayarya29/prontus' && startsWith(github.ref, 'refs/heads/shots/')
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --python 3.13 python tests/shots.py docs/shots 2>&1 | tee docs/shots-log.txt
+        timeout-minutes: 5
+      - name: Commit the pictures
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/shots docs/shots-log.txt
+          git diff --cached --quiet || { git commit -m "Pictures of the app, taken on a Mac runner"; git push origin "HEAD:refs/heads/$BRANCH"; }
