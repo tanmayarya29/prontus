@@ -193,7 +193,9 @@ while it is on, your voice and pictures of the front window go to Google.</p>
                                   + f"- [Source code]({REPO})\n")
 
     today = datetime.date.today().isoformat()
-    urls = "".join(f"<url><loc>{URL}{p}</loc><lastmod>{today}</lastmod></url>" for p in ("", "download.html", "guide.html", *(n for n, _ in PAGES)))
+    names = ("", "download.html", "guide.html", *(n for n, _ in PAGES))
+    urls = "".join(f"<url><loc>{URL}{p}</loc><lastmod>{today}</lastmod></url>" for p in names)
+    (OUT / "sitemap.txt").write_text("".join(f"{URL}{p}\n" for p in names))  # for when Search Console cannot read the XML one
     (OUT / "sitemap.xml").write_text(f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>')
 
 
