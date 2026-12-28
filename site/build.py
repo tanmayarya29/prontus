@@ -42,6 +42,36 @@ def shot(name: str, words: str, alt: str) -> str:
     return f'<figure><img src="shots/{name}.png" width="{wide}" height="{high}" loading="lazy" alt="{alt}"><figcaption>{words}</figcaption></figure>'
 
 
+# what people say, and what happens: the home page shows these
+SAY = [
+    ("open Notes and type buy milk", "Opens Notes and types it"),
+    ("awaaz kam karo", "Turns the volume down"),
+    ("youtube pe lofi chalao", "Plays lofi on YouTube"),
+    ("set a timer for 10 minutes", "Starts a live timer"),
+    ("aaj ka plan kya hai", "Shows your day as a card"),
+    ("reply that Friday works", "Writes the reply, and asks before anything you did not tell it to send"),
+]
+
+# question, Prontus, Skydive, Apple Voice Control. Skydive as of 19 December 2026 (docs/RESEARCH.md).
+COMPARE = [
+    ("Price", "Free. A paid model is your choice", "From $100 a month", "Free, built into macOS"),
+    ("How you ask", "In your own words", "In your own words", "Voice Control commands"),
+    ("Everyday commands", "No model, on your Mac", "Cloud model", "Built into macOS"),
+    ("Hindi and Hinglish", "Built for it", "Not tested by us", "Not tested by us"),
+    ("Long visual jobs", "Weak", "Strong", "You direct each step"),
+    ("Code you can read", "Yes, Apache-2.0", "No", "No"),
+    ("Systems", "macOS on Apple Silicon", "macOS, Windows", "macOS"),
+]
+
+
+def compare() -> str:
+    names = ("Prontus", "Skydive", "Apple Voice Control")
+    head = "".join(f'<th scope="col">{n}</th>' for n in names)
+    rows = "".join(f'<tr><th scope="row">{q}</th>' + "".join(f'<td data-label="{n}">{v}</td>' for n, v in zip(names, values, strict=True)) + "</tr>"
+                   for q, *values in COMPARE)
+    return f'<div class="table"><table class="compare"><thead><tr><th></th>{head}</tr></thead><tbody>{rows}</tbody></table></div>'
+
+
 # the pages that answer one search each, linked from every footer
 PAGES = [
     ("skydive-alternative.html", "Open source Skydive alternative"),
@@ -91,23 +121,36 @@ def build() -> None:
     shutil.copytree(ROOT / "docs" / "shots", OUT / "shots", ignore=shutil.ignore_patterns("frames"))
 
     cards = "".join(f'<div class="card">{icon(p)}<h3>{t}</h3><p>{d}</p></div>' for p, t, d in FEATURES)
+    say = "".join(f"<li><q>{words}</q><span>{does}</span></li>" for words, does in SAY)
     page("index.html", "Prontus: open source, offline voice control for Mac in Hindi and English",
          "A free, open source voice and text assistant that controls your Mac. Offline first. An open source alternative to Skydive.",
-         f"""<h1>Say it, and your Mac does it.</h1>
-<p class="lead">Prontus is an open source voice assistant for Mac. It works offline first, understands English, Hindi and Hinglish,
-and handles most everyday commands without calling any model.</p>
-<p><a class="button" href="download.html">Download</a><a class="button quiet" href="guide.html">Read the guide</a></p>
+         f"""<div class="hero"><h1>Say it, and your Mac does it.</h1>
+<p class="lead">A free voice assistant for your Mac. It opens, types, searches and clicks for you, works offline, and understands
+English, Hindi and Hinglish.</p>
+<p><a class="button" href="download.html">Download free</a><a class="button quiet" href="#see">See it work</a></p>
+<ul class="facts"><li>No subscription</li><li>Everyday commands stay on your Mac</li><li>Asks before risky steps</li><li>Apple Silicon</li></ul></div>
 <picture><source media="(prefers-color-scheme:dark)" srcset="shots/window-home-dark.png">
 <img class="shot" src="shots/window-home.png" width="1600" height="1161" alt="The Prontus main window with a request box, suggestions and recent requests in English and Hinglish"></picture>
-<h2>See it</h2>
-<picture><source media="(prefers-reduced-motion:reduce)" srcset="shots/question.png">
+<h2>Just say it</h2><ul class="say">{say}</ul>
+<h2 id="see">See it work</h2>
+<picture><source media="(prefers-reduced-motion:reduce)" srcset="shots/card-day.png">
 <img class="shot" src="shots/demo.gif" width="960" height="640" loading="lazy" alt="Prontus hears youtube pe lofi chalao, ticks off a plan and shows a table of prices, then asks before it clicks Buy now"></picture>
 <div class="shots">{shot("question", "Asks before it buys", "A card asks: Click Buy now? The buttons are Don't and Do it")}{shot("card-table", "Shows answers as cards", "A card with a table of three shoes, their prices and whether they are in stock")}</div>
 <p class="note">Pictures of the real app on a pretend Mac, with made-up data; the cards and the plan are examples. The film is shortened, so it says nothing about speed.</p>
+<h2>Start in three steps</h2>
+<ol class="steps"><li><b>Get it</b><pre><code>git clone {REPO}
+cd prontus
+./install.sh</code></pre></li><li><b>Allow it</b><p>Switch on Prontus where macOS asks. The installer asks before each download.</p></li>
+<li><b>Talk to it</b><p>Press Control-Option-Space and say "open Notes and type hello".</p></li></ol>
 <h2>What makes it different</h2><div class="cards">{cards}</div>
-<h2>An open source Skydive alternative</h2>
-<p>ChatGPT Skydive sends your screen to the cloud. Prontus keeps plain commands on your Mac. Skydive is stronger on long visual work;
-Prontus is free, can run offline and is built for Hindi and Hinglish. <a href="skydive-alternative.html">Prontus and Skydive, side by side</a>.</p>
+<h2 id="compare">How it compares</h2>{compare()}
+<p class="note">Skydive's price and features as published on 19 December 2026; check them before you decide. Prontus and Skydive have not been
+run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names belong to their owners, who are not connected with Prontus.</p>
+<h2>Pick the right one</h2><ul><li><b>Prontus</b> for quick everyday commands, privacy, Hindi or Hinglish, and no subscription.</li>
+<li><b>Skydive</b> for long jobs in visual apps, or if you use Windows.</li>
+<li><b>Apple Voice Control</b> for full hands-free control of the Mac as an accessibility tool.</li></ul>
+<div class="end"><h2>Try it on your own Mac</h2><p>Free and open source. Version 0.1, early, so expect rough edges and tell us what it got wrong.</p>
+<p><a class="button" href="download.html">Download free</a><a class="button quiet" href="guide.html">Read the guide</a><a class="button quiet" href="{REPO}">GitHub</a></p></div>
 <h2>Read more</h2><ul><li><a href="offline-voice-control-mac.html">What works offline</a></li>
 <li><a href="hindi-voice-control-mac.html">Commands in Hindi and Hinglish</a></li><li><a href="claude-code-mac-control.html">Let Claude Code use your Mac</a></li></ul>""",
          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Prontus", "applicationCategory": "UtilitiesApplication",
