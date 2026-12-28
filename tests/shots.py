@@ -15,7 +15,7 @@ from pathlib import Path
 os.environ["PRONTUS_HOME"] = tempfile.mkdtemp()
 
 import Quartz  # noqa: E402
-from AppKit import NSApplication, NSAppearance, NSColor, NSMakeRect, NSScreen, NSWindow  # noqa: E402
+from AppKit import NSAppearance, NSApplication, NSColor, NSScreen, NSWindow  # noqa: E402
 from PyObjCTools import AppHelper  # noqa: E402
 
 from prontus import bar as bar_module  # noqa: E402
@@ -43,18 +43,39 @@ def set_up_mac() -> None:
     bar_module.trusted = lambda prompt=False: True
     bar_module.free_disk = lambda: 200.0
     models.installed = lambda *a, **k: {MODEL}
+    desk._ram = lambda: 16.0
 
 
-def sharpest() -> None:
-    """Two pixels to a point, if this screen can."""
-    screen = Quartz.CGMainDisplayID()
-    modes = Quartz.CGDisplayCopyAllDisplayModes(screen, {Quartz.kCGDisplayShowDuplicateLowResolutionModes: True}) or []
-    fine = [m for m in modes if Quartz.CGDisplayModeGetPixelWidth(m) == 2 * Quartz.CGDisplayModeGetWidth(m) and Quartz.CGDisplayModeGetWidth(m) >= 1024]
-    print("modes", sorted({(Quartz.CGDisplayModeGetWidth(m), Quartz.CGDisplayModeGetHeight(m), Quartz.CGDisplayModeGetPixelWidth(m)) for m in modes}), flush=True)
-    if fine:
-        best = min(fine, key=lambda m: abs(Quartz.CGDisplayModeGetWidth(m) - 1440))
-        print("set", Quartz.CGDisplaySetDisplayMode(screen, best, None), flush=True)
+def sharp_screen():
+    """A second, pretend screen with two pixels to a point, because the runner's own has one. Returns it, or None if macOS will not."""
+    try:
+        import objc
+
+        kind = {n: objc.lookUpClass(f"CGVirtualDisplay{n}") for n in ("", "Descriptor", "Settings", "Mode")}
+        about = kind["Descriptor"].alloc().init()
+        about.setName_("Studio")
+        about.setMaxPixelsWide_(2880)
+        about.setMaxPixelsHigh_(1800)
+        about.setSizeInMillimeters_((330, 206))
+        about.setVendorID_(0x1234)
+        about.setProductID_(0x5678)
+        about.setSerialNum_(1)
+        screen = kind[""].alloc().initWithDescriptor_(about)
+        ways = kind["Settings"].alloc().init()
+        ways.setHiDPI_(1)
+        ways.setModes_([kind["Mode"].alloc().initWithWidth_height_refreshRate_(1440, 900, 60.0)])
+        if not screen.applySettings_(ways):
+            return None
+        time.sleep(2)
+        _, plan = Quartz.CGBeginDisplayConfiguration(None)
+        Quartz.CGConfigureDisplayOrigin(plan, screen.displayID(), 0, 0)
+        Quartz.CGConfigureDisplayOrigin(plan, Quartz.CGMainDisplayID(), 1440, 0)
+        print("sharp screen", Quartz.CGCompleteDisplayConfiguration(plan, 1), flush=True)
         time.sleep(3)
+        return screen
+    except Exception as e:
+        print(f"no sharp screen: {type(e).__name__}: {e}", flush=True)
+        return None
 
 
 class Studio:
@@ -88,80 +109,101 @@ class Studio:
 
 def shoot(bar: Bar, engine: Engine) -> None:
     time.sleep(2)
-    OUT.mkdir(parents=True, exist_ok=True)
     studio: Studio = _main(lambda: Studio(bar))
-    now = int(time.time())
-    for text in ASKED:
-        engine.run(text)
-    for n, row in enumerate(reversed(engine.history.rows)):
-        row["at"] = now - 60 * (2 + n * 7 + n * n)  # as if they had been asked over the last hours
+    print("screens", [(f.size.width, f.size.height, s.backingScaleFactor()) for s in NSScreen.screens() for f in [s.frame()]], flush=True)
+    kept = list(engine.history.rows)
+    space = NSScreen.screens()[0].frame().size
+    left, low = (space.width - 600) / 2, 260.0
 
-    # the bar, from a request to the answer
-    middle = NSScreen.mainScreen().visibleFrame()
-    _main(lambda: bar.show(keyboard=False))
-    _main(lambda: bar.panel.setFrameOrigin_((middle.origin.x + (middle.size.width - bar.panel.frame().size.width) / 2, middle.origin.y + 160)))
+    # the small icon: what it hears, what it does, and that it is done
+    _main(lambda: bar.resize("mini"))
+    _main(lambda: bar.orb.setFrameOrigin_((space.width / 2 + 90, space.height / 2 - 30)))
+    still = (space.width / 2 - 240, space.height / 2 - 160, 480, 320)
+    _main(lambda: bar._mood("listening"))
+    time.sleep(0.6)
+    studio.region("frames/voice-00", *still)
+    words = ["youtube", "pe", "lofi", "chalao"]
+    for n in range(1, len(words) + 1):
+        _main(lambda n=n: bar._show_heard(" ".join(words[:n])))
+        time.sleep(0.35)
+        studio.region(f"frames/voice-{n:02d}", *still)
+    studio.take("icon", bar.orb, bar.caption.panel)
+    _main(lambda: bar.ask("youtube pe lofi chalao"))
+    for n in range(12):
+        time.sleep(0.05)
+        studio.region(f"frames/voice-{10 + n}", *still)
     time.sleep(1)
-    studio.take("bar", bar.panel)
-    say = "open Notes and type buy milk and bread"
-    for n in range(4, len(say) + 4, 4):
-        _main(lambda n=n: bar.field.setStringValue_(say[:n]))
-        time.sleep(0.15)
-        studio.take(f"frames/a{n:02d}", bar.panel)
-    studio.take("bar-request", bar.panel)
-    _main(lambda: bar.ask(say))
-    for n in range(8):
-        time.sleep(0.12)
-        studio.take(f"frames/b{n}", bar.panel)
-    studio.take("bar-done", bar.panel)
-    _main(lambda: bar.field.setStringValue_(""))
+    _main(bar.caption.hide)
 
-    # a step that needs a yes: the real gate stops, and the real card asks
-    engine.run("open Mail")
-    _main(lambda: bar.field.setStringValue_("click Delete"))
-    _main(lambda: bar.ask("click Delete"))
+    # the wide bar with its cards
+    _main(lambda: bar.show(keyboard=False))
+    _main(lambda: bar.panel.setHasShadow_(False))
+    _main(lambda: bar.panel.setFrameOrigin_((left, low)))
+    _main(bar._mood)
+    stage = (left - 60, space.height - low - 420, 720, 480)
+    time.sleep(1.2)
+    studio.take("bar", bar.panel)
+
+    def write(text: str, scene: str) -> None:
+        for n in range(3, len(text) + 3, 3):
+            _main(lambda n=n: bar.field.setStringValue_(text[:n]))
+            time.sleep(0.05)
+            studio.region(f"frames/{scene}-{n:02d}", *stage)
+
+    write("compare these shoes in a table", "plan")
+    parts = ["Open the shop's page", "Read the prices of three shoes", "Put them in a table"]
+    _main(lambda: bar._mood("working"))
+    for at in range(len(parts) + 1):
+        _main(lambda at=at: bar._card(cards.plan(parts, at), None))
+        time.sleep(1.6 if at == 0 else 0.6)
+        studio.region(f"frames/plan-{40 + at}", *stage)
+        if at == 1:
+            _main(lambda: bar._mood("thinking"))
+            time.sleep(0.5)
+            studio.take("card-plan", bar.panel, bar._pane.panel)
+            _main(lambda: bar._mood("working"))
+    _main(lambda: bar._mood("done"))
+    table = cards.clean({"kind": "table", "title": "Running shoes", "sub": "From the page in front", "head": ["Shoe", "Price", "In stock"],
+                         "rows": [["Blue runner", "Rs 2,499", "Yes"], ["Red runner", "Rs 1,899", "Yes"], ["Black sandal", "Rs 799", "No"]]})
+    _main(lambda: bar._card(table, None))
+    time.sleep(1)
+    studio.region("frames/plan-50", *stage)
+    time.sleep(1.6)
+    studio.take("card-table", bar.panel, bar._pane.panel)
+    day = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
+    events = [(day + timedelta(minutes=a), day + timedelta(minutes=a + b), what, False) for a, b, what in (
+        (0, 30, "Team stand-up"), (180, 60, "Lunch with Priya"), (300, 45, "Design review"), (510, 60, "Badminton"))]
+    _main(lambda: bar.field.setStringValue_("aaj ka plan kya hai"))
+    _main(lambda: bar._card(cards.agenda(events, 0, day - timedelta(hours=1)), None))
     time.sleep(1.5)
+    studio.take("card-day", bar.panel, bar._pane.panel)
+    _main(bar._pane.hide)
+
+    # a step that needs a yes: the real gate stops it, and the real card asks
+    engine.backend.front = engine.backend._apps["Shop"]
+    write("click Buy now", "ask")
+    _main(lambda: bar.ask("click Buy now"))
+    time.sleep(1.6)
+    studio.region("frames/ask-50", *stage)
     studio.take("question", bar.panel, bar.card)
     _main(lambda: bar.settle(False))
     time.sleep(2.5)
     _main(lambda: bar._reply(""))
-    _main(lambda: bar.field.setStringValue_(""))
-
-    day = datetime.now().replace(hour=10, minute=0, second=0, microsecond=0)
-    events = [(day + timedelta(minutes=a), day + timedelta(minutes=a + b), what, False) for a, b, what in (
-        (0, 30, "Team stand-up"), (180, 60, "Lunch with Priya"), (300, 45, "Design review"), (510, 60, "Badminton"))]
-    for name, card in (
-            ("card-plan", cards.plan(["Open the shop's page", "Read the prices of three shoes", "Put them in a table", "Save the table in Notes"], 2)),
-            ("card-day", cards.agenda(events, 0, day - timedelta(hours=1))),
-            ("card-table", cards.clean({"kind": "table", "title": "Running shoes", "sub": "From the page in front", "head": ["Shoe", "Price", "In stock"],
-                                        "rows": [["Blue runner", "Rs 2,499", "Yes"], ["Red runner", "Rs 1,899", "Yes"], ["Black sandal", "Rs 799", "No"]]}))):
-        _main(lambda card=card: bar._card(card, None))
-        time.sleep(2)
-        studio.take(name, bar.panel, bar._pane.panel)
-    _main(bar._pane.hide)
-
-    # the small icon, with what it heard and what it does
-    _main(lambda: bar.resize("mini"))
-    _main(lambda: bar.orb.setFrameOrigin_((middle.origin.x + middle.size.width - 320, middle.origin.y + 160)))
-    _main(lambda: bar._mood("working"))
-    _main(lambda: bar.caption.heard("youtube pe lofi chalao", bar.orb.frame()))
-    _main(lambda: bar.caption.doing("Go to YouTube", bar.orb.frame()))
-    time.sleep(0.5)
-    studio.take("icon", bar.orb, bar.caption.panel)
-    _main(bar.caption.hide)
-    _main(bar._mood)
-    _main(lambda: bar.orb.orderOut_(None))
+    _main(lambda: bar.panel.orderOut_(None))
 
     # the window
+    engine.history.rows = kept
     _main(lambda: bar.open_window("home"))
     for _ in range(80):
         if bar._window._ready:
             break
         time.sleep(0.1)
     win = bar._window._win
+    _main(lambda: win.setFrameOrigin_(((space.width - 940) / 2, (space.height - 660) / 2)))
     for theme in ("light", "dark"):
         _main(lambda theme=theme: studio.light(theme))
         _main(lambda: win.makeKeyAndOrderFront_(None))
-        for page in ("home", "history", "teach", "apps", "models", "settings", "guide"):
+        for page in ("home", "history", "models"):
             _main(lambda page=page: bar._window.tell({"open": page}))
             time.sleep(1.5)
             studio.take(f"window-{page}" + ("-dark" if theme == "dark" else ""), win, room=40)
@@ -171,11 +213,16 @@ def shoot(bar: Bar, engine: Engine) -> None:
 
 def main() -> None:
     set_up_mac()
-    sharpest()
+    screen = sharp_screen()  # it is there for as long as we hold on to it
     (OUT / "frames").mkdir(parents=True, exist_ok=True)
     cfg = config.Config(home=HOME, offline=True, model=MODEL, tray="wide", watch=False)
     engine = Engine(exam.world(), skills=Skills(), history=History(HOME / "history.jsonl"), memory=Memory(HOME / "memory.md"), machine=exam.MACHINE,
                     me=Me(name="Asha Rao", about="Designer in Pune. I mostly use Chrome, Slack and Figma.", wants="Keep answers short", sign="Thanks, Asha"))
+    now = int(time.time())
+    for text in ASKED:
+        engine.run(text)
+    for n, row in enumerate(reversed(engine.history.rows)):
+        row["at"] = now - 60 * (2 + n * 7 + n * n)  # as if they had been asked over the last hours
     bar = Bar(engine, cfg)
 
     def go() -> None:
@@ -186,8 +233,9 @@ def main() -> None:
             os._exit(1)
 
     threading.Thread(target=go, daemon=True).start()
-    AppHelper.callLater(200, os._exit, 1)
+    AppHelper.callLater(280, os._exit, 1)
     AppHelper.runEventLoop(installInterrupt=True)
+    del screen
 
 
 if __name__ == "__main__":

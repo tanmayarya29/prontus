@@ -19,6 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
+      - name: A tidy screen
+        run: |
+          defaults write com.apple.dock autohide -bool true
+          defaults write -g AppleShowScrollBars -string WhenScrolling
+          killall Dock || true
       - run: uv run --python 3.13 python tests/shots.py docs/shots 2>&1 | tee docs/shots-log.txt
         timeout-minutes: 5
       - name: Commit the pictures
