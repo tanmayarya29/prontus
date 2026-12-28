@@ -1,0 +1,50 @@
+Using CPython 3.13.17 interpreter at: /usr/local/bin/python3.13
+Creating virtual environment at: .venv
+   Building prontus @ file:///Users/runner/work/prontus/prontus
+Downloading rapidfuzz (1.3MiB)
+ Downloaded rapidfuzz
+      Built prontus @ file:///Users/runner/work/prontus/prontus
+Installed 14 packages in 17ms
+modes [(640, 480, 640), (800, 600, 800), (960, 540, 960), (1024, 576, 1024), (1024, 768, 1024), (1280, 720, 1280), (1280, 960, 1280), (1344, 756, 1344), (1344, 1008, 1344), (1600, 900, 1600), (1600, 1200, 1600), (1920, 1080, 1920)]
+May see the screen: yes.
+shot bar 0 
+shot frames/a04 0 
+shot frames/a08 0 
+shot frames/a12 0 
+shot frames/a16 0 
+shot frames/a20 0 
+shot frames/a24 0 
+shot frames/a28 0 
+shot frames/a32 0 
+shot frames/a36 0 
+shot frames/a40 0 
+shot bar-request 0 
+shot frames/b0 0 
+shot frames/b1 0 
+shot frames/b2 0 
+shot frames/b3 0 
+shot frames/b4 0 
+shot frames/b5 0 
+shot frames/b6 0 
+shot frames/b7 0 
+shot bar-done 0 
+shot question 0 
+shot card-plan 0 
+shot card-day 0 
+shot card-table 0 
+shot icon 0 
+shot window-home 0 
+shot window-history 0 
+shot window-teach 0 
+shot window-apps 0 
+shot window-models 0 
+shot window-settings 0 
+shot window-guide 0 
+shot window-home-dark 0 
+shot window-history-dark 0 
+shot window-teach-dark 0 
+shot window-apps-dark 0 
+shot window-models-dark 0 
+shot window-settings-dark 0 
+shot window-guide-dark 0 
+done
