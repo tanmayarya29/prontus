@@ -1,6 +1,6 @@
 # Using Prontus
 
-Version 0.1. It is early software that clicks and types on your Mac, so keep banking, health and company secrets away from it for now.
+Version 0.2. It is early software that clicks and types on your Mac, so keep banking, health and company secrets away from it for now.
 
 ## Before you install
 
