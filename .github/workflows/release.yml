@@ -1,0 +1,110 @@
+# Builds everything a release hands out. It publishes only when a tag like v1.2.3 is pushed (see docs/RELEASING.md).
+# On a pull request or a manual run it builds and tries the same things, and publishes nothing.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths: [.github/workflows/release.yml, pyproject.toml, src/prontus/__init__.py, CHANGELOG.md, install.sh, Install Prontus.command]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  # A tag is released only if the whole test suite passes on it. Pull requests already run it (ci.yml).
+  test:
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: test
+    if: ${{ !cancelled() && needs.test.result != 'failure' }}
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: One version everywhere, and notes for it
+        id: version
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' pyproject.toml)
+          grep -qx "__version__ = \"$v\"" src/prontus/__init__.py || { echo "::error::src/prontus/__init__.py is not at version $v"; exit 1; }
+          [ "$(jq -r .version integrations/claude-plugin/.claude-plugin/plugin.json)" = "$v" ] || { echo "::error::plugin.json is not at version $v"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$v" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match version $v"; exit 1
+          fi
+          awk -v v="$v" '$1 == "##" { on = ($2 == v); next } on' CHANGELOG.md > notes.md
+          grep -q '[^[:space:]]' notes.md || { echo "::error::CHANGELOG.md has nothing under '## $v'"; exit 1; }
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Pack the Mac download and the wheel
+        env:
+          V: ${{ steps.version.outputs.version }}
+        run: |
+          uv build --wheel --out-dir dist
+          rm -f dist/.gitignore
+          # What the installer needs, with its double-click file still runnable after unzipping.
+          git archive --format=zip --prefix="Prontus-$V/" -o "dist/Prontus-$V-mac.zip" HEAD -- . \
+            ':!.github' ':!.claude' ':!.mcp.json' ':!site' ':!tests' ':!docs/shots'
+          (cd dist && sha256sum -- *.zip *.whl > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: files
+          path: |
+            dist
+            notes.md
+          if-no-files-found: error
+
+  # The download, unpacked and installed on a real Mac the way the installer does it.
+  try:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: macos-latest
+    timeout-minutes: 15
+    env:
+      V: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: files
+      - uses: astral-sh/setup-uv@v5
+      - name: The Mac download
+        run: |
+          (cd dist && shasum -a 256 -c SHA256SUMS)
+          ditto -x -k "dist/Prontus-$V-mac.zip" unpacked
+          cd "unpacked/Prontus-$V"
+          [ -x install.sh ] && [ -x "Install Prontus.command" ] && [ -x setup/setup-claude.sh ]
+          uv tool install --python 3.13 --editable ".[voice,mcp,phone]"
+          export PATH="$(uv tool dir --bin):$PATH"
+          [ "$(prontus --version)" = "$V" ]
+          prontus test --quick
+      - name: The wheel
+        run: |
+          [ "$(uv run --no-project --isolated --python 3.13 --with "dist/prontus-$V-py3-none-any.whl" prontus --version)" = "$V" ]
+
+  publish:
+    needs: [build, try]
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.try.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      V: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: files
+      # A signed record that these files came out of this workflow: gh attestation verify <file> -R <this repository>
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/*.zip
+            dist/*.whl
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* -R "$GITHUB_REPOSITORY" --verify-tag --title "Prontus $V" --notes-file notes.md
