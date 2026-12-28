@@ -4,7 +4,7 @@ Creating virtual environment at: .venv
 Downloading rapidfuzz (1.3MiB)
  Downloaded rapidfuzz
       Built prontus @ file:///Users/runner/work/prontus/prontus
-Installed 14 packages in 10ms
+Installed 14 packages in 16ms
 sharp screen 0
 May see the screen: yes.
 screens [(1440.0, 900.0, 2.0), (1920.0, 1080.0, 1.0)]
@@ -39,7 +39,6 @@ shot frames/voice-01 0
 shot frames/voice-02 0 
 shot frames/voice-03 0 
 shot frames/voice-04 0 
-shot icon 0 
 shot frames/voice-10 0 
 shot frames/voice-11 0 
 shot frames/voice-12 0 
@@ -47,6 +46,7 @@ shot frames/voice-13 0
 shot frames/voice-14 0 
 shot frames/voice-15 0 
 shot frames/voice-16 0 
+shot icon 0 
 shot frames/voice-17 0 
 shot frames/voice-18 0 
 shot frames/voice-19 0 
