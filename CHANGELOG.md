@@ -10,6 +10,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
 - More safety checks on long tasks.
 - It says when it draws an original character instead of someone else's.
 - Better at telling whether something takes one click or two.
+- Fixed: saving the "Knows you" page no longer erases what it had saved.
 
 **Downloads**
 
