@@ -188,11 +188,12 @@ def shoot(bar: Bar, engine: Engine) -> None:
         _main(lambda n=n: bar._show_heard(" ".join(words[:n])))
         time.sleep(0.35)
         studio.region(f"frames/voice-{n:02d}", *still)
-    studio.take("icon", bar.orb, bar.caption.panel)
     _main(lambda: bar.ask("youtube pe lofi chalao"))
     for n in range(12):
         time.sleep(0.05)
         studio.region(f"frames/voice-{10 + n}", *still)
+        if n == 6:
+            studio.take("icon", bar.orb, bar.caption.panel)
     time.sleep(1)
     _main(bar.caption.hide)
     _main(lambda: bar.orb.orderOut_(None))
