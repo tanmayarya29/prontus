@@ -1,7 +1,8 @@
 """Takes the pictures for the website and the README, of the real app on a real Mac: python tests/shots.py [folder]
 
-Everything on them is Prontus itself, on a plain backdrop. The Mac behind it is the pretend one from exam.py, the requests really run
-through the engine, and every name, date and amount is made up. Run by .github/workflows/shots.yml, not by pytest."""
+Everything on them is Prontus itself, on a plain backdrop. The Mac behind it is the pretend one from exam.py. Requests with no model really run
+through the engine; the plan, the table and the day on the cards are examples given to the real cards. Every name, date and amount is
+made up. Run by .github/workflows/shots.yml, not by pytest; then site/pictures.py makes the film and the previews."""
 
 import os
 import subprocess
@@ -122,7 +123,6 @@ def shoot(bar: Bar, engine: Engine) -> None:
     _main(bar._mood)
     stage = (left - 60, space.height - low - 420, 720, 480)
     time.sleep(1.2)
-    studio.take("bar", bar.panel)
 
     def fill(text: str) -> None:
         bar.field.setStringValue_(text)
@@ -142,11 +142,6 @@ def shoot(bar: Bar, engine: Engine) -> None:
         _main(lambda at=at: bar._card(cards.plan(parts, at), None))
         time.sleep(3 if at == 0 else 0.6)
         studio.region(f"frames/plan-{40 + at}", *stage)
-        if at == 1:
-            _main(lambda: bar._mood("thinking"))
-            time.sleep(0.5)
-            studio.take("card-plan", bar.panel, bar._pane.panel)
-            _main(lambda: bar._mood("working"))
     _main(lambda: bar._mood("done"))
     table = cards.clean({"kind": "table", "title": "Running shoes", "sub": "From the page in front", "head": ["Shoe", "Price", "In stock"],
                          "rows": [["Blue runner", "Rs 2,499", "Yes"], ["Red runner", "Rs 1,899", "Yes"], ["Black sandal", "Rs 799", "No"]]})
@@ -210,7 +205,7 @@ def shoot(bar: Bar, engine: Engine) -> None:
     for theme in ("light", "dark"):
         _main(lambda theme=theme: studio.light(theme))
         _main(lambda: win.makeKeyAndOrderFront_(None))
-        for page in ("home", "history", "models") if theme == "light" else ("home",):
+        for page in ("home", "models") if theme == "light" else ("home",):
             _main(lambda page=page: bar._window.tell({"open": page}))
             time.sleep(1.5)
             studio.take(f"window-{page}" + ("-dark" if theme == "dark" else ""), win, room=40)

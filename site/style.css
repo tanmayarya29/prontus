@@ -27,3 +27,8 @@ footer{margin:56px 0 32px;padding-top:16px;border-top:1px solid var(--line);colo
 .more{display:flex;flex-wrap:wrap;gap:16px;margin:0 0 12px}
 details{border-bottom:1px solid var(--line);padding:12px 0}
 summary{cursor:pointer;font-weight:600}
+figure{margin:24px 0}
+figure img{display:block;max-width:100%;height:auto;margin:0 auto;border-radius:12px;border:1px solid var(--line)}
+figcaption,.note{color:var(--dim);font-size:14px;margin-top:8px}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;align-items:end}
+.shots figure{margin:12px 0 0}
