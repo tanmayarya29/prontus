@@ -140,6 +140,7 @@ function el(kind, attrs = {}, ...inside) {
   if (classes.length) node.className = classes.join(" ");
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (tag === "textarea" && k === "value") node.value = v;  // a textarea ignores the attribute, and Save would write blanks
     else if (k in node && typeof v !== "string") node[k] = v;
     else node.setAttribute(k, v);
   }
