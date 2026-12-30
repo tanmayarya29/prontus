@@ -26,8 +26,6 @@ jobs:
           bash < site/get.sh
           export PATH="$HOME/.local/bin:$PATH"
           export PATH="$(uv tool dir --bin):$PATH"
-          prontus language both  # one-off check of the speech model download on a fresh Mac
-          prontus test --voice
           prontus --version
           prontus test --quick
           test -x "$HOME/Applications/Prontus.app/Contents/MacOS/Prontus"
