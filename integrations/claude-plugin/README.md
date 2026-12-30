@@ -1,9 +1,10 @@
 # Prontus for Claude Code
 
-Needs the `prontus` command (see the main README). Then, from the project folder:
+Needs the `prontus` command (see the main README). Then, in Claude Code:
 
-```sh
-claude --plugin-dir integrations/claude-plugin
+```
+/plugin marketplace add tanmayarya29/prontus
+/plugin install prontus@prontus
 ```
 
-To share it, put this folder in a plugin marketplace repository.
+From a clone, `claude --plugin-dir integrations/claude-plugin` works too.

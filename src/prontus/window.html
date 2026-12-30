@@ -351,7 +351,7 @@ const PAGES = {
     clearTimeout(setup.timer);
     if (left) setup.timer = setTimeout(() => { if (here === "setup") go("setup"); }, 2500);
     return [el("div.hero", {}, logo(60), el("div", {}, el("h1", {}, left ? `Hi, I am ${s.name}` : "Ready"),
-        el("p.soft", {}, left ? "Two things have to be on before I can do anything. This page notices by itself when they are." : "Try something harmless first. Watch my pointer do it."),
+        el("p.soft", {}, left ? "Switch on what is marked below before I can do anything. This page notices by itself when you have." : "Try something harmless first. Watch my pointer do it."),
         left ? null : btn("Open Notes and type hello", () => call("ask", {text: "open Notes and type hello"}), ".go"))),
       el("div.list", {}, s.ready.map(need)),
       thisMac(s), el("h2", {}, "Shortcuts"), shortcuts(s),

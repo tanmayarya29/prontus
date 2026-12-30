@@ -75,14 +75,15 @@ class Desk:
 
     def _ready(self) -> list[dict]:
         access, screen = _permissions()
-        local = self._cfg.planner == "ollama"
+        local, none = self._cfg.planner == "ollama", self._cfg.planner == "none"
         have = models.installed(self._cfg.endpoint) if local else set()
         thinking = not local or bool({self._cfg.model_name, f"{self._cfg.model_name}:latest"} & have)
         return [
             {"id": "access", "ok": access, "title": "Control your Mac", "must": True,
              "why": "Lets it see buttons, click and type. Switch it on in the list macOS shows."},
-            {"id": "model", "ok": thinking, "title": "Think", "must": True,
-             "why": f"{self._cfg.model_name} answers on this Mac." if thinking else
+            {"id": "model", "ok": thinking and not none, "title": "Think", "must": not none,
+             "why": "Everyday commands need no model. Choose one for harder requests." if none else
+             f"{self._cfg.model_name} answers on this Mac." if thinking else
              "Ollama is not running, or the model is not downloaded." if not have else f"{self._cfg.model_name} is not downloaded yet."},
             {"id": "voice", "ok": voice.installed(self._cfg.home, self._cfg.language), "title": "Listen", "must": False,
              "why": "Talk instead of typing. The speech model runs on this Mac (about 650 MB)."},

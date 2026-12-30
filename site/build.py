@@ -108,7 +108,7 @@ def page(name: str, title: str, about: str, body: str, data: dict | None = None,
 <nav aria-label="Main"><a class="home" href="./"><img src="icon.png" width="28" height="28" alt="">Prontus</a>
 <a href="download.html">Download</a><a href="guide.html">Guide</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contribute</a><a href="{REPO}">GitHub</a></nav>
 <main>{body}</main>
-<footer><p class="more">{more}</p>Prontus is open source under Apache-2.0. Version 0.2, early. Not affiliated with OpenAI or Anthropic.<p><a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="28"></a></p></footer>
+<footer><p class="more">{more}</p>Prontus is open source under Apache-2.0. Version 0.3, early. Not affiliated with OpenAI or Anthropic.<p><a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="28"></a></p></footer>
 </div></body></html>
 """, encoding="utf-8")
 
@@ -150,12 +150,12 @@ run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names 
 <h2>Pick the right one</h2><ul><li><b>Prontus</b> for quick everyday commands, privacy, Hindi or Hinglish, and no subscription.</li>
 <li><b>Skydive</b> for long jobs in visual apps, or if you use Windows.</li>
 <li><b>Apple Voice Control</b> for full hands-free control of the Mac as an accessibility tool.</li></ul>
-<div class="end"><h2>Try it on your own Mac</h2><p>Free and open source. Version 0.2, early, so expect rough edges and tell us what it got wrong.</p>
+<div class="end"><h2>Try it on your own Mac</h2><p>Free and open source. Version 0.3, early, so expect rough edges and tell us what it got wrong.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="guide.html">Read the guide</a><a class="button quiet" href="{REPO}">GitHub</a></p></div>
 <h2>Read more</h2><ul><li><a href="offline-voice-control-mac.html">What works offline</a></li>
 <li><a href="hindi-voice-control-mac.html">Commands in Hindi and Hinglish</a></li><li><a href="claude-code-mac-control.html">Let Claude Code use your Mac</a></li></ul>""",
          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Prontus", "applicationCategory": "UtilitiesApplication",
-          "operatingSystem": "macOS", "softwareVersion": "0.2.0", "screenshot": URL + "shots/window-home.png", "sameAs": [REPO],
+          "operatingSystem": "macOS", "softwareVersion": "0.3.0", "screenshot": URL + "shots/window-home.png", "sameAs": [REPO],
           "description": "Open source, offline first voice and text control for the Mac in English, Hindi and Hinglish.",
           "featureList": ["Voice control for Mac apps", "Works offline", "Hindi and Hinglish commands", "Local models", "MCP server for AI coding agents"], "url": URL, "downloadUrl": URL + "download.html",
           "license": "https://www.apache.org/licenses/LICENSE-2.0", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}})
@@ -197,7 +197,7 @@ cd prontus
 {shot("question", "Prontus stops and asks before it buys something", "A card over the Prontus bar asks: Click Buy now? The buttons are Don't and Do it")}
 <h2>Pick Skydive if</h2><p>You want long jobs on visual apps done for you, or you use Windows.</p>
 <h2>Pick Prontus if</h2><p>You want quick everyday commands, your screen to stay on your Mac, Hindi or Hinglish, or code you can read and change.
-It is version 0.2, so expect rough edges.</p>
+It is version 0.3, so expect rough edges.</p>
 <p><a class="button" href="download.html">Download Prontus</a><a class="button quiet" href="{REPO}#how-good-is-it">Measured results</a></p>""")
 
     page("offline-voice-control-mac.html", "Offline voice control for Mac, with local models | Prontus",
@@ -254,7 +254,7 @@ while it is on, your voice and pictures of the front window go to Google.</p>
                     ("Can it replace Apple Voice Control?", "It is a different tool: you ask for a result in your own words, and it also takes Hindi and Hinglish. Apple Voice Control is built into macOS and is the mature choice for full accessibility control.")))
 
     (OUT / f"{INDEXNOW}.txt").write_text(INDEXNOW)
-    (OUT / "llms.txt").write_text("# Prontus\n\n> Free, open source (Apache-2.0) voice and text control for the Mac. Offline first, in English, Hindi and Hinglish. Version 0.2.\n\n"
+    (OUT / "llms.txt").write_text("# Prontus\n\n> Free, open source (Apache-2.0) voice and text control for the Mac. Offline first, in English, Hindi and Hinglish. Version 0.3.\n\n"
                                   + "".join(f"- [{t}]({URL}{p})\n" for p, t in [("download.html", "Download"), ("guide.html", "Guide"), *PAGES])
                                   + f"- [Source code]({REPO})\n")
 
