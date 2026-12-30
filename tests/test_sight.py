@@ -41,9 +41,9 @@ def test_waits_until_a_page_has_come_to_rest():
     w.start()
     try:
         time.sleep(0.05)
+        start = time.monotonic()  # before the page starts changing, so a stall on a busy machine cannot shorten the time measured
         threading.Timer(0.15, lambda: page.__setitem__(0, picture((0, 0, 40, 30, 90)))).start()
         threading.Timer(0.30, lambda: page.__setitem__(0, picture((0, 0, 90, 50, 90)))).start()
-        start = time.monotonic()
         assert w.settled(3, time.sleep) and 0.45 < time.monotonic() - start < 0.9
         start = time.monotonic()
         assert not w.settled(3, time.sleep, first=0.1) and time.monotonic() - start < 0.3  # nothing happens: do not wait for long
