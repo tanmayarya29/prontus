@@ -17,7 +17,7 @@ jobs:
     env:
       PRONTUS_REF: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install, then run the same line again to update
         run: |
           # Like most new users: no Homebrew and no uv, so the installer has to get uv itself.
@@ -38,7 +38,7 @@ jobs:
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v5
       - run: uv run --python ${{ matrix.python }} --extra dev ruff check .
       - run: uv run --python ${{ matrix.python }} --extra dev --with numpy pytest -q
