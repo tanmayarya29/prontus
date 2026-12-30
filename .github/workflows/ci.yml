@@ -20,8 +20,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install, then run the same line again to update
         run: |
+          # Like most new users: no Homebrew and no uv, so the installer has to get uv itself.
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
           bash < site/get.sh
           bash < site/get.sh
+          export PATH="$HOME/.local/bin:$PATH"
           export PATH="$(uv tool dir --bin):$PATH"
           prontus --version
           prontus test --quick

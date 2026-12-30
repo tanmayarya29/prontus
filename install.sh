@@ -111,10 +111,14 @@ if ask "Let it run terminal commands? It shows you each one and waits for your y
 if ask "Let the AI apps on this Mac (Claude, Codex, Gemini, Copilot, Cursor) use Prontus?"; then prontus connect --yes || true; fi
 if ask "Let Apple Shortcuts, Siri and your own scripts send requests? Risky steps still ask you."; then prontus scripts on; fi
 fi
-if prontus app --no-open; then
+had_app=""; [ -d "$HOME/Applications/Prontus.app" ] && had_app=1
+if built="$(prontus app --no-open)"; then
+  echo "$built"
   pkill -f "bin/prontus up" && sleep 1  # an older copy would keep running the old code
   open "$HOME/Applications/Prontus.app"
-  echo "macOS forgets its permissions when the app is built anew. The next time you say \"share my screen\" it asks for that one again."
+  if [ -n "$had_app" ] && [[ "$built" == Built* ]]; then
+    echo "macOS forgets its permissions when the app is built anew. The next time you say \"share my screen\" it asks for that one again."
+  fi
   echo "Opened Prontus. Allow it when macOS asks, under Accessibility (called Device Control and Data Access on macOS 27)."
   [ -n "$yes" ] || read -r -p "Press Return once you have allowed it. " || true
   sleep 8
@@ -125,8 +129,10 @@ if [ -n "$quick" ]; then
   say "Ready"
   echo "Press Control-Option-Space and say or type: open Notes and type hello"
   echo "Control-Option-M turns on the microphone. Esc twice stops it."
+  echo "Prontus is in your Applications folder and in the menu bar at the top of the screen."
   echo
   echo "Extras, when you want them (all off until you turn them on):"
+  echo "  Voice, if you skipped the speech model:     prontus language both"
   echo "  A model on this Mac, for harder requests:   prontus use local"
   echo "  Terminal commands, your AI apps, Shortcuts: cd \"$PWD\" && ./install.sh"
   echo "  If something does not work:                 prontus doctor"

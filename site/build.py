@@ -128,6 +128,8 @@ def build() -> None:
          f"""<div class="hero"><h1><span class="kicker">Offline voice control for Mac</span> Say it, and your Mac does it.</h1>
 <p class="lead">A free voice assistant for your Mac. It opens, types, searches and clicks for you, works offline, and understands
 English, Hindi and Hinglish.</p>
+<pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
+<p class="note">Paste into Terminal on your Mac. It asks before a large download.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="#see">See it work</a></p>
 <ul class="facts"><li>No subscription</li><li>Everyday commands stay on your Mac</li><li>Asks before risky steps</li><li>Apple Silicon</li></ul></div>
 <picture><source media="(prefers-color-scheme:dark)" srcset="shots/window-home-dark.png">
