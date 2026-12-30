@@ -10,6 +10,23 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # The one line install, the way a new user runs it, with no keyboard to answer from: every question is a no.
+  installer:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    env:
+      PRONTUS_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install, then run the same line again to update
+        run: |
+          bash < site/get.sh
+          bash < site/get.sh
+          export PATH="$(uv tool dir --bin):$PATH"
+          prontus --version
+          prontus test --quick
+          test -x "$HOME/Applications/Prontus.app/Contents/MacOS/Prontus"
+          grep -qx 'planner = "none"' "$HOME/.prontus/config.toml"
   test:
     strategy:
       fail-fast: false

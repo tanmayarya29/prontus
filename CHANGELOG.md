@@ -2,6 +2,12 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
+## Unreleased
+
+- Install with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash`. Run it again to update.
+- A short setup (`./install.sh --quick`) that only asks before a large download. No model is needed to start.
+- The installer gets uv itself, and asks for Apple's command line tools up front when they are missing.
+
 ## 0.2.0
 
 - First-run setup, and a Guide page in the app.
