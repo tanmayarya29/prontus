@@ -35,16 +35,26 @@ def test_where_something_changed():
 
 
 def test_waits_until_a_page_has_come_to_rest():
-    w, page = watcher(), [picture()]
+    w, page, ticks = watcher(), [picture()], []
     w._grab = lambda: page[0]
     w._every = 0.01
+
+    def sleep(seconds):
+        """The page changes on the first two waits. Each change is seen before the wait ends, however busy the machine is."""
+        time.sleep(seconds)
+        ticks.append(seconds)
+        if len(ticks) <= 2:
+            page[0] = picture((0, 0, 40 * len(ticks), 30, 90))
+            seen = w.looks
+            while w.looks < seen + 2:
+                time.sleep(0.001)
+
     w.start()
     try:
         time.sleep(0.05)
-        start = time.monotonic()  # before the page starts changing, so a stall on a busy machine cannot shorten the time measured
-        threading.Timer(0.15, lambda: page.__setitem__(0, picture((0, 0, 40, 30, 90)))).start()
-        threading.Timer(0.30, lambda: page.__setitem__(0, picture((0, 0, 90, 50, 90)))).start()
-        assert w.settled(3, time.sleep) and 0.45 < time.monotonic() - start < 0.9
+        start = time.monotonic()
+        assert w.settled(3, sleep) and len(ticks) > 2 and time.monotonic() - w._changed >= 0.2  # both changes, then calm
+        assert time.monotonic() - start < 2  # and it did not sit out the limit
         start = time.monotonic()
         assert not w.settled(3, time.sleep, first=0.1) and time.monotonic() - start < 0.3  # nothing happens: do not wait for long
     finally:
