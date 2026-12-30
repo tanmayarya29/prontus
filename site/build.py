@@ -118,6 +118,7 @@ def build() -> None:
     OUT.mkdir(parents=True)
     for f in (ROOT / "site" / "style.css", ROOT / "docs" / "icon.png", ROOT / "docs" / "window.png"):
         shutil.copy(f, OUT / f.name)
+    shutil.copy(ROOT / "site" / "get.sh", OUT / "get.sh")  # the one line installer the pages point to
     shutil.copytree(ROOT / "docs" / "shots", OUT / "shots", ignore=shutil.ignore_patterns("frames"))
 
     cards = "".join(f'<div class="card">{icon(p)}<h3>{t}</h3><p>{d}</p></div>' for p, t, d in FEATURES)
@@ -138,9 +139,7 @@ English, Hindi and Hinglish.</p>
 <div class="shots">{shot("question", "Asks before it buys", "A card asks: Click Buy now? The buttons are Don't and Do it")}{shot("card-table", "Shows answers as cards", "A card with a table of three shoes, their prices and whether they are in stock")}</div>
 <p class="note">Pictures of the real app on a pretend Mac, with made-up data; the cards and the plan are examples. The film is shortened, so it says nothing about speed.</p>
 <h2>Start in three steps</h2>
-<ol class="steps"><li><b>Get it</b><pre><code>git clone {REPO}
-cd prontus
-./install.sh</code></pre></li><li><b>Allow it</b><p>Switch on Prontus where macOS asks. The installer asks before each download.</p></li>
+<ol class="steps"><li><b>Paste one line in Terminal</b><pre><code>curl -fsSL {URL}get.sh | bash</code></pre></li><li><b>Allow it</b><p>Switch on Prontus where macOS asks. The installer asks before a large download.</p></li>
 <li><b>Talk to it</b><p>Press Control-Option-Space and say "open Notes and type hello".</p></li></ol>
 <h2>What makes it different</h2><div class="cards">{cards}</div>
 <h2 id="compare">How it compares</h2>{compare()}
@@ -162,17 +161,17 @@ run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names 
     page("download.html", "Download Prontus: free voice control for Mac",
          "Download Prontus, the free, open source voice assistant for Mac. Get the latest release or install it with git. For Apple Silicon.",
          f"""<h1>Download Prontus</h1>
-<p class="lead">Free. There is no signed app yet, so you run a short installer in Terminal.</p>
-<p><a class="button" href="{REPO}/releases/latest">Download the latest release</a></p>
-<h2>You need</h2><ul><li>A Mac with Apple Silicon</li><li><a href="https://docs.astral.sh/uv/">uv</a></li>
-<li><a href="https://ollama.com/download">Ollama</a>, only for a model on your Mac</li></ul>
-<h2>Install</h2><p>Unzip the file ending in <code>-mac.zip</code>, open Terminal in that folder and run:</p>
-<pre><code>bash install.sh</code></pre>
-<p>Or get it with git instead:</p><pre><code>git clone {REPO}
+<p class="lead">Free. Open Terminal on your Mac, paste this line and press Return.</p>
+<pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
+<p>It installs what it needs, builds the app and opens it. It asks before a large download. Then allow Prontus under
+System Settings, Privacy &amp; Security, Accessibility. Run the same line again to update.</p>
+<h2>You need</h2><ul><li>A Mac with Apple Silicon</li><li>Apple's command line tools; if they are missing, the installer opens Apple's window for them</li>
+<li><a href="https://ollama.com/download">Ollama</a>, only if you want a model on your Mac, now or later</li></ul>
+<h2>Rather see it first?</h2><p><a href="get.sh">Read the script</a>. Or get the code with git and run the longer setup, which also offers the extras:</p>
+<pre><code>git clone {REPO}
 cd prontus
 ./install.sh</code></pre>
-<p>The installer asks before each large download. Keep the folder, because the app runs from it. Then allow Prontus under
-System Settings, Privacy &amp; Security, Accessibility.</p>
+<p>Keep that folder, because the app runs from it. The files of each version are on the <a href="{REPO}/releases/latest">releases page</a>.</p>
 <p><a class="button quiet" href="guide.html">What to do next</a></p>""")
 
     text = (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")

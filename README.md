@@ -82,15 +82,18 @@ words are known. Nothing is done before you have finished. Switch that off with 
 Sources and dates: [docs/RESEARCH.md](docs/RESEARCH.md). Not affiliated with OpenAI or Anthropic.
 
 ## Install
-You need an Apple Silicon Mac, [uv](https://docs.astral.sh/uv/) and, for the local model, [Ollama](https://ollama.com/download).
+On an Apple Silicon Mac, paste this into Terminal:
 
 ```sh
-git clone https://github.com/tanmayarya29/prontus && cd prontus
-./install.sh
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash
 ```
 
-It asks before each download, and before anything may leave your Mac. Then switch on Prontus where macOS asks for it, and try
-"open Notes and type hello".
+It installs what it needs, builds the app and opens it, and asks before a large download. Switch on Prontus where macOS asks for it, and
+try "open Notes and type hello". Everyday commands need no model; add one later with `prontus use local`
+(needs [Ollama](https://ollama.com/download)). Run the same line again to update.
+
+Prefer to read first? The script is [site/get.sh](site/get.sh). Or clone the repository and run `./install.sh`, which also offers the
+extras: terminal commands, your other AI apps, Shortcuts.
 
 **[The user guide](docs/GUIDE.md)** covers first run, what to say, choosing a model, fixing problems and uninstalling.
 
