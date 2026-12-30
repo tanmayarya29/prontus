@@ -2,8 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
-## Unreleased
+## 0.3.0
 
+- On a Mac with no model, the setup page says so and offers one, and no longer waits for it.
+- The short setup listens for English and Hindi, also when you download the speech model later.
+- Claude Code users can add the plugin with `/plugin marketplace add tanmayarya29/prontus`.
 - Install with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash`. Run it again to update.
 - A short setup (`./install.sh --quick`) that only asks before a large download. No model is needed to start.
 - The installer gets uv itself, and asks for Apple's command line tools up front when they are missing.

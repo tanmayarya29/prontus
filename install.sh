@@ -45,9 +45,9 @@ say "2. The planner, for requests that need thinking"
 if [ -e "$HOME/.prontus/config.toml" ]; then
   echo "Keeping your settings in ~/.prontus/config.toml"
 elif [ -n "$quick" ]; then
-  if ollama list >/dev/null 2>&1; then prontus init
+  if ollama list >/dev/null 2>&1; then prontus init --language both
   else
-    prontus init --planner none
+    prontus init --planner none --language both
     echo "Everyday commands need no model. For harder requests later, install Ollama from https://ollama.com/download, open it, then run: prontus use local"
   fi
 else

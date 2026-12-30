@@ -33,7 +33,7 @@ Tools like OpenAI's Skydive send your screen to the cloud for every request. Pro
 make**. Most everyday commands run in about a millisecond of thinking, with no model at all. The rest go to a small model on your Mac, and
 only if you allow it, hard ones go to Claude or a free cloud model.
 
-**Version 0.2, early.** It works on the author's Mac. Expect rough edges, and please [tell us what it got wrong](../../issues/new/choose).
+**Version 0.3, early.** It works on the author's Mac. Expect rough edges, and please [tell us what it got wrong](../../issues/new/choose).
 
 ## What it does
 - **Acts:** opens apps, clicks by name, types, searches, scrolls, sound, music, Wi-Fi, timers, calendar, reminders, folders, terminal.
@@ -125,7 +125,8 @@ say = ["new issue {title}"]
 steps = [["open", "Linear"], ["press", "c"], ["type", "{title}"]]
 ```
 
-`prontus skills --add linear.toml`. Other commands: `prontus models`, `prontus helper claude`, `prontus connect`, `prontus phone` (use your Mac from
+`prontus skills --add linear.toml`. In Claude Code, `/plugin marketplace add tanmayarya29/prontus` adds the
+[Prontus plugin](integrations/claude-plugin). Other commands: `prontus models`, `prontus helper claude`, `prontus connect`, `prontus phone` (use your Mac from
 your phone), `prontus terminal on`, `prontus doctor`.
 
 ## Help

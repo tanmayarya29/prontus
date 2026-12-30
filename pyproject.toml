@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "prontus"
-version = "0.2.0"
+version = "0.3.0"
 description = "Talk or type, and your Mac does it. Local-first, and most commands need no model at all."
 readme = "README.md"
 license = "Apache-2.0"

@@ -31,7 +31,7 @@ def test_shortcuts_that_would_get_in_the_way_are_refused(tmp_path, bad):
 
 
 def test_the_written_settings_file_loads(tmp_path):
-    text = TEMPLATE.format(name="Prontus", planner="none", model="", offline="true", allow_scripts="false")
+    text = TEMPLATE.format(name="Prontus", planner="none", model="", offline="true", allow_scripts="false", language="english")
     assert tomllib.loads(text)["keys"] == DEFAULT_KEYS
     path = tmp_path / "config.toml"
     path.write_text(text)
