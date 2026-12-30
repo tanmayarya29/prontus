@@ -8,6 +8,12 @@
   <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
+**Try it now** (Apple Silicon Mac): paste this into Terminal. [What it does](#install).
+
+```sh
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash
+```
+
 ![The main window, with a request box and recent requests in English and Hinglish](docs/shots/window-home.png)
 
 ## See it
