@@ -21,7 +21,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
       - run: uv run --no-project --with markdown python site/build.py
+      # One name per attempt: a re-run keeps the earlier upload, and two with the same name cannot be deployed.
       - uses: actions/upload-pages-artifact@v3
-        with: {path: site/out}
+        with: {path: site/out, name: "github-pages-${{ github.run_attempt }}"}
       - id: deploy
         uses: actions/deploy-pages@v4
+        with: {artifact_name: "github-pages-${{ github.run_attempt }}"}
