@@ -180,6 +180,59 @@ def test_live_and_ambient_health_badge_priority():
     s6 = reduce(s5, "live.stop", token=s5.live_gen)
     assert not s6.live.active and s6.badge == "witness"
 
+    # Quota degradation outranks witness, sits below live and degraded accessibility.
+    s7 = reduce(s6, "health.set", quota_degraded=True)
+    assert s7.badge == "quota"
+    s8 = reduce(s7, "live.start", provider="ollama", app="Safari")
+    assert s8.badge == "live"
+    s9 = reduce(s8, "health.set", accessibility=False)
+    assert s9.badge == "degraded"
+
+
+def test_auto_usage_tracks_calls_wins_errors_and_resting():
+    from prontus.planners.auto import Auto
+    from prontus.planners.base import Ask, End, PlannerError
+    from prontus.types import Snapshot
+
+    class FakePlanner:
+        def __init__(self, name, reply):
+            self.name, self.reply, self.sees, self.about = name, reply, False, ""
+
+        def plan(self, ask):
+            if isinstance(self.reply, Exception):
+                raise self.reply
+            yield self.reply
+
+        def warm(self): ...
+        def close(self): ...
+
+    quick = FakePlanner("Local", End("done", say="ok"))
+    strong = FakePlanner("Cloud", PlannerError("Cloud limit reached, resets at 5:00 pm"))
+    auto = Auto(quick, strong, battery=lambda: False)
+    ask = Ask("open Notes", Snapshot("Finder"))
+    list(auto.plan(ask))
+    usage = auto.usage()
+    assert usage["used"] == "Local"
+    assert usage["degraded"] is False
+    local_row = next(r for r in usage["models"] if r["name"] == "Local")
+    assert local_row["calls"] == 1 and local_row["wins"] == 1 and local_row["errors"] == 0
+
+    hard_ask = Ask("compare and explain this", Snapshot("Finder"), hard=True)
+    list(auto.plan(hard_ask))
+    usage2 = auto.usage()
+    assert usage2["degraded"] is True
+    cloud_row = next(r for r in usage2["models"] if r["name"] == "Cloud")
+    assert cloud_row["state"] == "resting" and cloud_row["errors"] == 1 and cloud_row["remaining_s"] > 0
+
+
+def test_window_html_has_timeline_scrubber_and_quota_hud():
+    html = files("prontus").joinpath("window.html").read_text()
+    assert "function stepTimeline(" in html
+    assert "ArrowLeft" in html and "ArrowRight" in html
+    assert "Usage this session" in html
+    assert "Quota limited" in html
+    assert "innerHTML" not in html
+
 
 def test_is_current_rejects_unknown_region():
     with pytest.raises(ValueError):

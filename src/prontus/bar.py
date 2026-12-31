@@ -136,6 +136,11 @@ class BarDelegate(NSObject):
     def menuNeedsUpdate_(self, menu):
         self.bar.refresh_menu(menu)
 
+    def switchModel_(self, sender):
+        spec = str(sender.representedObject() or "")
+        if spec:
+            self.bar.switch_model(spec)
+
     def yes_(self, sender):
         event = self.bar._app.currentEvent()
         # Only a real press counts. A click that software made, ours included, carries a mark or is no mouse event at all.
@@ -256,6 +261,10 @@ class Bar:
         self._early = ""  # what was begun with before the owner had finished
         self._accent = Accent(cfg.home / "accent.json")
         self._offered = self._consent = False  # the question about the ear online
+        self._local_models: list[str] = []
+        self._saved_services: list[str] = []
+        self._has_claude = False
+        self._models_at = -1e9
         self.permit = Permit(self)
         self._witness(engine)
         engine.bold = cfg.few_questions
@@ -297,6 +306,9 @@ class Bar:
 
     def _sync_badge(self) -> None:
         mic_on = self._listener is not None and self._listener.listening
+        planner = getattr(self.engine, "planner", None)
+        quota_fn = getattr(planner, "usage", None)
+        quota_degraded = bool(quota_fn().get("degraded")) if callable(quota_fn) else False
         self._dispatch(
             "health.set",
             accessibility=trusted(),
@@ -304,6 +316,7 @@ class Bar:
             witness_active=self._witness_active(),
             offline=self.cfg.offline,
             mic_on=mic_on,
+            quota_degraded=quota_degraded,
         )
         if self.sharing.live and not self._ui.live.connected:
             self._dispatch(
@@ -535,6 +548,7 @@ class Bar:
             None,
             ("Microphone", "toggleMic:"),
             ("Live Talk", "share:"),
+            ("Model", "modelSubmenu:"),
             None,
             ("Mini Icon", "toggleSize:"),
             ("Speak Replies", "toggleSpeak:"),
@@ -542,13 +556,19 @@ class Bar:
             None,
             (f"Quit {self.engine.name}", "quit:"),
         )
+        self._model_menu = NSMenu.alloc().init()
+        self._model_menu.setAutoenablesItems_(False)
         for entry in entries:
             if entry is None:
                 menu.addItem_(NSMenuItem.separatorItem())
                 continue
             title, action = entry
-            item = menu.addItemWithTitle_action_keyEquivalent_(title, action, "")
-            item.setTarget_(self._delegate)
+            if action == "modelSubmenu:":
+                item = menu.addItemWithTitle_action_keyEquivalent_(title, None, "")
+                item.setSubmenu_(self._model_menu)
+            else:
+                item = menu.addItemWithTitle_action_keyEquivalent_(title, action, "")
+                item.setTarget_(self._delegate)
             self._menu_items[action] = item
         self.refresh_menu(menu)
         self.item.setMenu_(menu)
@@ -887,6 +907,8 @@ class Bar:
         self._dispatch("activity.set", activity=ui_state.Activity.HEARING)
         self.face.hear()
         self.orb_face.hear()
+        if self._window:
+            self._window.tell({"mood": "hearing", "level": self._loudness()})
         self.status.quietly(text)
         if not (self.card.isVisible() or self.bubble.isVisible()):
             if self._size == "mini":
@@ -937,6 +959,64 @@ class Bar:
         elif self.cfg.tray == "wide" and self._size == "mini":
             self.resize("wide")
 
+    def _refresh_local_models(self) -> None:
+        if time.monotonic() - self._models_at < 30:
+            return
+        self._models_at = time.monotonic()
+
+        def fetch() -> None:
+            from prontus import models
+            from prontus.machine import which
+
+            endpoint = self.cfg.endpoint if self.cfg.planner == "ollama" else "http://127.0.0.1:11434"
+            self._local_models = sorted(models.installed(endpoint))
+            self._has_claude = bool(which("claude"))
+            self._saved_services = [name for name in models.SERVICES if models.read_key(name)]
+
+        threading.Thread(target=fetch, daemon=True, name="local-models").start()
+
+    def _model_label(self) -> str:
+        name = self.cfg.model_name or {"none": "None", "claude-code": "Claude"}.get(self.cfg.planner, self.cfg.planner)
+        return name if len(name) <= 22 else name[:21] + "…"
+
+    def switch_model(self, spec: str) -> None:
+        """One-click model switch from the menu bar, preserving active goal and conversation state."""
+        from prontus import models, planners
+        from prontus.config import replace as cfg_replace
+
+        kind, _, value = spec.partition(":")
+        if kind == "ollama" and value:
+            trial = cfg_replace(self.cfg, planner="ollama", model=value, base_url="")
+            values = {"planner": "ollama", "model": value, "base_url": ""}
+            label = value
+        elif kind == "claude-code" and not self.cfg.offline:
+            trial = cfg_replace(self.cfg, planner="claude-code", model="", base_url="")
+            values = {"planner": "claude-code", "model": "", "base_url": ""}
+            label = "Claude"
+        elif kind == "service" and value in models.SERVICES and not self.cfg.offline:
+            svc = models.SERVICES[value]
+            trial = cfg_replace(self.cfg, planner="openai", model=svc.model, base_url=svc.base)
+            values = {"planner": "openai", "model": svc.model, "base_url": svc.base}
+            label = value.capitalize()
+        else:
+            return
+
+        def go() -> None:
+            try:
+                planner = planners.make(trial)
+                self.engine.use(planner)
+                for k, v in values.items():
+                    set_value(k, v)
+                self.cfg = trial
+                AppHelper.callAfter(self.status.setStringValue_, f"Switched to {label}")
+                AppHelper.callAfter(self._sync_badge)
+                if planner is not None:
+                    planner.warm()
+            except Exception as e:
+                AppHelper.callAfter(self.status.setStringValue_, f"Could not switch model: {type(e).__name__}")
+
+        threading.Thread(target=go, daemon=True, name="switch-model").start()
+
     def refresh_menu(self, menu=None) -> None:
         items = getattr(self, "_menu_items", {})
         if item := items.get("toggleBar:"):
@@ -952,6 +1032,40 @@ class Bar:
             item.setState_(1 if self._speak else 0)
         if item := items.get("toggleLogin:"):
             item.setState_(1 if app.starts_at_login() else 0)
+        if (item := items.get("modelSubmenu:")) and hasattr(self, "_model_menu"):
+            self._refresh_local_models()
+            item.setTitle_(f"Model: {self._model_label()}")
+            sub = self._model_menu
+            sub.removeAllItems()
+            tags = list(dict.fromkeys([
+                *([self.cfg.model_name] if self.cfg.planner == "ollama" and self.cfg.model_name else []),
+                *self._local_models,
+            ]))
+            for tag in tags:
+                row = sub.addItemWithTitle_action_keyEquivalent_(f"{tag} (local)", "switchModel:", "")
+                row.setTarget_(self._delegate)
+                row.setRepresentedObject_(f"ollama:{tag}")
+                row.setState_(1 if self.cfg.planner == "ollama" and self.cfg.model_name == tag else 0)
+            from prontus import models
+
+            if self._has_claude or self._saved_services:
+                if tags:
+                    sub.addItem_(NSMenuItem.separatorItem())
+                if self._has_claude:
+                    title = "Claude (offline)" if self.cfg.offline else "Claude"
+                    row = sub.addItemWithTitle_action_keyEquivalent_(title, "switchModel:", "")
+                    row.setTarget_(self._delegate)
+                    row.setRepresentedObject_("claude-code:")
+                    row.setEnabled_(not self.cfg.offline)
+                    row.setState_(1 if self.cfg.planner == "claude-code" else 0)
+                for name in self._saved_services:
+                    if svc := models.SERVICES.get(name):
+                        title = f"{name.capitalize()} (offline)" if self.cfg.offline else name.capitalize()
+                        row = sub.addItemWithTitle_action_keyEquivalent_(title, "switchModel:", "")
+                        row.setTarget_(self._delegate)
+                        row.setRepresentedObject_(f"service:{name}")
+                        row.setEnabled_(not self.cfg.offline)
+                        row.setState_(1 if self.cfg.planner == "openai" and self.cfg.model_name == svc.model else 0)
 
     def dismiss_bubble(self) -> None:
         self._bubble_turn = object()

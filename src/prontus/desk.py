@@ -61,14 +61,22 @@ class Desk:
 
     # ---- home
 
+    def _quota(self) -> dict:
+        planner = getattr(self.bar.engine, "planner", None)
+        fn = getattr(planner, "usage", None)
+        if callable(fn):
+            return fn()
+        return {"used": getattr(planner, "used", ""), "degraded": False, "resting": {}, "models": []}
+
     def do_state(self) -> dict:
         engine = self.bar.engine
         ready = self._ready()
-        return {"name": engine.name, "version": __version__, "ready": ready, "status": self._status(ready), "try": TRY,
+        quota = self._quota()
+        return {"name": engine.name, "version": __version__, "ready": ready, "status": self._status(ready, quota), "try": TRY,
                 "often": engine.history.favourites(), "recent": list(reversed(engine.history.rows[-4:])), "model": self._thinker(),
-                "busy": self._busy, "owner": engine.me.name, "mac": _this_mac(self._cfg.home), "keys": self._keys()}
+                "busy": self._busy, "owner": engine.me.name, "mac": _this_mac(self._cfg.home), "keys": self._keys(), "quota": quota}
 
-    def _status(self, ready: list[dict]) -> dict:
+    def _status(self, ready: list[dict], quota: dict | None = None) -> dict:
         missing = [r["title"] for r in ready if r["must"] and not r["ok"]]
         sharing = getattr(self.bar, "sharing", None)
         witness = getattr(self.bar.engine, "witness", None)
@@ -78,10 +86,12 @@ class Desk:
         witness_open = witness is not None and not getattr(witness, "_over", threading.Event()).is_set() and not is_locked
         lookouts = len(getattr(witness, "lookouts", ()) or ()) if witness is not None else 0
         live_provider = (getattr(sharing, "provider", "") if live_on else "") or getattr(self._cfg, "live_provider", "auto")
+        if quota is None:
+            quota = self._quota()
         return {"ok": not missing, "missing": missing, "offline": bool(self._cfg.offline), "live": live_on,
                 "live_local": bool(getattr(sharing, "local", False)) if live_on else live_provider == "ollama",
                 "witness": bool(self._cfg.watch and screen_ok and witness_open and not live_on), "lookouts": lookouts,
-                "live_provider": live_provider}
+                "live_provider": live_provider, "quota_degraded": bool(quota.get("degraded"))}
 
     def _keys(self) -> list[dict]:
         return [{"keys": k, "does": v, "words": config.WORDS.get(v, v)} for k, v in self._cfg.keys.items()]
@@ -247,7 +257,7 @@ class Desk:
         ]
         return {"ram": round(ram), "disk": round(disk), "local": local, "live_models": live_models, "running": bool(have), "helpers": helpers,
                 "helper": self._cfg.helper if not self._cfg.offline else "", "test": self._report or _last_test(self._cfg.home), "busy": self._busy,
-                "live_provider": live_provider, "live_ollama_model": live_tag,
+                "live_provider": live_provider, "live_ollama_model": live_tag, "quota": self._quota(),
                 "live_options": {"provider": hasattr(self._cfg, "live_provider"), "model": hasattr(self._cfg, "live_ollama_model")}}
 
     def do_use(self, tag: str) -> dict:

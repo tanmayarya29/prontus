@@ -59,6 +59,7 @@ class HealthFlags:
     offline: bool = False
     mic_on: bool = False
     low_disk: bool = False
+    quota_degraded: bool = False
 
     @property
     def degraded(self) -> bool:
@@ -113,6 +114,8 @@ class UIState:
             return "degraded"
         if self.live.active:
             return "live"
+        if self.health.quota_degraded:
+            return "quota"
         if self.health.witness_active:
             return "witness"
         return ""
@@ -319,7 +322,7 @@ def reduce(state: UIState, event: str, **data: Any) -> UIState:  # noqa: C901, P
 
     # ---- ambient health flags
     if event == "health.set":
-        allowed = {"accessibility", "screen_capture", "witness_active", "offline", "mic_on", "low_disk"}
+        allowed = {"accessibility", "screen_capture", "witness_active", "offline", "mic_on", "low_disk", "quota_degraded"}
         updates = {k: bool(v) for k, v in data.items() if k in allowed}
         if not updates:
             return state

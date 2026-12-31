@@ -449,6 +449,7 @@ class AmbientDot:
     TIPS = {
         "degraded": "Accessibility permission needed",
         "live": "Live screen sharing active",
+        "quota": "A model hit a limit; using fallback",
         "witness": "Watching the front window",
     }
 
@@ -477,6 +478,9 @@ class AmbientDot:
             self.layer.setOpacity_(1.0)
             if not still():
                 self.layer.addAnimation_forKey_(_loop("opacity", 1.0, 0.4, 1.1, True), "beat")
+        elif state == "quota":
+            self.layer.setBackgroundColor_(color(WARM, 0.9).CGColor())
+            self.layer.setOpacity_(0.95)
         elif state == "witness":
             self.layer.setBackgroundColor_(color(ACCENT, 0.85).CGColor())
             self.layer.setOpacity_(0.8)

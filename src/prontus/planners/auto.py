@@ -47,6 +47,9 @@ class Auto:
         self._out: dict[str, tuple[str, float]] = {}
         self._cancelled = 0
         self._resting = {}    # planners that just failed, and how many requests they sit out
+        self._calls: dict[str, int] = {}
+        self._wins: dict[str, int] = {}
+        self._errors: dict[str, int] = {}
 
     @property
     def name(self) -> str:
@@ -55,6 +58,33 @@ class Auto:
     def resting(self) -> dict[str, str]:
         """The models that cannot answer at the moment, and why, for the page about models."""
         return {n: w for n, (w, at) in self._out.items() if w and time.monotonic() - at < 3600}
+
+    def usage(self) -> dict:
+        """Session call counts, latency, and active resting cooldowns for the quota HUD."""
+        now = time.monotonic()
+        resting = {
+            n: {"why": w, "remaining_s": max(0, int(3600 - (now - at)))}
+            for n, (w, at) in self._out.items()
+            if w and now - at < 3600
+        }
+        all_planners = [self.quick, *self.fast, self.strong]
+        by_name: dict[str, Planner] = {}
+        for p in all_planners:
+            by_name.setdefault(p.name, p)
+        rows = []
+        for name, planner in by_name.items():
+            rest = resting.get(name)
+            rows.append({
+                "name": name,
+                "calls": self._calls.get(name, 0),
+                "wins": self._wins.get(name, 0),
+                "errors": self._errors.get(name, 0),
+                "avg_ms": int(self._wait[id(planner)] * 1000),
+                "state": "resting" if rest else "ready",
+                "why": rest["why"] if rest else "",
+                "remaining_s": rest["remaining_s"] if rest else 0,
+            })
+        return {"used": self.used, "degraded": bool(resting), "resting": resting, "models": rows}
 
     def _why(self, what: str) -> str:
         until = _RESET_RE.search(what)
@@ -134,6 +164,7 @@ class Auto:
         def start() -> None:
             planner = waiting.pop(0)
             asked[id(planner)] = time.monotonic()
+            self._calls[planner.name] = self._calls.get(planner.name, 0) + 1
             self.used = planner.name
             self.on_switch(planner.name)
             threading.Thread(target=run, args=(planner,), daemon=True, name=f"plan-{planner.name}").start()
@@ -160,6 +191,7 @@ class Auto:
                     continue
                 if isinstance(item, PlannerError):
                     going.discard(id(planner))
+                    self._errors[planner.name] = self._errors.get(planner.name, 0) + 1
                     self.trouble.append(f"{planner.name}: {item}"[:200])
                     self._out[planner.name] = self._why(str(item)), time.monotonic()
                     if winner[0] is planner:
@@ -179,6 +211,7 @@ class Auto:
                             going.discard(id(planner))
                         else:
                             winner[0], self.used = planner, planner.name
+                            self._wins[planner.name] = self._wins.get(planner.name, 0) + 1
                             self._out.pop(planner.name, None)
                             over.set()
                             for other in order:
