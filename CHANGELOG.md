@@ -10,6 +10,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
 - A typed request in another language asks the model to answer in that language, not in English.
 - Without a model, a harder request says it needs one, and where to add it.
 - Settings say that weather, searches and speed tests you ask for still go online when offline.
+- More Hinglish works without a model: "date kya hai", "aaj konsa din hai", "timer lagao 5 minute ka".
 - The download page says macOS may block the zip's double-click installer, and what to run instead.
 
 ## 0.3.0

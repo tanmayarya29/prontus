@@ -16,7 +16,7 @@ _TIME = re.compile(r"(?:what(?:'s| is) the time|what time (?:is it|it is)|tell m
                    r"(?: ?(?:hua|hue|ho raha|hai|hain))*|kitne baje(?: hain?)?|(?:abhi )?time kya (?:hua|ho raha)(?: hai)?|(?:अभी )?(?:कितने बजे|क्या समय|टाइम क्या|समय क्या)(?: हैं| है| हुआ| हो रहा)*)"
                    r"(?: right now| now)?", re.I)
 _DATE = re.compile(r"what(?:'s| is) (?:the |today'?s )?date(?: today)?|what day is it(?: today)?|what(?:'s| is) today|date|"
-                   r"aaj (?:kya |kaunsi |kaun si |kaunsa )?(?:date|tareekh|tarikh|din)(?: kya)?(?: hai)?|आज (?:क्या |कौन सी |कौन सा )?(?:तारीख|दिन)(?: क्या)?(?: है)?", re.I)
+                   r"aaj (?:kya |kaunsi |kaun si |kaunsa |konsi |konsa )?(?:date|tareekh|tarikh|din)(?: kya)?(?: hai)?|(?:date|tareekh|tarikh) kya hai|kya (?:date|tareekh|tarikh) hai|तारीख क्या है|आज (?:क्या |कौन सी |कौन सा )?(?:तारीख|दिन)(?: क्या)?(?: है)?", re.I)
 _BATTERY = re.compile(r"(?:what(?:'s| is) (?:my |the )?battery(?: level| percentage| at)?|how much battery(?: do i have)?(?: left)?|battery(?: status| level)?|"
                       r"(?:kitni battery|battery kitni)(?: hai| bachi hai)?|(?:कितनी बैटरी|बैटरी कितनी)(?: है| बची है)?)", re.I)
 _SUM = re.compile(r"(?:what(?:'s| is)|calculate|how much is|compute)?\s*([\d.,\s()+\-*/x×÷%]+|[\d.,]+ ?(?:%|percent) of [\d.,]+)\s*(?:=|equals|kitna hota hai|kitna hai)?", re.I)
