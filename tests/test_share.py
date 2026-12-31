@@ -465,3 +465,235 @@ def test_a_job_is_the_owners_only_in_their_words(mac):
     h.job("compare the flights on this page and delete the old ones", ["compare the flights on this page please"])
     h.job("send the report to the whole team", ["what is this"])
     assert asked == [True, False, False]
+
+
+def test_ollama_live_blind_model_streams_with_ocr_and_gate(mac):
+    seen_bodies = []
+    spoken = []
+    events = []
+    hushed = []
+
+    def fake_opener(url, body, timeout):
+        seen_bodies.append(body)
+        assert url == "http://127.0.0.1:11434/api/chat"
+        assert body["think"] is False and body["stream"] is True
+        assert "keep_alive" in body
+        if len(seen_bodies) == 1:
+            reply = json.dumps({"say": "Trying to send.", "tool": "act", "goal": "send", "steps": [{"do": "click", "label": "Send"}]})
+        else:
+            reply = json.dumps({"say": "Cancelled by safety gate.", "tool": ""})
+        for i in range(0, len(reply), 8):
+            yield json.dumps({"message": {"content": reply[i:i + 8]}})
+
+    mac.front = mac._apps["Mail"]
+    one = live.OllamaLive(
+        "qwen3.5:4b-mlx",
+        lambda: VIEW,
+        Hands(Engine(mac)),
+        lambda k, t: events.append((k, t)),
+        Loud(),
+        ocr=lambda jpg: ["Invoice #42 due Friday"],
+        say_fn=spoken.append,
+        stop_say_fn=lambda: hushed.append(True),
+        opener=fake_opener,
+        offline=True,
+    )
+    one.start()
+    assert until(lambda: one.on) and ("on", "qwen3.5:4b-mlx") in events
+    one.write("send this email")
+    assert until(lambda: ("told", "Cancelled by safety gate.") in events)
+    assert "images" not in seen_bodies[0]["messages"][-1]  # blind model never gets raw JPEG
+    assert "Invoice #42 due Friday" in seen_bodies[0]["messages"][-1]["content"]
+    assert "Cancelled" in seen_bodies[1]["messages"][-1]["content"]
+    assert mac.log == []  # Engine._gate blocked Send
+    assert any(k == "said" and "Trying" in t for k, t in events)
+    assert spoken == ["Cancelled by safety gate."]
+    one.hush()
+    assert hushed
+    one.stop("done")
+    assert ("off", "done") in events and not one.on
+
+
+def test_ollama_live_vision_fallback_and_offline_refusal(mac):
+    calls = []
+    events = []
+
+    def fake_opener(url, body, timeout):
+        calls.append(body)
+        if len(calls) == 1:
+            yield json.dumps({"error": "model does not support image input"})
+            return
+        yield json.dumps({"message": {"content": json.dumps({"say": "Saw text only.", "tool": ""})}})
+
+    one = live.OllamaLive(
+        "vision-test:latest",
+        lambda: VIEW,
+        Hands(Engine(mac)),
+        lambda k, t: events.append((k, t)),
+        None,
+        sees=True,
+        opener=fake_opener,
+        offline=True,
+    )
+    one.start()
+    one.write("what is here")
+    assert until(lambda: ("told", "Saw text only.") in events)
+    assert "images" in calls[0]["messages"][-1]
+    assert "images" not in calls[1]["messages"][-1]
+    assert one._sees is False
+    one.stop()
+
+    bad_events = []
+    remote = live.OllamaLive(
+        "qwen3.5:4b-mlx",
+        lambda: VIEW,
+        Hands(Engine(mac)),
+        lambda k, t: bad_events.append((k, t)),
+        endpoint="http://10.0.0.9:11434",
+        offline=True,
+    )
+    remote.start()
+    assert not remote.on and bad_events[-1][0] == "off" and "non-local" in bad_events[-1][1]
+
+
+def test_ollama_live_stop_sharing_and_hush_cancels_stale(mac):
+    events = []
+    gate = threading.Event()
+    started = threading.Event()
+
+    def slow_opener(url, body, timeout):
+        started.set()
+        gate.wait(2.0)
+        yield json.dumps({"message": {"content": json.dumps({"say": "Stale reply.", "tool": ""})}})
+
+    one = live.OllamaLive(
+        "qwen3.5:4b-mlx",
+        lambda: VIEW,
+        Hands(Engine(mac)),
+        lambda k, t: events.append((k, t)),
+        Loud(),
+        always=True,
+        opener=slow_opener,
+    )
+    one._heard = "what is on screen"
+    assert "stays on" in one.use("stop_sharing", {})
+    one.start()
+    one.write("describe this")
+    assert started.wait(2.0)
+    one.hush()
+    gate.set()
+    time.sleep(0.1)
+    assert not any(k == "told" and "Stale" in t for k, t in events)
+    one.write("stop sharing")
+    assert until(lambda: ("off", "Stopped sharing") in events) and not one.on
+
+
+def test_sharing_keep_defaults_race_silence_and_atomic_json(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    from prontus import models as models_mod
+    from prontus import sharing as sharing_mod
+    from prontus.config import Config
+
+    monkeypatch.setattr(sharing_mod, "can_see_screen", lambda: True)
+    monkeypatch.setattr(sharing_mod, "locked", lambda: False)
+    monkeypatch.setattr(sharing_mod.AppHelper, "callAfter", lambda fn, *args: fn(*args))
+    monkeypatch.setattr(models_mod, "read_key", lambda name: None)
+
+    class FakeStatus:
+        def __init__(self):
+            self.value = ""
+
+        def setStringValue_(self, value):
+            self.value = value
+
+    class FakeListener:
+        def __init__(self):
+            self.listening = False
+            self.clear = True
+            self.tap = None
+
+        def hush(self, on):
+            pass
+
+    cfg = Config(home=tmp_path, offline=True)
+    listener = FakeListener()
+    permit_gate = threading.Event()
+    permit_entered = threading.Event()
+
+    def slow_ensure(share=False):
+        permit_entered.set()
+        permit_gate.wait(2.0)
+        return True
+
+    bar = SimpleNamespace(
+        cfg=cfg,
+        _listener=listener,
+        _speak=False,
+        _words=None,
+        _consent=False,
+        _live_muted=False,
+        _ear=None,
+        _delegate=None,
+        status=FakeStatus(),
+        whose=SimpleNamespace(lessons=None),
+        engine=SimpleNamespace(asking=False, name="Prontus", me=SimpleNamespace(wants=""), backend=SimpleNamespace(view=lambda whole=False: VIEW, apps=lambda: [])),
+        permit=SimpleNamespace(ensure=slow_ensure),
+        toggle_mic=lambda: setattr(listener, "listening", not listener.listening),
+        open_window=lambda page="": None,
+        _reply=lambda text, rate=False: None,
+        _mood=lambda *a: None,
+        _show_heard=lambda *a: None,
+        _say_live=lambda *a: None,
+        _ask_words=lambda *a: "Not now",
+    )
+
+    s = sharing_mod.Sharing(bar)
+    # live_always defaults to False: keep() must NEVER auto-start even when agreed=True and held=False
+    s._write_said({"agreed": "2026-12-31", "held": False})
+    assert not list(tmp_path.glob(".live.*.tmp"))
+    s.keep()
+    assert not s.on and not listener.listening
+
+    # Corrupt live.json degrades cleanly
+    (tmp_path / "live.json").write_text("{not valid json")
+    assert s._said() == {}
+
+    # Provider selection follows offline/key rules
+    assert s._choose_provider() == "ollama"
+    bar.cfg = Config(home=tmp_path, offline=False)
+    monkeypatch.setattr(models_mod, "read_key", lambda name: "fake-key")
+    assert s._choose_provider() == "gemini"
+    bar.cfg = Config(home=tmp_path, offline=False, live_provider="ollama")
+    assert s._choose_provider() == "ollama"
+
+    # Cancel mid-start race: stop() during permit.ensure() prevents session start and leaves no dangling state
+    s.start()
+    assert permit_entered.wait(2.0)
+    s.stop("Cancelled mid-start")
+    permit_gate.set()
+    time.sleep(0.1)
+    assert not s.on and s._live is None and not s._starting and listener.tap is None and not listener.listening
+
+    # _ollama_endpoint falls back to 127.0.0.1:11434 when planner != "ollama"
+    bar.cfg = Config(home=tmp_path, offline=False, planner="claude-code")
+    assert s._ollama_endpoint() == "http://127.0.0.1:11434"
+    bar.cfg = Config(home=tmp_path, offline=False, planner="ollama", base_url="http://127.0.0.1:11435")
+    assert s._ollama_endpoint() == "http://127.0.0.1:11435"
+
+    # _piece() digital silence interlock while modal flags (including _ui.live_muted) are set
+    heard = []
+    s._live = SimpleNamespace(on=True, hear=lambda piece: heard.append(float(np.max(np.abs(piece)))))
+    sample = np.full(160, 0.5, dtype=np.float32)
+    bar._consent = True
+    s._piece(sample)
+    bar._consent = False
+    bar._ui = SimpleNamespace(live_muted=True)
+    s._piece(sample)
+    bar._ui = SimpleNamespace(live_muted=False)
+    bar._live_muted = True
+    s._piece(sample)
+    bar._live_muted = False
+    s._piece(sample)
+    assert heard == [0.0, 0.0, 0.0, 0.5]
+
