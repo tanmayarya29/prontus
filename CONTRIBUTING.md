@@ -16,7 +16,7 @@ Start with the [good first issues](https://github.com/tanmayarya29/prontus/label
 [Discussions](https://github.com/tanmayarya29/prontus/discussions).
 
 - **A skill** for an app you use: a small TOML file, see [`skills/`](src/prontus/skills). No Python needed.
-- **Your language.** [`hindi.py`](src/prontus/hindi.py) shows how one is added.
+- **Your language.** [Adding a language](docs/ADD_A_LANGUAGE.md) walks through it, using Hindi as the example.
 - **A guide line** for an app in [`guide.py`](src/prontus/guide.py).
 
 ## How changes get in
