@@ -2,7 +2,7 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
-## Unreleased
+## 0.3.1
 
 - Remove it with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall`. Settings are kept.
 - The README and download page list Hindi and Hinglish commands to try first.
@@ -11,7 +11,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
 - Without a model, a harder request says it needs one, and where to add it.
 - Settings say that weather, searches and speed tests you ask for still go online when offline.
 - More Hinglish works without a model: "date kya hai", "aaj konsa din hai", "timer lagao 5 minute ka".
-- The download page says macOS may block the zip's double-click installer, and what to run instead.
+- Not signed or notarised by Apple, so macOS may block `Install Prontus.command` if you double-click it. Run `bash install.sh` in Terminal instead.
 
 ## 0.3.0
 
