@@ -19,7 +19,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv run --no-project --with markdown python site/build.py
       # One name per attempt: a re-run keeps the earlier upload, and two with the same name cannot be deployed.
       - uses: actions/upload-pages-artifact@v3
