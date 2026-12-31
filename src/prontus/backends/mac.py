@@ -40,6 +40,11 @@ CANNOT_COMPLETE = -25204  # the app was too busy to answer; the action may well 
 
 ATTRS = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXValue", "AXPosition", "AXSize", "AXEnabled",
          "AXFocused", "AXPlaceholderValue", "AXHelp", "AXChildren"]
+WINDOW_ATTRS = ["AXTitle", "AXSubrole", "AXModal", "AXChildren", "AXPosition", "AXSize", "AXDefaultButton"]
+VIRTUAL_KEYS = {36: "return", 48: "tab", 49: "space", 51: "delete", 53: "escape", 76: "return", 115: "home", 116: "pageup",
+                117: "forwarddelete", 119: "end", 121: "pagedown", 123: "left", 124: "right", 125: "down", 126: "up",
+                96: "f5", 97: "f6", 98: "f7", 99: "f3", 100: "f8", 101: "f9", 103: "f11", 109: "f10", 111: "f12",
+                118: "f4", 120: "f2", 122: "f1"}
 ROLES = {
     "AXButton": "button", "AXDisclosureTriangle": "button", "AXLink": "link", "AXCheckBox": "checkbox",
     "AXSwitch": "checkbox", "AXTextField": "field", "AXTextArea": "field", "AXComboBox": "field",
@@ -92,11 +97,11 @@ def _get(node: Any, name: str) -> Any:
     return _plain(value) if error == 0 else None
 
 
-def _read(node: Any) -> dict[str, Any]:
-    error, values = AS.AXUIElementCopyMultipleAttributeValues(node, ATTRS, 0, None)
+def _read(node: Any, attrs: list[str] = ATTRS) -> dict[str, Any]:
+    error, values = AS.AXUIElementCopyMultipleAttributeValues(node, attrs, 0, None)
     if error != 0 or values is None:
         return {}
-    return {name: _plain(v) for name, v in zip(ATTRS, values, strict=False)}
+    return {name: _plain(v) for name, v in zip(attrs, values, strict=False)}
 
 
 def locked() -> bool:
@@ -147,6 +152,11 @@ def _element(node: Any, a: dict[str, Any], number: int) -> Element | None:
     elif role == "field":
         label = label or _text(a.get("AXPlaceholderValue"))
     label = label or _text(a.get("AXHelp"))
+    if not label and role in {"field", "checkbox", "radio", "popup", "slider"}:
+        # Native macOS forms often associate a separate label node via AXTitleUIElement.
+        title_el = _get(node, "AXTitleUIElement")
+        if title_el is not None:
+            label = _text(_get(title_el, "AXValue")) or _text(_get(title_el, "AXTitle"))
     if not label and sub.endswith("Button") and role == "button":
         label = sub[2:-6]  # AXCloseButton -> Close
     if isinstance(value, bool | int | float) and role in {"checkbox", "radio", "tab"}:
@@ -348,7 +358,7 @@ class MacBackend:
         pid, app = self._front()
         self._wake(pid, app)
         window, focus = _get(app, "AXFocusedWindow") or _get(app, "AXMainWindow"), _get(app, "AXFocusedUIElement")
-        elements = []
+        elements, selected = [], ""
         if focus is not None:
             a = _read(focus)
             e = _element(focus, a, 0) if a else None
@@ -357,19 +367,25 @@ class MacBackend:
             if e:
                 e.focused = True
                 elements.append(e)
-        title = _text(_get(window, "AXTitle")) if window is not None else ""
-        dialog, default = self._dialog(window) if window is not None else (False, "")
-        return Snapshot(self._name(pid), title, elements, self._screen(), dialog=dialog, default=default,
-                        window=_box(window) if window is not None else None,
+                if not e.secure:
+                    chosen = _get(focus, "AXSelectedText")
+                    selected = chosen[:3000].strip() if isinstance(chosen, str) else ""
+        wa = _read(window, WINDOW_ATTRS) if window is not None else {}
+        title = _text(wa.get("AXTitle"))
+        dialog, default = self._dialog(window, wa) if window is not None else (False, "")
+        return Snapshot(self._name(pid), title, elements, self._screen(), selection=selected, dialog=dialog, default=default,
+                        window=_rect(wa) if window is not None else None,
                         secure_input=_secure_input())
 
     @staticmethod
-    def _dialog(window: Any) -> tuple[bool, str]:
-        sheet = next((c for c in _get(window, "AXChildren") or [] if _get(c, "AXRole") == "AXSheet"), None)
-        front = window if sheet is None else sheet
-        if sheet is None and _get(window, "AXSubrole") not in {"AXDialog", "AXSystemDialog"} and not _get(window, "AXModal"):
+    def _dialog(window: Any, wa: dict[str, Any] | None = None) -> tuple[bool, str]:
+        children = (wa.get("AXChildren") if wa is not None else _get(window, "AXChildren")) or []
+        sheet = next((c for c in children if _get(c, "AXRole") == "AXSheet"), None)
+        subrole = wa.get("AXSubrole") if wa is not None else _get(window, "AXSubrole")
+        modal = wa.get("AXModal") if wa is not None else _get(window, "AXModal")
+        if sheet is None and subrole not in {"AXDialog", "AXSystemDialog"} and not modal:
             return False, ""
-        button = _get(front, "AXDefaultButton")
+        button = (wa.get("AXDefaultButton") if (wa is not None and sheet is None) else _get(window if sheet is None else sheet, "AXDefaultButton"))
         return True, _text(_get(button, "AXTitle")) if button is not None else ""
 
     def menu(self) -> list[Element]:
@@ -406,7 +422,9 @@ class MacBackend:
 
     def page_text(self, most: int = 7000) -> str:
         """The words of the web page, mail or document in the front window, from top to bottom, whether or not they are in view."""
-        _, app = self._front()
+        pid, app = self._front()
+        if self._name(pid).lower() in FORBIDDEN_APPS:
+            return ""
         window = _get(app, "AXFocusedWindow") or _get(app, "AXMainWindow")
         if window is None:
             return ""
@@ -579,14 +597,16 @@ class MacBackend:
 
     def seen(self) -> tuple[Frame, str, str]:
         """One quiet look at the window in front, for witness.py. Raises for apps that hold passwords."""
-        number, _ = self._front_window()
+        pid = self._front()[0]
+        number, _ = self._front_window(pid)
         frame = self.window_frame(number)
         if frame is None:
             raise ActionFailed("There is no window")
-        return frame, self._name(self._front()[0]), self._titled(number)
+        return frame, self._name(pid), self._titled(number)
 
     def front_number(self) -> tuple[int, str]:
-        return self._front_window()[0], self._name(self._front()[0])
+        pid = self._front()[0]
+        return self._front_window(pid)[0], self._name(pid)
 
     def window_frame(self, number: int) -> Frame | None:
         """This window, also when others lie over it. None when it is closed or put away."""
@@ -624,17 +644,32 @@ class MacBackend:
             if str(w.get("kCGWindowOwnerName") or "").lower() in FORBIDDEN_APPS and w.get("kCGWindowLayer") == 0:
                 return None
         size = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
-        image = Quartz.CGWindowListCreateImage(size, options, Quartz.kCGNullWindowID, Quartz.kCGWindowImageNominalResolution)
-        return (image, Rect(size.origin.x, size.origin.y, size.size.width, size.size.height)) if image is not None and Quartz.CGImageGetWidth(image) > 40 else None
+        box = Rect(size.origin.x, size.origin.y, size.size.width, size.size.height)
+        if self._quick_shot:
+            image = None
+            try:
+                image = Quartz.CGWindowListCreateImage(size, options, Quartz.kCGNullWindowID, Quartz.kCGWindowImageNominalResolution)
+            except (AttributeError, ValueError, TypeError):
+                pass
+            if image is not None and Quartz.CGImageGetWidth(image) > 40:
+                return image, box
+            self._quick_shot = False
+        with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
+            path = f"{folder}/screen.png"
+            _run_tool(["/usr/sbin/screencapture", "-x", "-t", "png", path], "I could not take a picture of the screen")
+            image = eyes.load(path)
+        return (image, box) if image is not None and Quartz.CGImageGetWidth(image) > 40 else None
 
     def view(self, whole: bool = False) -> View | None:
         """The front window for somebody who looks on all the time. Raises when it holds passwords or cannot be seen."""
         if locked() or not can_see_screen():
             return None
+        pid = self._front()[0]
+        app_name = self._name(pid)
         try:
-            self._front_window()  # raises when what is in front holds passwords
+            self._front_window(pid)  # raises when what is in front holds passwords
         except ActionFailed:
-            if self._name(self._front()[0]).lower() in FORBIDDEN_APPS:
+            if app_name.lower() in FORBIDDEN_APPS:
                 raise
             whole = True  # no window is open there, so show what can be seen instead of nothing
         seen = self._whole() if whole else None
@@ -642,7 +677,7 @@ class MacBackend:
         wide, high = Quartz.CGImageGetWidth(image), Quartz.CGImageGetHeight(image)
         small = min(1.0, WIDEST / max(wide, high))
         size = (max(1, round(wide * small)), max(1, round(high * small)))
-        return View(eyes.jpeg(image, *size), box.w / size[0], (box.x, box.y), size, eyes.grey(image, 96, 60), self._name(self._front()[0]))
+        return View(eyes.jpeg(image, *size), box.w / size[0], (box.x, box.y), size, eyes.grey(image, 96, 60), app_name)
 
     def _picture(self, path: str, kind: str) -> Rect:
         """The front window as a file, and where it is on the screen."""
@@ -650,8 +685,8 @@ class MacBackend:
         _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", kind, path], "I could not take a picture of the window")
         return box
 
-    def _front_window(self) -> tuple[int, Rect]:
-        pid = self._front()[0]
+    def _front_window(self, pid: int | None = None) -> tuple[int, Rect]:
+        pid = self._front()[0] if pid is None else pid
         if self._name(pid).lower() in FORBIDDEN_APPS:
             raise ActionFailed(f"{self._name(pid)} holds passwords, so I did not take a picture")
         options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
@@ -978,13 +1013,15 @@ class MacBackend:
                 board.setData_forType_(NSData.dataWithBytes_length_(data, len(data)), kind)
         board.setString_forType_("", "org.nspasteboard.TransientType")  # clipboard managers leave this one out
         ours = board.changeCount()
-        self._press("cmd+v")
-        time.sleep(0.35 if len(what) == 1 and "public.png" not in what else 1.0)
-        if board.changeCount() == ours:
-            board.clearContents()
-            for kind, data in kept:
-                if data is not None:
-                    board.setData_forType_(data, kind)
+        try:
+            self._press("cmd+v")
+            time.sleep(0.35 if len(what) == 1 and "public.png" not in what else 1.0)
+        finally:
+            if board.changeCount() == ours:
+                board.clearContents()
+                for kind, data in kept:
+                    if data is not None:
+                        board.setData_forType_(data, kind)
 
     def _type(self, text: str) -> None:
         home = self._front()[0]
@@ -1006,25 +1043,33 @@ class MacBackend:
     def _scroll(self, direction: str, amount: int) -> None:
         _, app = self._front()
         window = _get(app, "AXFocusedWindow")
-        box = _rect(_read(window)) if window is not None else None
+        box = _rect(_read(window, ["AXPosition", "AXSize"])) if window is not None else None
+        focus = _get(app, "AXFocusedUIElement")
+        target = _rect(_read(focus, ["AXPosition", "AXSize"])) if focus is not None else None
+        spot = (target.center if target and box and _overlap(target, box) else box.center) if box else None
         dy = {"up": 1, "down": -1}.get(direction, 0)
         dx = {"left": 1, "right": -1}.get(direction, 0)
         for _ in range(amount):
             event = Quartz.CGEventCreateScrollWheelEvent(self._source, Quartz.kCGScrollEventUnitLine, 2, dy * 3, dx * 3)
-            if box:
-                Quartz.CGEventSetLocation(event, box.center)
+            if spot:
+                Quartz.CGEventSetLocation(event, spot)
             self._post(event)
             time.sleep(0.008)
 
 
 def _shortcut(item: Any) -> str:
     key = _get(item, "AXMenuItemCmdChar")
-    if not isinstance(key, str) or len(key.strip()) != 1 or not key.isprintable():
+    if isinstance(key, str) and len(key.strip()) == 1 and key.isprintable():
+        name = key.lower()
+    else:
+        vkey = _get(item, "AXMenuItemCmdVirtualKey")
+        name = VIRTUAL_KEYS.get(vkey, "") if isinstance(vkey, int) else ""
+    if not name:
         return ""
     held = _get(item, "AXMenuItemCmdModifiers")
     held = held if isinstance(held, int) else 0
     mods = [m for m, on in (("cmd", not held & 8), ("ctrl", held & 4), ("alt", held & 2), ("shift", held & 1)) if on]
-    return "+".join([*mods, key.lower()])
+    return "+".join([*mods, name])
 
 
 def _run_tool(command: list[str], failed: str) -> None:
@@ -1077,7 +1122,7 @@ def _find_apps() -> dict[str, Path]:
 
 def _chord(keys: str) -> tuple[int, int]:
     """'ctrl+alt+n' as macOS reports it: which modifiers are held, and the key's number."""
-    *mods, last = keys.split("+")
+    *mods, last = keys.split("+") if not keys.endswith("++") else [*keys[:-2].split("+"), "="]
     flags = 0
     for m in mods:
         flags |= FLAGS[m]

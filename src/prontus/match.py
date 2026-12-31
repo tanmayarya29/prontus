@@ -50,6 +50,10 @@ def opposed(wanted: str, label: str) -> bool:
         return True
     if "all" in there and "all" not in said:
         return True
+    if any(w in there and w not in said for w in ("permanently", "forever", "later")):
+        return True
+    if "save" in said and "as" in there and "as" not in said:
+        return True
     for pair in OPPOSITES:
         if said & pair and there & pair and not said & there & pair:
             return True

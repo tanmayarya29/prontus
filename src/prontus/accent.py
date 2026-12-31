@@ -16,6 +16,7 @@ from pathlib import Path
 from rapidfuzz import fuzz
 
 from prontus.careful import _name
+from prontus.memory import _atomic_write
 
 MOST = 300
 
@@ -80,6 +81,4 @@ class Accent:
 
     def _save(self) -> None:
         if self._path is not None:
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            self._path.write_text(json.dumps(self._pairs, ensure_ascii=False, indent=1), encoding="utf-8")
-            self._path.chmod(0o600)
+            _atomic_write(self._path, json.dumps(self._pairs, ensure_ascii=False, indent=1))
