@@ -42,7 +42,7 @@ from Foundation import NSBundle, NSDistributedNotificationCenter, NSObject, NSPr
 from PyObjCTools import AppHelper
 from rapidfuzz import fuzz
 
-from prontus import app, cards, look
+from prontus import app, cards, look, ui_state
 from prontus.accent import Accent
 from prontus.attention import Attention
 from prontus.backends.mac import MARK, InputWatch, can_see_screen, idle, locked, trusted
@@ -214,9 +214,17 @@ class Bar:
     def __init__(self, engine: Engine, cfg: Config, listener_factory=None):
         self.engine, self.cfg, self._make_listener, self._speak = engine, cfg, listener_factory, cfg.speak
         self._listener, self._loading, self._voice, self._voices = None, False, None, None
-        self._mood_turn = self._bubble_turn = self._idle_turn = None
+        self._mood_turn = self._bubble_turn = self._idle_turn = self._card_turn = None
         self._window, self._size = None, "wide"
         self._pane, self._pinned, self._last_card = None, [], None  # the card on screen, those that were pinned, and the last answer
+        self._ui = ui_state.UIState(
+            health=ui_state.HealthFlags(
+                accessibility=trusted(),
+                screen_capture=can_see_screen(),
+                offline=cfg.offline,
+            )
+        )
+        self._mic_requested = self._locked_with_mic = False
         self._words: queue.Queue | None = None  # filled while a task waits for an answer
         engine.ask_words = self._ask_words
         self._answer_box: queue.Queue = queue.Queue()
@@ -265,8 +273,72 @@ class Bar:
         threading.Thread(target=self._work, daemon=True, name="worker").start()
         AppHelper.callLater(20, lambda: threading.Thread(target=self._get_ready, daemon=True, name="fetch").start())
 
+    def _dispatch(self, event: str, **kw) -> ui_state.UIState:
+        self._ui = ui_state.reduce(self._ui, event, **kw)
+        return self._ui
+
+    def _witness_active(self) -> bool:
+        witness = getattr(self.engine, "witness", None)
+        return bool(witness is not None and self.cfg.watch and can_see_screen() and not locked())
+
+    def _sync_badge(self) -> None:
+        mic_on = self._listener is not None and self._listener.listening
+        self._dispatch(
+            "health.set",
+            accessibility=trusted(),
+            screen_capture=can_see_screen(),
+            witness_active=self._witness_active(),
+            offline=self.cfg.offline,
+            mic_on=mic_on,
+        )
+        if self.sharing.live and not self._ui.live.connected:
+            self._dispatch(
+                "live.connected",
+                app=getattr(self.sharing, "_app", ""),
+                provider=getattr(self.sharing, "provider", ""),
+            )
+        elif self.sharing.on and not self._ui.live.active:
+            self._dispatch(
+                "live.start",
+                app=getattr(self.sharing, "_app", ""),
+                provider=getattr(self.sharing, "provider", ""),
+            )
+        elif not self.sharing.on and self._ui.live.active:
+            self._dispatch("live.stop")
+        badge = self._ui.badge
+        orb_tip = f"{self.engine.name}. Click to open, drag to move"
+        if hasattr(self, "orb_badge"):
+            self.orb_badge.set(badge, orb_tip)
+        if hasattr(self, "bar_badge"):
+            self.bar_badge.set(badge, self.engine.name)
+
+    def _try_aside(self, text: str) -> str:
+        """Answer a quick question or run a harmless side command without disturbing the active task."""
+        if done := self.engine.aside(text):
+            return done
+        if (chat := getattr(self.engine, "chat_aside", None)) is not None and (reply := chat(text)):
+            return reply
+        if (answers := getattr(self.engine, "answers", None)) is not None and (reply := answers.reply(text)):
+            return reply
+        plain = text.lower().strip(" .!?।")
+        if re.fullmatch(r"(?:what are you doing|what is running|status|progress|are you (?:done|finished)|kya kar rahe ho|kitna hua)", plain):
+            task = self.engine.task or ""
+            goal = self.engine.goals.now
+            if goal and getattr(goal, "parts", None):
+                return f"Working on {task or goal.text} ({goal.at} of {len(goal.parts)} parts done)."
+            return f"Working on: {task}" if task else "Working on your request."
+        return ""
+
+    def _show_aside(self, done: str, box: queue.Queue | None = None) -> None:
+        self.status.setStringValue_(done)
+        if not self.card.isVisible() and done:
+            self._reply(done, rate=False, short=len(done) < 42)
+        if box is not None:
+            box.put({"ok": True, "message": done})
+
     def apply(self, cfg: Config, planner: bool = False) -> None:
         """New settings from the window, without a restart."""
+        prev_offline, prev_live_always = self.cfg.offline, self.cfg.live_always
         self.cfg, self._speak, self.allow_scripts = cfg, cfg.speak, cfg.allow_scripts
         self.engine.terminal, self.engine.confirm_all, self.engine.pace = cfg.terminal, cfg.confirm_all, PACE[cfg.pace]
         self.engine.few = self.engine.bold = cfg.few_questions
@@ -279,6 +351,14 @@ class Bar:
         self._watch.pause_on_mouse(cfg.pause_on_mouse)
         self._online_ear()
         self.sharing.voice(cfg.speak)
+        if self.sharing.on and (cfg.offline or (prev_live_always and not cfg.live_always)):
+            reason = ("Offline mode is on, so I stopped sharing"
+                      if cfg.offline and not prev_offline or cfg.offline
+                      else "Always-on sharing is off, so I stopped sharing")
+            self.sharing.stop(reason, hold=True)
+            self._dispatch("live.stop")
+            self.status.setStringValue_(reason)
+        self._sync_badge()
         self._idle_later()
 
     def switched(self) -> None:
@@ -357,6 +437,7 @@ class Bar:
             ("Stop", "Stop. Esc twice does the same", WIDTH - 90, "stopNow:", "stop.fill"),
             ("Make small", "Shrink to the small icon", WIDTH - 50, "small:", "chevron.down"))]
         self.face = look.Logo(back, 17, 16, 46, self._loudness)
+        self.bar_badge = look.AmbientDot(back, 55, 53, 8)
         self.glow = look.Glow(back, WIDTH, HEIGHT, 18)
         self.orb = self._floating(NSMakeRect(frame.origin.x + frame.size.width - MINI - 24, frame.origin.y + 36, MINI, MINI), clicks=True)
         ball = Orb.alloc().initWithFrame_(NSMakeRect(0, 0, MINI, MINI))
@@ -364,6 +445,7 @@ class Bar:
         ball.setToolTip_(f"{self.engine.name}. Click to open, drag to move")
         self.orb.setContentView_(ball)
         self.orb_face = look.Logo(ball, 8, 8, MINI - 16, self._loudness)
+        self.orb_badge = look.AmbientDot(ball, MINI - 14, MINI - 14, 9)
         self.orb.setHasShadow_(False)  # the logo has its own
         self.orb.setIgnoresMouseEvents_(False)  # so that the empty part around it can be clicked and dragged too
 
@@ -384,6 +466,15 @@ class Bar:
         self.card_text = NSTextField.wrappingLabelWithString_("")
         self.card_text.setFont_(NSFont.systemFontOfSize_(15))
         sheet.addSubview_(self.card_text)
+        self.card_timer = NSTextField.labelWithString_("")
+        self.card_timer.setFont_(NSFont.systemFontOfSize_(12))
+        self.card_timer.setTextColor_(NSColor.secondaryLabelColor())
+        self.card_timer.setFrame_(NSMakeRect(20, 20, WIDTH - 252, 18))
+        sheet.addSubview_(self.card_timer)
+        self.card_bar = look.Quartz.CALayer.layer()
+        self.card_bar.setFrame_(((0, 0), (WIDTH, 2)))
+        self.card_bar.setBackgroundColor_(look.color(look.WARM, 0.85).CGColor())
+        sheet.layer().addSublayer_(self.card_bar)
         look.button(sheet, "Don't", "Esc twice does the same", WIDTH - 220, 14, 92, self._delegate, "no:")
         look.button(sheet, "Do it", "Only this once", WIDTH - 118, 14, 98, self._delegate, "yes:", strong=True)
 
@@ -449,14 +540,23 @@ class Bar:
     def _mood(self, mood: str = "") -> None:
         """Everything that has a face or a colour changes together. Finished moods go back to resting by themselves."""
         self._mood_turn = turn = object()
+        listening = self._listener is not None and self._listener.listening
+        self._dispatch("health.set", mic_on=listening)
         mood = mood or self._resting()
-        look.lit(self._buttons[0], self._listener is not None and self._listener.listening)
+        if mood in {"idle", "listening", "hearing", "thinking", "working", "done", "stopped"}:
+            self._dispatch("activity.set", activity=mood)
+        mood_gen = self._ui.activity_gen
+        look.lit(self._buttons[0], listening)
         for part in (self.face, self.glow, self.pointer, self.orb_face):
             part.set(mood)
+        self._sync_badge()
         if self._window:
             self._window.tell({"mood": mood})
         if mood in {"done", "stopped"}:
-            AppHelper.callLater(1.8, lambda: self._mood() if self._mood_turn is turn else None)
+            AppHelper.callLater(
+                1.8,
+                lambda: self._mood() if self._mood_turn is turn and ui_state.is_current(self._ui, "activity", mood_gen) else None,
+            )
 
     # ---- cards
 
@@ -464,11 +564,16 @@ class Bar:
         """Show it, in the pane that is free. One that was pinned stays where it is."""
         from prontus.pane import Pane
 
+        if self._ui.modal is ui_state.Modal.SAFETY_CONFIRM or self.card.isVisible():
+            return  # never overlap an open safety confirmation card
         if self._pane is None or self._pane.pinned and self._pane.card and self._pane.card["kind"] != card["kind"]:
             if self._pane is not None:
                 self._pinned = [p for p in self._pinned if p.pinned][-5:] + [self._pane]
             self._pane = Pane(self._floating(NSMakeRect(0, 0, 440, 120), clicks=True), self._card_place, self._card_does)
+        self._bubble_turn = object()
         self.bubble.orderOut_(None)
+        self._dispatch("bubble.hide")
+        self._dispatch("pane.show")
         if card["kind"] not in {"plan", "question"}:
             self._last_card = card
         self._pane.show(cards.with_buttons(card), seconds)
@@ -524,6 +629,10 @@ class Bar:
         """Runs on the engine's thread, which stands still until there is an answer: said, typed or clicked."""
         box: queue.Queue = queue.Queue()
         self._words = box
+        modal = (ui_state.Modal.CONSENT_SHARE if self.sharing.asking
+                 else ui_state.Modal.CONSENT_ONLINE_EAR if self._consent
+                 else ui_state.Modal.ASK_WORDS)
+        modal_gen = self._dispatch("modal.open", modal=modal).modal_gen
         AppHelper.callAfter(self._mood, "asking")
         AppHelper.callAfter(self._card, cards.question(question, choices), None)
         AppHelper.callAfter(self.status.setStringValue_, question)
@@ -535,6 +644,7 @@ class Bar:
             return None
         finally:
             self._words = None
+            self._dispatch("modal.close", modal=modal, token=modal_gen)
             AppHelper.callAfter(self._question_over)
 
     def _painter(self) -> None:
@@ -615,6 +725,7 @@ class Bar:
     def _question_over(self) -> None:
         if self._pane is not None and self._pane.card and self._pane.card["kind"] == "question":
             self._pane.hide()
+            self._dispatch("pane.hide")
         if self.engine.running:
             self._mood("thinking")
         else:
@@ -639,10 +750,40 @@ class Bar:
         except queue.Empty:
             return False
         finally:
-            AppHelper.callAfter(self.card.orderOut_, None)
-            AppHelper.callAfter(self._mood, "working")
+            AppHelper.callAfter(self._close_card, step)
+
+    def _close_card(self, step: Step) -> None:
+        if self._asked_step is not step and self.card.isVisible():
+            return
+        self._card_turn = object()
+        self._asked_step = None
+        self.card.orderOut_(None)
+        self._dispatch("modal.close", modal=ui_state.Modal.SAFETY_CONFIRM)
+        self._mood("working" if self.engine.running else "")
+
+    def _tick_card(self, turn, deadline: float, total: float = 60.0) -> None:
+        if self._card_turn is not turn or not self.card.isVisible():
+            return
+        left = max(0.0, deadline - time.monotonic())
+        secs = int(left + 0.999)
+        self.card_timer.setStringValue_(f"Cancels in {secs} s" if secs > 0 else "Cancelling…")
+        ratio = max(0.0, min(1.0, left / total)) if total > 0 else 0.0
+        look.Quartz.CATransaction.begin()
+        look.Quartz.CATransaction.setDisableActions_(True)
+        self.card_bar.setFrame_(((0, 0), (WIDTH * ratio, 2)))
+        look.Quartz.CATransaction.commit()
+        if left > 0:
+            AppHelper.callLater(1.0, self._tick_card, turn, deadline, total)
 
     def _show_card(self, reason: str, step: Step) -> None:
+        self._bubble_turn = object()
+        self.bubble.orderOut_(None)
+        if self._pane is not None and not self._pane.pinned:
+            self._pane.hide()
+            self._dispatch("pane.hide")
+        now = time.monotonic()
+        self._dispatch("modal.open", modal=ui_state.Modal.SAFETY_CONFIRM, timeout=60.0, now=now)
+        self._card_turn = turn = object()
         self._mood("asking")
         self._asked_step, self._asked_why = step, reason
         serious = certain_loss(step) or "replace all" in reason
@@ -656,9 +797,17 @@ class Bar:
         self.card.setFrame_display_(self._above(height + 72), True)
         self.card.contentView().setFrame_(NSMakeRect(0, 0, WIDTH, height + 72))
         self.card_text.setFrame_(NSMakeRect(20, 56, width, height))
+        self.card_timer.setFrame_(NSMakeRect(20, 20, WIDTH - 252, 18))
+        self.card_timer.setStringValue_("Cancels in 60 s")
+        self.card_bar.setBackgroundColor_(look.color(look.WARM if serious else look.ACCENT, 0.85).CGColor())
+        look.Quartz.CATransaction.begin()
+        look.Quartz.CATransaction.setDisableActions_(True)
+        self.card_bar.setFrame_(((0, 0), (WIDTH, 2)))
+        look.Quartz.CATransaction.commit()
         self.status.setStringValue_("Waiting for your answer")
         look.appear(self.card)
         self.card.orderFrontRegardless()
+        AppHelper.callLater(1.0, self._tick_card, turn, now + 60.0, 60.0)
 
     def settle(self, yes: bool) -> None:
         self._answer_box.put(yes)
@@ -671,6 +820,7 @@ class Bar:
         """A plan or a question that is over goes, unless it was pinned. Answers stay for as long as they were given."""
         if self._pane is not None and not self._pane.pinned and self._pane.card and self._pane.card["kind"] in {"plan", "question"}:
             self._pane.hide()
+            self._dispatch("pane.hide")
 
     def _captioned(self, text: str) -> None:
         """What the bar says is said beside the small icon too."""
@@ -681,6 +831,7 @@ class Bar:
         return self._listener.lift.loud if self._listener is not None else 0.0
 
     def _show_heard(self, text: str) -> None:
+        self._dispatch("activity.set", activity=ui_state.Activity.HEARING)
         self.face.hear()
         self.orb_face.hear()
         self.status.quietly(text)
@@ -711,10 +862,12 @@ class Bar:
         if size == self._size:
             return
         self._size = size
+        self._dispatch("shell.mini" if size == "mini" else "shell.show", keyboard=False)
         old, new = (self.panel, self.orb) if size == "mini" else (self.orb, self.panel)
         old.orderOut_(None)
         look.appear(new)
         new.orderFrontRegardless()
+        self._sync_badge()
 
     def _idle_later(self) -> None:
         """In "auto", shrink to the icon once nothing has happened for a while."""
@@ -733,10 +886,24 @@ class Bar:
         self._bubble_turn = turn = object()
         if not text:
             self.bubble.orderOut_(None)
+            self._dispatch("bubble.hide")
             return
+        # Never overlap an open safety confirmation card.
+        if self._ui.modal is ui_state.Modal.SAFETY_CONFIRM or self.card.isVisible():
+            self.bubble.orderOut_(None)
+            self._dispatch("bubble.hide")
+            if short and self._size == "mini":
+                self.caption.doing(text, self.orb.frame(), 3.5)
+            else:
+                self.status.quietly(text[:160])
+            return
+        if self._pane is not None and not self._pane.pinned and self._pane.panel.isVisible() and self._ui.modal is ui_state.Modal.NONE:
+            self._pane.hide()
+            self._dispatch("pane.hide")
         if short and self._size == "mini":
             self.caption.doing(text, self.orb.frame(), 3.5)
             return
+        bubble_gen = self._dispatch("bubble.show").bubble_gen
         shown = text if len(text) <= 1600 else text[:1600] + "…"
         self.answer.setStringValue_(shown)
         width = WIDTH - 40
@@ -750,7 +917,10 @@ class Bar:
         look.appear(self.bubble)
         self.bubble.orderFrontRegardless()
         seconds = 3.5 if short else min(10 + len(shown) / 14, 75)  # long enough to read
-        AppHelper.callLater(seconds, lambda: self.bubble.orderOut_(None) if self._bubble_turn is turn else None)
+        AppHelper.callLater(
+            seconds,
+            lambda: self.bubble.orderOut_(None) if self._bubble_turn is turn and ui_state.is_current(self._ui, "bubble", bubble_gen) else None,
+        )
 
     def _say(self, text: str) -> None:
         """Aloud, with a voice that fits the language, if this Mac has one."""
@@ -773,6 +943,7 @@ class Bar:
 
     def show(self, keyboard: bool = True) -> None:
         self._size = "wide"
+        self._dispatch("shell.show", keyboard=keyboard)
         self.orb.orderOut_(None)
         if not self.panel.isVisible():
             look.appear(self.panel)
@@ -780,9 +951,11 @@ class Bar:
             threading.Thread(target=self._warm, daemon=True).start()
         if not keyboard:
             self.panel.orderFrontRegardless()
+            self._sync_badge()
             return
         self.panel.makeKeyAndOrderFront_(None)
         self.panel.makeFirstResponder_(self.field)
+        self._sync_badge()
 
     def _warm(self) -> None:
         """Load the model while the owner is still typing, so the first step does not wait for it."""
@@ -803,6 +976,7 @@ class Bar:
         if self.panel.isVisible() and self.panel.isKeyWindow():
             if self.cfg.tray == "wide":
                 self.panel.orderOut_(None)
+                self._dispatch("shell.hide")
             else:
                 self.resize("mini")
         else:
@@ -820,13 +994,10 @@ class Bar:
             self.open_window("setup")
         self._idle_later()
         AppHelper.callLater(20, self._renew)
-        if (note := self.cfg.home / "listening").exists():
-            note.unlink(missing_ok=True)
-            AppHelper.callLater(1.0, self.toggle_mic)
+        # Never turn on the microphone automatically on launch. Remove any stale marker file.
+        (self.cfg.home / "listening").unlink(missing_ok=True)
         if self.permit.resumed():
-            AppHelper.callLater(2.5, self.sharing.start)
-        else:
-            AppHelper.callLater(4.0, self.sharing.keep)
+            self.status.setStringValue_("Screen permission is ready. Click Share when you want to start.")
         AppHelper.runEventLoop(installInterrupt=True)
 
     def _renew(self) -> None:
@@ -836,8 +1007,6 @@ class Bar:
         busy = self.engine.running or self.engine.asking or listening and time.monotonic() - self._spoken < quiet or (
             self._window is not None and self._window._win.isVisible())
         if not busy and app.APP.exists() and self._fresh.due():
-            if listening:
-                (self.cfg.home / "listening").touch()  # so that the new one goes on listening
             reopen(app.APP)
             NSApplication.sharedApplication().terminate_(None)
             return
@@ -946,16 +1115,22 @@ class Bar:
         if trusted_words and _SHOW_CARD.fullmatch(text.strip(" .!?")) and self._last_card and not self.engine.running:
             self._card(self._last_card, None)
             return
-        if self.engine.running and trusted_words and not stop and box is None:
-            if done := self.engine.aside(text):  # louder, a timer: nothing the long task would notice
-                self.status.setStringValue_(done)
-                return
-            if lead(text) != text.strip() and self.engine.add(text):  # "and then mail it to Ravi"
-                self.status.setStringValue_(f"Added: {text}")
-                return
-        if trusted_words and not stop and box is None and not self._is_sure(text) and self.engine.add(text):
+        if self.engine.running and trusted_words and not stop and (done := self._try_aside(text)):
+            # Louder, a timer, or a quick question: nothing the long task would notice.
+            self._show_aside(done, box)
+            return
+        if self.engine.running and trusted_words and not stop and box is None and lead(text) != text.strip() and self.engine.add(text):
             self.status.setStringValue_(f"Added: {text}")
             return
+        if trusted_words and not stop and box is None and not self._is_sure(text):
+            turn, _ = sort(text, self.engine.task)
+            if self.engine.running and turn is Turn.CHAT:
+                self._jobs.put((text, trusted_words, box))  # side question waits its turn instead of hijacking or killing the task
+                self.status.setStringValue_(f"Next: {text}")
+                return
+            if self.engine.add(text):
+                self.status.setStringValue_(f"Added: {text}")
+                return
         if self.engine.running and trusted_words and box is None and not stop and not self._is_sure(text):
             self._jobs.put((text, trusted_words, box))  # not a clear command, so it waits its turn instead of ending what runs
             self.status.setStringValue_(f"Next: {text}")
@@ -984,17 +1159,23 @@ class Bar:
     def _check_permission(self, asked: bool = False) -> None:
         """Ask macOS once, which also puts Prontus in the list, then wait for the owner to switch it on."""
         if trusted(prompt=not asked):
-            if (room := free_disk()) < 2:
+            room = free_disk()
+            self._dispatch("health.set", accessibility=True, low_disk=room < 2)
+            self._sync_badge()
+            if room < 2:
                 print(f"Only {room:.1f} GB free on the disk.", flush=True)
                 self.status.setStringValue_(f"Your disk is nearly full, {room:.1f} GB left. That makes the whole Mac slow, me too")
             elif asked:
                 self.status.setStringValue_("Ready. Try: open Notes and type hello")
             return
+        self._dispatch("health.set", accessibility=False)
+        self._sync_badge()
         self.status.setStringValue_("Switch me on in Privacy & Security: Accessibility, or Device Control on macOS 27")
         AppHelper.callLater(2, self._check_permission, True)
 
     def stop(self) -> None:
         """Stop what is running, what is waiting, and what is being said."""
+        self._mic_requested = False
         while not self._jobs.empty():
             try:
                 box = self._jobs.get_nowait()[2]
@@ -1005,6 +1186,7 @@ class Bar:
         self.engine.stop()
         self.sharing.hush()
         self.whose.lessons, self._early = None, ""
+        self._dispatch("modal.close", modal=ui_state.Modal.VOICE_ENROLL)
         self._answer_words(None)
         if self._voice and self._voice.poll() is None:
             self._voice.terminate()
@@ -1086,20 +1268,21 @@ class Bar:
     # ---- voice
 
     def away(self, gone: bool) -> None:
-        """The screen was locked or unlocked. A locked Mac hears nothing: the microphone is really off."""
+        """The screen was locked or unlocked. A locked Mac hears nothing, and unlocking never turns the mic back on silently."""
         listening = self._listener is not None and self._listener.listening
         if gone:
             self.stop()
             self.sharing.stop("The screen was locked, so I stopped sharing", hold=False)
-            self._was_on = self._was_on or listening
+            self._was_on = False
+            self._locked_with_mic = self._locked_with_mic or listening
             if listening:
                 self.toggle_mic()
-        elif self._was_on:
+        else:
             self._was_on = False
-            if not listening:
-                self.toggle_mic()
-        if not gone:
-            AppHelper.callLater(2.0, self.sharing.keep)
+            if self._locked_with_mic:
+                self._locked_with_mic = False
+                self.status.setStringValue_("Microphone is off. Click the mic or press Ctrl+Option+M to listen.")
+            self._sync_badge()
 
     def _learn_voice(self) -> None:
         if self._listener is None or not self._listener.listening:
@@ -1119,6 +1302,10 @@ class Bar:
 
     def _show_lesson(self, problem: str) -> None:
         at = len(self.whose.lessons) if self.whose.lessons is not None else len(SENTENCES)
+        if at < len(SENTENCES):
+            self._dispatch("modal.open", modal=ui_state.Modal.VOICE_ENROLL)
+        else:
+            self._dispatch("modal.close", modal=ui_state.Modal.VOICE_ENROLL)
         card = cards.plan(list(SENTENCES), at)
         card |= {"title": "Read these aloud, one at a time", "sub": problem or f"{at} of {len(SENTENCES)}"}
         if at == len(SENTENCES):
@@ -1149,13 +1336,15 @@ class Bar:
         if self._loading:
             return
         if locked() and not (self._listener is not None and self._listener.listening):
-            self._was_on = True  # as soon as the owner is back
+            self._was_on = False
+            self.status.setStringValue_("Unlock your Mac to turn on the microphone")
             return
         if self._listener is None:
-            self._loading = True
+            self._loading = self._mic_requested = True
             self.status.setStringValue_("Loading the speech model…")
             threading.Thread(target=self._load_voice, daemon=True).start()
             return
+        self._mic_requested = False
         on = self._listener.toggle()
         self._awake.listening(on)
         self._ear = Ear()
@@ -1171,17 +1360,21 @@ class Bar:
                 self._listener.on_pause, self._listener.whose, self._listener.on_known = self._paused, self.whose, self._known
                 self._listener.accent = self._accent
         except Exception as e:
-            self._loading = False
+            self._loading = self._mic_requested = False
             AppHelper.callAfter(self.status.setStringValue_, f"Voice could not start: {e}")
             return
         self._loading = False
         if self._listener is None:
+            self._mic_requested = False
             AppHelper.callAfter(self.status.setStringValue_, "Voice is not set up yet. Open the window and choose Voice")
             AppHelper.callAfter(self.open_window, "settings")
             return
         threading.Thread(target=self._sharpen, args=(self._listener,), daemon=True, name="careful").start()
         self._listener.on_error = lambda text: AppHelper.callAfter(self._mic_failed, text)
-        AppHelper.callAfter(self.toggle_mic)
+        if self._mic_requested and not locked():
+            AppHelper.callAfter(self.toggle_mic)
+        else:
+            self._mic_requested = False
 
     def _get_ready(self) -> None:
         """Fetch the second ear before it is needed, if this Mac listens at all."""
@@ -1379,6 +1572,8 @@ class Bar:
                 AppHelper.callAfter(self.ask, text)
             elif wants_share(text) or ends_share(text) or ALOUD.fullmatch(text.strip()) or SILENT.fullmatch(text.strip()) or len(text.split()) > 1 and self._certain(text) and not changes(text) and self.sharing.at_once(text):
                 AppHelper.callAfter(self.ask, text)  # everything else is the live model's
+            elif getattr(self.sharing, "local", False) and (send := getattr(self.sharing, "write", None)) and send(text):
+                pass  # forwarded straight to local OllamaLive without waiting 4s for missed()
             else:
                 since = time.monotonic() - 4
                 AppHelper.callAfter(AppHelper.callLater, 4.0, lambda: self._not_answered(text, since))
@@ -1450,14 +1645,19 @@ class Bar:
                 AppHelper.callAfter(self._instead, words)
                 return True
             case Turn.NEXT:
-                if done := self.engine.aside(words):
+                if done := self._try_aside(words):
                     said = done
                 else:
                     self._jobs.put((words, True, None))
                     said = f"Next: {words}"
             case Turn.CHAT if called:
-                said = f"Got it: {words}"
-                self.engine.add(words)
+                if done := self._try_aside(words):
+                    said = done
+                    if not self.card.isVisible():
+                        AppHelper.callAfter(self._reply, done, False, len(done) < 42)
+                else:
+                    said = f"Got it: {words}"
+                    self.engine.add(words)
             case _:
                 self.engine.hold(False)
                 return not self.sharing.live  # a question for the live model, or talk in the room

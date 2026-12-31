@@ -343,7 +343,9 @@ class Logo:
         self._place(shape, {"idle": 3.9, "working": 6.4}.get(mood))
         if away:
             self._fly(home=False)
-        if not still():
+        if mood == "hearing":
+            self.hear()
+        elif not still():
             getattr(self, f"_{mood}", lambda: None)()
 
     def _fly(self, home: bool) -> None:
@@ -441,6 +443,50 @@ class Logo:
             bar.setOpacity_(0)
 
 
+class AmbientDot:
+    """Subtle status dot for orb/bar: degraded permission (amber), live sharing (teal pulse), or witness active (soft teal)."""
+
+    TIPS = {
+        "degraded": "Accessibility permission needed",
+        "live": "Live screen sharing active",
+        "witness": "Watching the front window",
+    }
+
+    def __init__(self, view, x: float, y: float, size: float = 8.0):
+        view.setWantsLayer_(True)
+        self.view = view
+        self.state = ""
+        self.layer = Quartz.CALayer.layer()
+        self.layer.setFrame_(((x, y), (size, size)))
+        self.layer.setCornerRadius_(size / 2)
+        self.layer.setBorderWidth_(1.5)
+        self.layer.setBorderColor_(color((0.06, 0.075, 0.085), 0.9).CGColor())
+        self.layer.setOpacity_(0.0)
+        view.layer().addSublayer_(self.layer)
+
+    def set(self, state: str, default_tip: str = "") -> None:
+        if state == self.state:
+            return
+        self.state = state
+        self.layer.removeAllAnimations()
+        if state == "degraded":
+            self.layer.setBackgroundColor_(color(WARM).CGColor())
+            self.layer.setOpacity_(1.0)
+        elif state == "live":
+            self.layer.setBackgroundColor_(color(LIGHT).CGColor())
+            self.layer.setOpacity_(1.0)
+            if not still():
+                self.layer.addAnimation_forKey_(_loop("opacity", 1.0, 0.4, 1.1, True), "beat")
+        elif state == "witness":
+            self.layer.setBackgroundColor_(color(ACCENT, 0.85).CGColor())
+            self.layer.setOpacity_(0.8)
+        else:
+            self.layer.setOpacity_(0.0)
+        tip = self.TIPS.get(state, default_tip)
+        if tip and hasattr(self.view, "setToolTip_"):
+            self.view.setToolTip_(tip)
+
+
 def _to_display(panel, x: float, y: float) -> tuple[float, float]:
     """From the whole desktop to the screen this point is on. The sheet we draw on moves there first."""
     for screen in NSScreen.screens():
@@ -460,7 +506,7 @@ class Pointer:
     It never moves the real mouse, never takes a click, and no step ever waits for it."""
 
     def __init__(self, panel):
-        self.panel, self._turn, self._at, self._shown = panel, None, None, False
+        self.panel, self._turn, self._act_turn, self._at, self._shown = panel, None, None, None, False
         panel.contentView().setWantsLayer_(True)
         root = panel.contentView().layer()
         # Fading copies of the arrow that follow it a moment later. Seen only while it flies.
@@ -500,6 +546,7 @@ class Pointer:
 
     def set(self, mood: str) -> None:
         self._turn = turn = object()
+        self._act_turn = object()  # cancel any delayed gesture from an earlier fly()
         self.figure.rest()
         if mood in {"idle", "listening"}:
             self._leave()
@@ -537,6 +584,7 @@ class Pointer:
     def _leave(self) -> None:
         """It shrinks into its tip."""
         self._at = None
+        self._act_turn = object()
         if not self._shown:
             return
         self._shown = False
@@ -596,7 +644,8 @@ class Pointer:
             _keys(self.trail, "opacity", [0, 0.55, 0.4, 0], seconds + 0.12)
         lean = 0.5 if x >= ax else -0.5
         self.figure.keys("transform.rotation.z", [0, -lean * 0.7, -lean, lean * 0.28, 0], seconds + 0.16, name="lean")
-        AppHelper.callLater(seconds * 0.8, self._act, kind)
+        self._act_turn = turn = object()
+        AppHelper.callLater(seconds * 0.8, lambda: self._act(kind) if self._act_turn is turn and self._shown else None)
 
     def _act(self, kind: str) -> None:
         """The gesture of a step, at the place it happens."""
