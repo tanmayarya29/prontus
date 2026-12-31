@@ -104,6 +104,18 @@ Not for you? One line removes it and keeps your settings:
 curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall
 ```
 
+**Try these first**, typed after Control-Option-Space or spoken after Control-Option-M. None of them needs a model:
+
+| Say | It does |
+|---|---|
+| `notes kholo` | opens Notes |
+| `awaaz kam karo` | turns the volume down |
+| `neeche scroll karo` | scrolls down |
+| `youtube pe arijit singh chalao` | finds Arijit Singh on YouTube |
+| `notes kholo aur doodh lana hai likho` | opens Notes and types "doodh lana hai" |
+| `chrome mat kholo` | nothing: it understands "don't" |
+| `आवाज़ कम करो` | Devanagari works too |
+
 Prefer to read first? The script is [site/get.sh](site/get.sh). Or clone the repository and run `./install.sh`, which also offers the
 extras: terminal commands, your other AI apps, Shortcuts.
 

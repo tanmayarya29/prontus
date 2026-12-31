@@ -168,6 +168,16 @@ run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names 
 <p>It installs what it needs, builds the app and opens it. It asks before a large download. Then allow Prontus under
 System Settings, Privacy &amp; Security, Accessibility. Run the same line again to update. To remove it, keeping your settings:</p>
 <pre><code>curl -fsSL {URL}get.sh | bash -s -- --uninstall</code></pre>
+<h2>Try these first</h2>
+<p>Type after Control-Option-Space, or speak after Control-Option-M. None of them needs a model.</p>
+<div class="table"><table><thead><tr><th>Say</th><th>It does</th></tr></thead><tbody>
+<tr><td>notes kholo</td><td>opens Notes</td></tr>
+<tr><td>awaaz kam karo</td><td>turns the volume down</td></tr>
+<tr><td>neeche scroll karo</td><td>scrolls down</td></tr>
+<tr><td>youtube pe arijit singh chalao</td><td>finds Arijit Singh on YouTube</td></tr>
+<tr><td>notes kholo aur doodh lana hai likho</td><td>opens Notes and types "doodh lana hai"</td></tr>
+<tr><td>chrome mat kholo</td><td>nothing: it understands "don't"</td></tr>
+<tr><td>आवाज़ कम करो</td><td>Devanagari works too</td></tr></tbody></table></div>
 <h2>You need</h2><ul><li>A Mac with Apple Silicon</li><li>Apple's command line tools; if they are missing, the installer opens Apple's window for them</li>
 <li><a href="https://ollama.com/download">Ollama</a>, only if you want a model on your Mac, now or later</li></ul>
 <h2>Rather see it first?</h2><p><a href="get.sh">Read the script</a>. Or get the code with git and run the longer setup, which also offers the extras:</p>

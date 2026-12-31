@@ -5,6 +5,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
 ## Unreleased
 
 - Remove it with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall`. Settings are kept.
+- The README and download page list Hindi and Hinglish commands to try first.
 
 ## 0.3.0
 
