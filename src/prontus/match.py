@@ -103,6 +103,14 @@ def find(phrase: str, elements: list[Element], role: str = "") -> tuple[Element 
             s += 0.5
         if s >= MIN_SCORE:
             scored.append((s, e))
+    if not scored and (not role or role == "text"):
+        # OCR-read buttons/labels arrive as role="text"; allow exact/near-exact unique hits as fallback.
+        for e in elements:
+            if not e.enabled or not e.label or e.role != "text" or e.rect is None or len(e.label) > 50:
+                continue
+            s = max(score(full, e.label), score(wanted, e.label) - (0.5 if wanted != full else 0))
+            if s >= 94.0:
+                scored.append((s, e))
     if not scored:
         return None, "missing"
     scored.sort(key=lambda pair: -pair[0])

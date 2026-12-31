@@ -579,14 +579,15 @@ class MacBackend:
         path, dock = self._paths.get(name), NSRunningApplication.runningApplicationsWithBundleIdentifier_("com.apple.dock")
         if not dock:
             return None
-        width, height = self._screen()
+        bounds = _all_screens()
         app = AS.AXUIElementCreateApplication(dock[0].processIdentifier())
         AS.AXUIElementSetMessagingTimeout(app, 0.2)
         for shelf in _get(app, "AXChildren") or []:
             for tile in _get(shelf, "AXChildren") or []:
                 if _get(tile, "AXTitle") in {name, path and path.stem}:
                     box = _box(tile)
-                    return box if box and box.w > 4 and 0 <= box.center[0] <= width and 0 <= box.center[1] <= height else None
+                    if box and box.w > 4 and any(b.x <= box.center[0] <= b.x + b.w and b.y <= box.center[1] <= b.y + b.h for b in bounds):
+                        return box
         return None
 
     @staticmethod
@@ -615,7 +616,9 @@ class MacBackend:
             if not self._capture_file(window_id=number, path=path, fmt="jpeg", max_width=width):
                 _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", "jpg", path], "I could not take a picture of the window")
                 _run_tool(["/usr/bin/sips", "--resampleWidth", str(width), path], "I could not take a picture of the window")
-            return Path(path).read_bytes(), box.w / width, (box.x, box.y)
+            data = Path(path).read_bytes()
+            actual_w = _image_width(data) or width
+            return data, box.w / actual_w, (box.x, box.y)
 
     def seen(self) -> tuple[Frame, str, str]:
         """One quiet look at the window in front, for witness.py. Raises for apps that hold passwords."""
@@ -663,6 +666,8 @@ class MacBackend:
         """The words on and right beside this spot. None if it could not be read."""
         try:
             image, box = self._shot()
+            if not (box.x <= x <= box.x + box.w and box.y <= y <= box.y + box.h):
+                return ""
             left, top = max(0.0, (x - 70 - box.x) / box.w), max(0.0, (y - 16 - box.y) / box.h)
             part = (left, top, min(1 - left, 140 / box.w), min(1 - top, 32 / box.h))
             return " ".join(e.label for e in eyes.read(image, box, part=part))[:120] if part[2] > 0 and part[3] > 0 else ""
@@ -1110,6 +1115,30 @@ def _shortcut(item: Any) -> str:
     held = held if isinstance(held, int) else 0
     mods = [m for m, on in (("cmd", not held & 8), ("ctrl", held & 4), ("alt", held & 2), ("shift", held & 1)) if on]
     return "+".join([*mods, name])
+
+
+def _all_screens() -> list[Rect]:
+    """Bounds of all active displays in Quartz top-left coordinates."""
+    err, ids, count = Quartz.CGGetActiveDisplayList(16, None, None)
+    if err != 0 or not count:
+        size = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
+        return [Rect(float(size.origin.x), float(size.origin.y), float(size.size.width), float(size.size.height))]
+    out = []
+    for did in ids[:count]:
+        b = Quartz.CGDisplayBounds(did)
+        out.append(Rect(float(b.origin.x), float(b.origin.y), float(b.size.width), float(b.size.height)))
+    return out
+
+
+def _image_width(data: bytes) -> int:
+    """Actual encoded pixel width from image headers without full pixel decode."""
+    src = Quartz.CGImageSourceCreateWithData(NSData.dataWithBytes_length_(data, len(data)), None)
+    if src is None:
+        return 0
+    props = Quartz.CGImageSourceCopyPropertiesAtIndex(src, 0, None)
+    if not props:
+        return 0
+    return int(props.get(Quartz.kCGImagePropertyPixelWidth) or 0)
 
 
 def _capture_tool() -> Path | None:

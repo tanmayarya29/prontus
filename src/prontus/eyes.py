@@ -64,7 +64,7 @@ def recognise(image, part: tuple, sure: float = 0.35) -> list[str]:
     request = Vision.VNClassifyImageRequest.alloc().init()
     x, y, w, h = part
     request.setRegionOfInterest_(((x, 1 - y - h), (w, h)))
-    handler = Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(image, {})
+    handler = Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(image, None)
     ok, _ = handler.performRequests_error_([request], None)
     found = [(float(r.confidence()), str(r.identifier()).replace("_", " ")) for r in (request.results() or [])] if ok else []
     return [name for score, name in sorted(found, reverse=True)[:4] if score >= sure]
@@ -74,16 +74,26 @@ def read(image, window: Rect, first: int = 0, sure: float = 0.4, part: tuple | N
     """The words in a picture, each with its place. `part` is the piece to look at, from 0 to 1 and from the top left."""
     import Vision
 
-    request = Vision.VNRecognizeTextRequest.alloc().init()
-    request.setRecognitionLevel_(0)  # the accurate one: about a fifth of a second for a window
-    request.setUsesLanguageCorrection_(False)
-    if part is not None:
-        x, y, w, h = part
-        request.setRegionOfInterest_(((x, 1 - y - h), (w, h)))
-    handler = Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(image, {})
-    ok, _ = handler.performRequests_error_([request], None)
+    def _run(level: int, cpu_only: bool):
+        req = Vision.VNRecognizeTextRequest.alloc().init()
+        req.setRecognitionLevel_(level)
+        req.setUsesLanguageCorrection_(False)
+        if cpu_only and hasattr(req, "setUsesCPUOnly_"):
+            req.setUsesCPUOnly_(True)
+        if part is not None:
+            x, y, w, h = part
+            req.setRegionOfInterest_(((x, 1 - y - h), (w, h)))
+        # macOS 27 PyObjC rejects {} here with NSInvalidArgumentException; pass None.
+        handler = Vision.VNImageRequestHandler.alloc().initWithCGImage_options_(image, None)
+        ok, _ = handler.performRequests_error_([req], None)
+        return ok, (req.results() or []) if ok else []
+
+    # Accurate CPU avoids macOS 27 e5rt ANE errors and runs ~5x faster than default accurate.
+    ok, results = _run(0, True)
+    if not ok:
+        ok, results = _run(1, True)
     out: list[Element] = []
-    for found in (request.results() or []) if ok else []:
+    for found in results:
         best = found.topCandidates_(1)
         if not best or best[0].confidence() < sure:
             continue

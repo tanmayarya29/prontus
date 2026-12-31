@@ -310,22 +310,25 @@ def render(ask: Ask, limit: int = 90) -> str:
         cap = 10 if tight else 14
         lines += ["Already done:", *(f"- {d[:240] if tight else d}" for d in ask.done[-cap:])]
     if ask.image:
-        lines.append("A screenshot is attached. You may click a spot with x and y in screenshot pixels plus a short label.")
+        lines.append("A screenshot is attached. You may click a spot with x and y in screenshot pixels plus a short label. Items list @x,y in screenshot pixels when known.")
+    if snap.partial:
+        lines.append("Note: this window list was truncated; scroll or search if the target is missing.")
     if ask.page and limit > 60:  # too long to read for the model on this Mac
         lines.append(f"Page text: {ask.page}")
     lines.append("On screen:")
     shown = choose(snap, ask.request, limit)
     window, whose = scene.frame(snap), scene.owners(snap, shown)
+    coords = (ask.origin, ask.image_scale) if ask.image and ask.image_scale > 0 else None
     page = [e for e in shown if e.page]
     for name, inside in scene.ordered(page if page and len(page) < len(shown) else shown, window):  # the page first, because that is what people talk about
         lines += [f"{name}:"] if name else []
-        lines += [_line(e, whose.get(e.id, "")) for e in inside]
+        lines += [_line(e, whose.get(e.id, ""), coords) for e in inside]
     if page and len(page) < len(shown):
-        lines += ["The browser's own buttons, not part of the page:"] + [_line(e) for e in shown if not e.page]
+        lines += ["The browser's own buttons, not part of the page:"] + [_line(e, "", coords) for e in shown if not e.page]
     return "\n".join(lines)
 
 
-def _line(e, whose: str = "") -> str:
+def _line(e, whose: str = "", coords: tuple[tuple[float, float], float] | None = None) -> str:
     room = 700 if e.role in {"text", "heading"} else 90  # a whole paragraph can be one text, and the answer is at the end of it
     bits = [str(e.id), e.role, json.dumps(e.label[:room] + ("..." if len(e.label) > room else ""), ensure_ascii=False)]
     if e.secure:
@@ -334,6 +337,10 @@ def _line(e, whose: str = "") -> str:
         bits.append("= " + json.dumps(e.value[:300 if e.role == "field" else 120], ensure_ascii=False))
     if whose:
         bits.append(f"(at {json.dumps(whose, ensure_ascii=False)})")
+    if coords is not None and e.rect is not None:
+        (ox, oy), scale = coords
+        px, py = round((e.rect.center[0] - ox) / scale), round((e.rect.center[1] - oy) / scale)
+        bits.append(f"@{px},{py}")
     if e.focused:
         bits.append("focused")
     if not e.enabled:
@@ -434,6 +441,17 @@ class StepStream:
 _PAGE = re.compile(r"(?:curl|wget)(?:\s+-(?!X|d\b|-data|-request|o\b|O\b)[\w-]+)*\s+['\"]?(https?://[^\s'\"|;]+)")
 
 
+def _on_screen(x: float, y: float, ask: Ask) -> bool:
+    """Validate screenshot-mapped points on primary or secondary displays (which may have negative origins)."""
+    win = ask.snap.window
+    if win is not None and ask.image:
+        return win.x - 8 <= x <= win.x + win.w + 8 and win.y - 8 <= y <= win.y + win.h + 8
+    ox, oy = ask.origin
+    if ask.image and (ox < 0 or oy < 0):
+        return ox - 8 <= x <= ox + max(ask.snap.screen[0], 1.0) + 8 and oy - 8 <= y <= oy + max(ask.snap.screen[1], 1.0) + 8
+    return 0 <= x <= ask.snap.screen[0] and 0 <= y <= ask.snap.screen[1]
+
+
 def to_step(raw: object, ask: Ask) -> Step:
     """Untrusted model output in, a checked Step or an error out. An unknown step stops the batch, never guesses."""
     if not isinstance(raw, dict) or raw.get("do") not in KINDS:
@@ -464,7 +482,7 @@ def to_step(raw: object, ask: Ask) -> Step:
             element_id, label, role = element.id, element.label, element.role
         elif ask.image and isinstance(raw.get("x"), int | float) and isinstance(raw.get("y"), int | float):
             x, y = raw["x"] * ask.image_scale + ask.origin[0], raw["y"] * ask.image_scale + ask.origin[1]
-            if not (0 <= x <= ask.snap.screen[0] and 0 <= y <= ask.snap.screen[1]):
+            if not _on_screen(x, y, ask):
                 raise BadReply("The model pointed outside the screen, so I stopped.")
         elif not label:
             raise BadReply("The model did not say what to click, so I stopped.")
@@ -534,7 +552,7 @@ def _drag(raw: dict, ask: Ask) -> Step:
             names.append(element.label)
         elif ask.image and isinstance(raw.get(x), int | float) and isinstance(raw.get(y), int | float):
             ends.append((raw[x] * ask.image_scale + ask.origin[0], raw[y] * ask.image_scale + ask.origin[1]))
-        if not ends or not (0 <= ends[-1][0] <= ask.snap.screen[0] and 0 <= ends[-1][1] <= ask.snap.screen[1]):
+        if not ends or not _on_screen(ends[-1][0], ends[-1][1], ask):
             raise BadReply("The model did not say where to drag, so I stopped.")
     if len(ends) < 2:
         raise BadReply("The model did not say where to drag, so I stopped.")

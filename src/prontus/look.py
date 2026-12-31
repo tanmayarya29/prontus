@@ -598,8 +598,13 @@ class Pointer:
         """Sweep to (x, y), counted from the bottom left as AppKit does, and show what is done there."""
         if self._at is None:
             self.stay()
+        prev_frame = self.panel.frame()
         x, y = self._local(x, y)
-        ax, ay = self._at
+        now_frame = self.panel.frame()
+        if (float(prev_frame.origin.x), float(prev_frame.origin.y)) != (float(now_frame.origin.x), float(now_frame.origin.y)):
+            ax, ay = x, y  # switched displays; avoid flying from the old screen's local coords
+        else:
+            ax, ay = self._at
         self._at = (x, y)
         self._come()
         self._turn_into("arrow")
