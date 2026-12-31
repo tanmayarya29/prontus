@@ -49,7 +49,7 @@ SAY = [
     ("youtube pe lofi chalao", "Plays lofi on YouTube"),
     ("set a timer for 10 minutes", "Starts a live timer"),
     ("aaj ka plan kya hai", "Shows your day as a card"),
-    ("reply that Friday works", "Writes the reply, and asks before anything you did not tell it to send"),
+    ("reply that Friday works", "Needs a model. Writes the reply, and asks before anything you did not tell it to send"),
 ]
 
 # question, Prontus, Skydive, Apple Voice Control. Skydive as of 19 December 2026 (docs/RESEARCH.md).
@@ -184,7 +184,8 @@ System Settings, Privacy &amp; Security, Accessibility. Run the same line again 
 <pre><code>git clone {REPO}
 cd prontus
 ./install.sh</code></pre>
-<p>Keep that folder, because the app runs from it. The files of each version are on the <a href="{REPO}/releases/latest">releases page</a>.</p>
+<p>Keep that folder, because the app runs from it. The files of each version are on the <a href="{REPO}/releases/latest">releases page</a>. They are not signed by Apple,
+so macOS may block <code>Install Prontus.command</code> if you double-click it. Run <code>bash install.sh</code> in Terminal instead.</p>
 <p><a class="button quiet" href="guide.html">What to do next</a></p>""")
 
     text = (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
@@ -237,7 +238,7 @@ while it is on, your voice and pictures of the front window go to Google.</p>
 <tr><td>notes kholo aur doodh lana hai likho</td><td>opens Notes and types the reminder to get milk</td></tr>
 <tr><td>neeche scroll karo</td><td>scrolls down</td></tr>
 <tr><td>chrome mat kholo</td><td>does not open Chrome</td></tr>
-<tr><td>is page pe refund ke baare mein kya likha hai</td><td>tells you what the page says about refunds</td></tr></tbody></table></div>
+<tr><td>is page pe refund ke baare mein kya likha hai</td><td>tells you what the page says about refunds (needs a model)</td></tr></tbody></table></div>
 """ + shot("card-day", "\u201caaj ka plan kya hai\u201d", "The request aaj ka plan kya hai in the Prontus bar, and a card with four calendar entries") + """
 <p>If it mishears you, set the language with <code>prontus language hindi</code> and teach it your voice by saying "learn my voice".</p>
 <p><a class="button" href="download.html">Download Prontus</a><a class="button quiet" href="guide.html">All commands and settings</a></p>""",

@@ -299,7 +299,7 @@ const PAGES = {
       el("div.list", {}, s.local.map(m => row(mark(m.used), text(m.tag, `${m.gb ? m.gb + " GB. " : ""}${m.note[0].toUpperCase() + m.note.slice(1)}${m.fit !== "fits" && !m.here ? ". " + m.fit[0].toUpperCase() + m.fit.slice(1) : ""}`),
         meter(m.tag, s.busy) || (m.used ? el("span.tag", {}, "in use") : m.here ? btn("Use", async () => swap(await run("use", {tag: m.tag}), "models")) : m.fit === "not enough free disk space" ? el("span.tag", {}, "no room") : btn("Download", async () => { await run("download", {tag: m.tag}); go("models"); }))))),
       el("h2", {}, "Help with hard requests"), el("p.soft.small", {}, "It switches by itself: when a request is long, needs writing, went wrong before, or the local model gets stuck."),
-      el("div.list", {}, [row(mark(!s.helper), text("Nobody", "Everything stays on this Mac"), s.helper ? btn("Choose", async () => swap(await run("helper", {name: ""}), "models")) : null),
+      el("div.list", {}, [row(mark(!s.helper), text("Nobody", "No model outside this Mac. Weather and searches you ask for still go online"), s.helper ? btn("Choose", async () => swap(await run("helper", {name: ""}), "models")) : null),
         ...s.helpers.map(h => {
           const key = el("input.box", {type: "password", placeholder: "Paste your free key", "aria-label": `${h.name} key`, autocomplete: "off"});
           const choose = async () => swap(await run("helper", {name: h.id, allow: true, key: key.value}), "models");

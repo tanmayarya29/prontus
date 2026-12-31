@@ -549,9 +549,11 @@ class Engine:
                 self._carry_out(iter(steps), snap, f"{said} {fixed}", not trusted, done)
                 return Result(True, "reflex", "", done)
 
-        if self.planner is None or not use_planner:
-            return Result(False, "none", NOT_PLAIN if not use_planner else
-                          "I did not understand that, and there is no model set up to help. Open Models in my window.")
+        if not use_planner:
+            return Result(False, "none", NOT_PLAIN)
+        if self.planner is None:
+            return Result(False, "none", "Iske liye model chahiye, jo abhi set nahi hai. Meri window mein Models kholo." if is_hindi(request) else
+                          "That one needs a model, and none is set up yet. Open Models in my window to add one.")
         if snap.app.lower() in safety.FORBIDDEN_APPS:
             raise Declined(f"{snap.app} holds passwords, so I do not read it.")
         self._planning = True

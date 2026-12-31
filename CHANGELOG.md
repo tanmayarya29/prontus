@@ -8,6 +8,9 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
 - The README and download page list Hindi and Hinglish commands to try first.
 - The README and website say that screen sharing, through Gemini Live, is not limited to three languages.
 - A typed request in another language asks the model to answer in that language, not in English.
+- Without a model, a harder request says it needs one, and where to add it.
+- Settings say that weather, searches and speed tests you ask for still go online when offline.
+- The download page says macOS may block the zip's double-click installer, and what to run instead.
 
 ## 0.3.0
 

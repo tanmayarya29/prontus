@@ -62,8 +62,8 @@ Add your own with `prontus keys "ctrl+alt+n" "open Notes"`.
 | Open and type | `open Notes and type buy milk` |
 | Sound | `awaaz kam karo` |
 | Video | `youtube pe lofi chalao` |
-| A reply | `reply that Friday works` |
-| Ask about the page | `is page pe refund ke baare mein kya likha hai` |
+| A reply | `reply that Friday works` (needs a model) |
+| Ask about the page | `is page pe refund ke baare mein kya likha hai` (needs a model) |
 | Teach it a phrase | `when I say good night, lock the screen` |
 | Correct it | `no, I meant Slack` |
 | Remember something | `remember that my manager is Priya` |
