@@ -28,6 +28,8 @@ curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash
 These are pictures of the real app, taken by [a workflow](.github/workflows/shots.yml) on a pretend Mac with made-up data; the cards and the plan are examples, not a model's answers. The film is shortened, so it says nothing about speed.
 
 > "open Notes and type buy milk" · "awaaz kam karo" · "youtube pe lofi chalao" · "reply that Friday works" · "is page pe refund ke baare mein kya likha hai"
+>
+> The first three need no model. The last two do.
 
 Tools like OpenAI's Skydive send your screen to the cloud for every request. Prontus bets that **the fastest model call is the one you never
 make**. Most everyday commands run in about a millisecond of thinking, with no model at all. The rest go to a small model on your Mac, and

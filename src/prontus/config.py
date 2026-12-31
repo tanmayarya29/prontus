@@ -35,6 +35,7 @@ planner = "{planner}"
 model = "{model}"
 
 # true: refuse any planner that is not on this Mac, whatever the lines above say.
+# Weather, web searches and speed tests you ask for still go online.
 offline = {offline}
 
 # A stronger model that takes over when a request is hard or the first one gets stuck: "claude-code", "groq", "openrouter",

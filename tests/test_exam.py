@@ -266,6 +266,14 @@ def test_it_is_told_which_language_to_answer_in():
     assert "in Devanagari" in render(Ask("हे पान काय सांगते", snap))
 
 
+def test_without_a_model_it_says_one_is_needed():
+    for said, words in (("reply that Friday works", "needs a model"), ("is mail ka reply likho", "model chahiye")):
+        mac = exam.world()
+        mac.front = mac._apps["Mail"]
+        result = Engine(mac, None, confirm=lambda *a: False).run(said)
+        assert not result.ok and words in result.message, result.message
+
+
 def test_offline_means_no_helper():
     from prontus import planners
     from prontus.config import Config
