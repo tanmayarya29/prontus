@@ -120,16 +120,16 @@ def symbol(name: str, words: str, size: float = 14):
 
 
 def button(view, title: str, tip: str, x: float, y: float, width: float, target, action: str, *, strong: bool = False,
-           sign: str = ""):
+           sign: str = "", height: float = 30, radius: float = 9, symbol_size: float = 14):
     """Drawn by us rather than by macOS, because its own buttons turn grey in a window that is not in front, and ours never is."""
     it = NSButton.buttonWithTitle_target_action_(title, target, action)
     it.setBordered_(False)
-    it.setFrame_(NSMakeRect(x, y, width, 30))
+    it.setFrame_(NSMakeRect(x, y, width, height))
     it.setToolTip_(tip)
     it.setWantsLayer_(True)
-    it.layer().setCornerRadius_(9)
+    it.layer().setCornerRadius_(radius)
     try:
-        picture = symbol(sign, title) if sign else None
+        picture = symbol(sign, title, symbol_size) if sign else None
     except (AttributeError, ValueError):  # an older macOS without this sign
         picture = None
     if picture is not None:
@@ -705,15 +705,15 @@ class Caption:
         self.top.setUsesSingleLineMode_(False)
         self.top.setMaximumNumberOfLines_(4)
 
-    def heard(self, text: str, beside) -> None:
+    def heard(self, text: str, beside, above: bool = False) -> None:
         self._heard, self._doing = text.strip(), ""
-        self._draw(beside, 4.0)
+        self._draw(beside, 4.0, above=above)
 
-    def doing(self, text: str, beside, seconds: float = 4.0) -> None:
+    def doing(self, text: str, beside, seconds: float = 4.0, above: bool = False) -> None:
         self._doing = text.strip()
-        self._draw(beside, seconds)
+        self._draw(beside, seconds, above=above)
 
-    def _draw(self, beside, seconds: float) -> None:
+    def _draw(self, beside, seconds: float, above: bool = False) -> None:
         lines = [(label, text) for label, text in ((self.top, self._heard), (self.low, self._doing)) if text]
         if not lines:
             return
@@ -732,10 +732,18 @@ class Caption:
         high += 6
         width = wide + 2 * self.ROOM
         screen = NSScreen.mainScreen().visibleFrame()
-        x = float(beside.origin.x) - width - 10
-        if x < float(screen.origin.x) + 6:
-            x = float(beside.origin.x + beside.size.width) + 10
-        frame = NSMakeRect(x, float(beside.origin.y) + (float(beside.size.height) - high) / 2, width, high)
+        if above:
+            cx = float(beside.origin.x) + (float(beside.size.width) - width) / 2
+            x = max(float(screen.origin.x) + 8, min(cx, float(screen.origin.x + screen.size.width) - width - 8))
+            y = float(beside.origin.y + beside.size.height) + 8
+            if y + high > float(screen.origin.y + screen.size.height):
+                y = float(beside.origin.y) - high - 8
+            frame = NSMakeRect(x, y, width, high)
+        else:
+            x = float(beside.origin.x) - width - 10
+            if x < float(screen.origin.x) + 6:
+                x = float(beside.origin.x + beside.size.width) + 10
+            frame = NSMakeRect(x, float(beside.origin.y) + (float(beside.size.height) - high) / 2, width, high)
         fresh = not self.panel.isVisible() or float(self.panel.alphaValue()) < 0.1
         if fresh:
             self.panel.setAlphaValue_(0)

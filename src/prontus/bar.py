@@ -67,7 +67,8 @@ from prontus.voice import going_on
 from prontus.whose import FORGET, LEARN, SENTENCES, Whose
 from prontus.witness import IDLE, Lookout, Witness
 
-WIDTH, HEIGHT, MINI = 600, 78, 64
+WIDTH, HEIGHT, MINI, CARD_WIDTH = 340, 42, 42, 420
+IDLE_HINT = "Return to run. Esc twice to stop."
 STOP_WORDS = {"stop", "stop it", "stop that", "cancel", "cancel that",
               "ruko", "bas karo", "stop now", "ruk jao", "bas", "band karo", "रुको", "रुक जाओ", "बस", "बंद करो"}
 YES = {"yes", "yeah", "haan", "ha", "do it", "go ahead", "kar do", "हाँ", "हां", "कर दो"}
@@ -399,7 +400,7 @@ class Bar:
         x = frame.origin.x + (frame.size.width - WIDTH) / 2
         style = NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel
         self.panel = KeyPanel.alloc().initWithContentRect_styleMask_backing_defer_(
-            NSMakeRect(x, frame.origin.y + 36, WIDTH, HEIGHT), style, NSBackingStoreBuffered, False)
+            NSMakeRect(x, frame.origin.y + 14, WIDTH, HEIGHT), style, NSBackingStoreBuffered, False)
         self.panel.setLevel_(Quartz.kCGFloatingWindowLevel)
         self.panel.setCollectionBehavior_(EVERYWHERE)
         self.panel.setOpaque_(False)
@@ -412,71 +413,82 @@ class Bar:
         back.setBlendingMode_(0)
         self._back = back
         back.setWantsLayer_(True)
-        back.layer().setCornerRadius_(18)
+        back.layer().setCornerRadius_(HEIGHT / 2)
         back.layer().setMasksToBounds_(True)
+        back.layer().setBorderWidth_(0.5)
+        back.layer().setBorderColor_(look.color((1, 1, 1), 0.16).CGColor())
         back.setAppearance_(NSAppearance.appearanceNamed_("NSAppearanceNameDarkAqua"))
         look.tint(back, WIDTH, HEIGHT)
         self.panel.setContentView_(back)
-        self.field = NSTextField.alloc().initWithFrame_(NSMakeRect(76, 36, WIDTH - 216, 28))
-        self.field.setPlaceholderString_("Tell your Mac what to do")
-        self.field.setFont_(NSFont.systemFontOfSize_(18))
+        self.field = NSTextField.alloc().initWithFrame_(NSMakeRect(40, 10, WIDTH - 134, 22))
+        self.field.setPlaceholderString_(f"Ask {self.engine.name}…")
+        self.field.setFont_(NSFont.systemFontOfSize_(13.5))
+        self.field.setUsesSingleLineMode_(True)
+        self.field.cell().setWraps_(False)
+        self.field.cell().setScrollable_(True)
         self.field.setTarget_(self._delegate)
         self.field.setAction_("submit:")
-        self.status = NSTextField.labelWithString_("Return to run. Esc twice to stop.")
-        self.status.setFrame_(NSMakeRect(76, 12, WIDTH - 96, 20))
-        self.status.setFont_(NSFont.systemFontOfSize_(13))
-        self.status.setTextColor_(NSColor.secondaryLabelColor())
-        self.status.setLineBreakMode_(4)
+        self.status = NSTextField.labelWithString_(IDLE_HINT)
+        self.status.setFrame_(NSMakeRect(0, 0, 0, 0))
+        self.status.setHidden_(True)
         self.field.setBezeled_(False)
         self.field.setDrawsBackground_(False)
-        self.field.setFocusRingType_(1)
+        self.field.setFocusRingType_(0)
         back.addSubview_(self.field)
         back.addSubview_(self.status)
-        self._buttons = [look.button(back, title, tip, x, 34, 34, self._delegate, action, sign=sign) for title, tip, x, action, sign in (
-            ("Microphone", "Microphone on or off", WIDTH - 130, "toggleMic:", "mic.fill"),
-            ("Stop", "Stop. Esc twice does the same", WIDTH - 90, "stopNow:", "stop.fill"),
-            ("Make small", "Shrink to the small icon", WIDTH - 50, "small:", "chevron.down"))]
-        self.face = look.Logo(back, 17, 16, 46, self._loudness)
-        self.bar_badge = look.AmbientDot(back, 55, 53, 8)
-        self.glow = look.Glow(back, WIDTH, HEIGHT, 18)
-        self.orb = self._floating(NSMakeRect(frame.origin.x + frame.size.width - MINI - 24, frame.origin.y + 36, MINI, MINI), clicks=True)
+        self._buttons = [
+            look.button(back, title, tip, bx, 9, 24, self._delegate, action, sign=sign, height=24, radius=12, symbol_size=11.5)
+            for title, tip, bx, action, sign in (
+                ("Microphone", "Microphone on or off", WIDTH - 88, "toggleMic:", "mic.fill"),
+                ("Stop", "Stop. Esc twice does the same", WIDTH - 60, "stopNow:", "stop.fill"),
+                ("Make small", "Shrink to the small icon", WIDTH - 32, "small:", "chevron.down"),
+            )
+        ]
+        self.face = look.Logo(back, 10, 9, 24, self._loudness)
+        self.bar_badge = look.AmbientDot(back, 29, 28, 6)
+        self.glow = look.Glow(back, WIDTH, HEIGHT, HEIGHT / 2)
+        self.orb = self._floating(NSMakeRect(frame.origin.x + frame.size.width - MINI - 16, frame.origin.y + 14, MINI, MINI), clicks=True)
         ball = Orb.alloc().initWithFrame_(NSMakeRect(0, 0, MINI, MINI))
         ball.bar = self
         ball.setToolTip_(f"{self.engine.name}. Click to open, drag to move")
         self.orb.setContentView_(ball)
-        self.orb_face = look.Logo(ball, 8, 8, MINI - 16, self._loudness)
-        self.orb_badge = look.AmbientDot(ball, MINI - 14, MINI - 14, 9)
+        self.orb_face = look.Logo(ball, 7, 7, MINI - 14, self._loudness)
+        self.orb_badge = look.AmbientDot(ball, MINI - 11, MINI - 11, 7)
         self.orb.setHasShadow_(False)  # the logo has its own
         self.orb.setIgnoresMouseEvents_(False)  # so that the empty part around it can be clicked and dragged too
 
-        self.bubble = self._floating(NSMakeRect(x, 0, WIDTH, 60), clicks=True)
-        paper = look.glass(WIDTH, 60)
+        self.bubble = self._floating(NSMakeRect(x, 0, CARD_WIDTH, 60), clicks=True)
+        paper = look.glass(CARD_WIDTH, 60)
         self.bubble.setContentView_(paper)
         self.answer = NSTextField.wrappingLabelWithString_("")
         self.answer.setSelectable_(True)
-        self.answer.setFont_(NSFont.systemFontOfSize_(15))
+        self.answer.setFont_(NSFont.systemFontOfSize_(13.5))
         paper.addSubview_(self.answer)
-        self._rates = [look.button(paper, title, tip, WIDTH - x, 10, 34, self._delegate, action, sign=sign) for title, tip, x, action, sign in (
-            ("Right", "That was right", 92, "right:", "hand.thumbsup.fill"),
-            ("Wrong", "That was wrong. It will not do it like that again", 54, "wrong:", "hand.thumbsdown.fill"))]
+        self._rates = [
+            look.button(paper, title, tip, CARD_WIDTH - rx, 10, 28, self._delegate, action, sign=sign, height=26, radius=8, symbol_size=12.5)
+            for title, tip, rx, action, sign in (
+                ("Right", "That was right", 72, "right:", "hand.thumbsup.fill"),
+                ("Wrong", "That was wrong. It will not do it like that again", 38, "wrong:", "hand.thumbsdown.fill"),
+            )
+        ]
 
-        self.card = self._floating(NSMakeRect(x, 0, WIDTH, 120), clicks=True)
-        sheet = look.glass(WIDTH, 120)
+        self.card = self._floating(NSMakeRect(x, 0, CARD_WIDTH, 110), clicks=True)
+        sheet = look.glass(CARD_WIDTH, 110)
         self.card.setContentView_(sheet)
         self.card_text = NSTextField.wrappingLabelWithString_("")
-        self.card_text.setFont_(NSFont.systemFontOfSize_(15))
+        self.card_text.setFont_(NSFont.systemFontOfSize_(13.5))
         sheet.addSubview_(self.card_text)
         self.card_timer = NSTextField.labelWithString_("")
-        self.card_timer.setFont_(NSFont.systemFontOfSize_(12))
+        self.card_timer.setFont_(NSFont.systemFontOfSize_(11.5))
         self.card_timer.setTextColor_(NSColor.secondaryLabelColor())
-        self.card_timer.setFrame_(NSMakeRect(20, 20, WIDTH - 252, 18))
+        self.card_timer.setFrame_(NSMakeRect(16, 16, CARD_WIDTH - 196, 16))
         sheet.addSubview_(self.card_timer)
         self.card_bar = look.Quartz.CALayer.layer()
-        self.card_bar.setFrame_(((0, 0), (WIDTH, 2)))
+        self.card_bar.setFrame_(((0, 0), (CARD_WIDTH, 2)))
         self.card_bar.setBackgroundColor_(look.color(look.WARM, 0.85).CGColor())
         sheet.layer().addSublayer_(self.card_bar)
-        look.button(sheet, "Don't", "Esc twice does the same", WIDTH - 220, 14, 92, self._delegate, "no:")
-        look.button(sheet, "Do it", "Only this once", WIDTH - 118, 14, 98, self._delegate, "yes:", strong=True)
+        look.button(sheet, "Don't", "Esc twice does the same", CARD_WIDTH - 176, 12, 76, self._delegate, "no:", height=26, radius=8)
+        look.button(sheet, "Do it", "Only this once", CARD_WIDTH - 92, 12, 78, self._delegate, "yes:", strong=True, height=26, radius=8)
 
         whole = NSScreen.screens()[0].frame()
         sky = self._floating(NSMakeRect(0, 0, whole.size.width, whole.size.height), clicks=False)
@@ -770,7 +782,7 @@ class Bar:
         ratio = max(0.0, min(1.0, left / total)) if total > 0 else 0.0
         look.Quartz.CATransaction.begin()
         look.Quartz.CATransaction.setDisableActions_(True)
-        self.card_bar.setFrame_(((0, 0), (WIDTH * ratio, 2)))
+        self.card_bar.setFrame_(((0, 0), (CARD_WIDTH * ratio, 2)))
         look.Quartz.CATransaction.commit()
         if left > 0:
             AppHelper.callLater(1.0, self._tick_card, turn, deadline, total)
@@ -792,18 +804,19 @@ class Bar:
             text += f"\n“{step.text[:400]}”"
         text = text[:820] + ("\nSay “yes, delete it” or “yes, pay”, or click. “No” leaves it." if serious else "\nSay yes or no, or click.")
         self.card_text.setStringValue_(text)
-        width = WIDTH - 40
+        width = CARD_WIDTH - 36
         height = min(float(self.card_text.cell().cellSizeForBounds_(NSMakeRect(0, 0, width, 10000)).height), 320.0)
-        self.card.setFrame_display_(self._above(height + 72), True)
-        self.card.contentView().setFrame_(NSMakeRect(0, 0, WIDTH, height + 72))
-        self.card_text.setFrame_(NSMakeRect(20, 56, width, height))
-        self.card_timer.setFrame_(NSMakeRect(20, 20, WIDTH - 252, 18))
+        self.card.setFrame_display_(self._above(height + 64), True)
+        self.card.contentView().setFrame_(NSMakeRect(0, 0, CARD_WIDTH, height + 64))
+        self.card_text.setFrame_(NSMakeRect(18, 48, width, height))
+        self.card_timer.setFrame_(NSMakeRect(18, 16, CARD_WIDTH - 196, 16))
         self.card_timer.setStringValue_("Cancels in 60 s")
         self.card_bar.setBackgroundColor_(look.color(look.WARM if serious else look.ACCENT, 0.85).CGColor())
         look.Quartz.CATransaction.begin()
         look.Quartz.CATransaction.setDisableActions_(True)
-        self.card_bar.setFrame_(((0, 0), (WIDTH, 2)))
+        self.card_bar.setFrame_(((0, 0), (CARD_WIDTH, 2)))
         look.Quartz.CATransaction.commit()
+        self.caption.hide()
         self.status.setStringValue_("Waiting for your answer")
         look.appear(self.card)
         self.card.orderFrontRegardless()
@@ -823,9 +836,13 @@ class Bar:
             self._dispatch("pane.hide")
 
     def _captioned(self, text: str) -> None:
-        """What the bar says is said beside the small icon too."""
-        if self._size == "mini" and text:
+        """Mirror status beside the mini icon, or briefly above the compact pill when active."""
+        if not text or text == IDLE_HINT or self.card.isVisible() or self.bubble.isVisible():
+            return
+        if self._size == "mini":
             self.caption.doing(text, self.orb.frame(), 14.0 if self.engine.running else 3.2)
+        else:
+            self.caption.doing(text, self.panel.frame(), 14.0 if self.engine.running else 3.0, above=True)
 
     def _loudness(self) -> float:
         return self._listener.lift.loud if self._listener is not None else 0.0
@@ -835,8 +852,11 @@ class Bar:
         self.face.hear()
         self.orb_face.hear()
         self.status.quietly(text)
-        if self._size == "mini":
-            self.caption.heard(text, self.orb.frame())
+        if not (self.card.isVisible() or self.bubble.isVisible()):
+            if self._size == "mini":
+                self.caption.heard(text, self.orb.frame())
+            else:
+                self.caption.heard(text, self.panel.frame(), above=True)
 
     def _say_live(self, text: str) -> None:
         """What is being said aloud, written along."""
@@ -844,17 +864,18 @@ class Bar:
         if self._size == "mini":
             self.caption.doing(shown, self.orb.frame(), 6.0)
         else:
-            self.status.setStringValue_(shown)
+            self.caption.doing(shown, self.panel.frame(), 6.0, above=True)
 
     def _above(self, height: float):
-        """Room for a card over whichever of the two is on screen, and never off its edges."""
+        """Room for a card over whichever of the two is on screen, centered and never off its edges."""
         base = (self.orb if self._size == "mini" else self.panel).frame()
         space = NSScreen.mainScreen().visibleFrame()
-        left = max(float(space.origin.x) + 8, min(float(base.origin.x), float(space.origin.x + space.size.width) - WIDTH - 8))
+        centered = float(base.origin.x) + (float(base.size.width) - CARD_WIDTH) / 2
+        left = max(float(space.origin.x) + 8, min(centered, float(space.origin.x + space.size.width) - CARD_WIDTH - 8))
         up = float(base.origin.y) + float(base.size.height) + 10
         if up + height > float(space.origin.y + space.size.height):
             up = float(base.origin.y) - height - 10
-        return NSMakeRect(left, up, WIDTH, height)
+        return NSMakeRect(left, up, CARD_WIDTH, height)
 
     # ---- small and wide
 
@@ -906,14 +927,15 @@ class Bar:
         bubble_gen = self._dispatch("bubble.show").bubble_gen
         shown = text if len(text) <= 1600 else text[:1600] + "…"
         self.answer.setStringValue_(shown)
-        width = WIDTH - 40
+        width = CARD_WIDTH - 36
         height = min(float(self.answer.cell().cellSizeForBounds_(NSMakeRect(0, 0, width, 10000)).height), 380.0)
-        extra = 38 if rate else 0
+        extra = 34 if rate else 0
         for button in self._rates:
             button.setHidden_(not rate)
-        self.bubble.setFrame_display_(self._above(height + 28 + extra), True)
-        self.bubble.contentView().setFrame_(NSMakeRect(0, 0, WIDTH, height + 28 + extra))
-        self.answer.setFrame_(NSMakeRect(20, 14 + extra, width, height))
+        self.caption.hide()
+        self.bubble.setFrame_display_(self._above(height + 24 + extra), True)
+        self.bubble.contentView().setFrame_(NSMakeRect(0, 0, CARD_WIDTH, height + 24 + extra))
+        self.answer.setFrame_(NSMakeRect(18, 12 + extra, width, height))
         look.appear(self.bubble)
         self.bubble.orderFrontRegardless()
         seconds = 3.5 if short else min(10 + len(shown) / 14, 75)  # long enough to read

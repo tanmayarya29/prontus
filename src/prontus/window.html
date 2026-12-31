@@ -6,15 +6,15 @@
 <title>{{name}}</title>
 <style nonce="{{nonce}}">
 /* The window itself is macOS glass (see window.py). The page only lays thin tints over it, so the blur shows through. */
-:root{--ink:#15201f;--soft:#50605f;--faint:#5f6f6e;--line:#15201f1a;--card:#ffffffa6;--field:#ffffffd0;--hover:#15201f0d;--page:#fafcfbcc;--go:#0b7a77;--on-go:#fff;--tint:#0b7a771a;--ok:#16794f;--warn:#8f5600;--bad:#b0264a;--shade:0 1px 2px #0000000f;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--ink:#eef3f2;--soft:#a3b1af;--faint:#8b9a98;--line:#ffffff17;--card:#ffffff0d;--field:#ffffff12;--hover:#ffffff12;--page:#121716cc;--go:#3fd9bf;--on-go:#03231f;--tint:#3fd9bf26;--ok:#63cf9f;--warn:#f0b860;--bad:#ff8ba4;--shade:none}}
+:root{--ink:#15201f;--soft:#50605f;--faint:#5f6f6e;--line:#15201f1a;--card:#ffffffa6;--field:#ffffffd0;--hover:#15201f0d;--side:#edf2f1b8;--page:#fafcfbcc;--go:#0b7a77;--on-go:#fff;--tint:#0b7a771a;--ok:#16794f;--warn:#8f5600;--bad:#b0264a;--shade:0 1px 2px #0000000f;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--ink:#eef3f2;--soft:#a3b1af;--faint:#8b9a98;--line:#ffffff17;--card:#ffffff0d;--field:#ffffff12;--hover:#ffffff12;--side:#161d1cc8;--page:#121716cc;--go:#3fd9bf;--on-go:#03231f;--tint:#3fd9bf26;--ok:#63cf9f;--warn:#f0b860;--bad:#ff8ba4;--shade:none}}
 *{box-sizing:border-box}
 html,body{height:100%}
 body{margin:0;display:grid;grid-template-columns:164px 1fr;background:transparent;color:var(--ink);font:13px/1.5 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
 body.plain{background:#e4ebea}
 @media (prefers-color-scheme:dark){body.plain{background:#1c2322}}
 svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-nav{padding:40px 8px 10px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+nav{padding:40px 8px 10px;display:flex;flex-direction:column;gap:8px;overflow:auto;background:var(--side)}
 .brand{display:flex;align-items:center;gap:8px;padding:0 8px 6px;font-size:13px;font-weight:600}
 #ns{display:none}
 .logo{display:inline-block;flex:none;line-height:0;filter:drop-shadow(0 2px 3px #0003)}
@@ -100,7 +100,7 @@ details ol{margin:4px 0 2px;padding-left:20px;color:var(--soft);font-size:12px}
 .toast.on{opacity:1;transform:none}
 .score{display:grid;grid-template-columns:140px 1fr 44px;gap:4px 12px;align-items:center;font-variant-numeric:tabular-nums;font-size:12px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (prefers-reduced-transparency:reduce){:root{--page:light-dark(#fafcfb,#121716)}}
+@media (prefers-reduced-transparency:reduce){:root{--side:light-dark(#eef2f1,#181f1e);--page:light-dark(#fafcfb,#121716)}}
 </style>
 </head>
 <body data-mood="idle">
