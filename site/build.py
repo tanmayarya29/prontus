@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "site" / "out"
 URL = "https://tanmayarya29.github.io/prontus/"
 REPO = "https://github.com/tanmayarya29/prontus"
+VERSION = re.search(r'__version__ = "(.+?)"', (ROOT / "src" / "prontus" / "__init__.py").read_text(encoding="utf-8"))[1]
 GOOGLE = "zWSAZq-YgTXg763gTh8JMe7cXnHlB38gDe44uLkZQ6Q"  # proves to Search Console that the site is ours; it is public
 INDEXNOW = "2c630780b73e5773240fdbe1e17efeb5"  # not a secret: it is served at this address so Bing and others accept our page list
 
@@ -155,7 +156,7 @@ run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names 
 <h2>Read more</h2><ul><li><a href="offline-voice-control-mac.html">What works offline</a></li>
 <li><a href="hindi-voice-control-mac.html">Commands in Hindi and Hinglish</a></li><li><a href="claude-code-mac-control.html">Let Claude Code use your Mac</a></li></ul>""",
          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Prontus", "applicationCategory": "UtilitiesApplication",
-          "operatingSystem": "macOS", "softwareVersion": "0.3.0", "screenshot": URL + "shots/window-home.png", "sameAs": [REPO],
+          "operatingSystem": "macOS", "softwareVersion": VERSION, "screenshot": URL + "shots/window-home.png", "sameAs": [REPO],
           "description": "Open source, offline first voice and text control for the Mac in English, Hindi and Hinglish.",
           "featureList": ["Voice control for Mac apps", "Works offline", "Hindi and Hinglish commands", "Local models", "MCP server for AI coding agents"], "url": URL, "downloadUrl": URL + "download.html",
           "license": "https://www.apache.org/licenses/LICENSE-2.0", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}})
