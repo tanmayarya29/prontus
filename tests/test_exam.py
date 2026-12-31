@@ -1,5 +1,7 @@
 """The wide test, and everything it leans on. The part that needs a model runs on the owner's Mac: prontus test."""
 
+import re
+
 import pytest
 
 from prontus import exam
@@ -124,7 +126,7 @@ def test_history_keeps_no_secrets_and_can_be_off(tmp_path):
     engine = Engine(exam.world(), history=History(tmp_path / "h.jsonl"))
     for said in ("volume up", "type my password is hunter2", "remember that my card is 4111 1111 1111 1111"):
         engine.run(said)
-    text = (tmp_path / "h.jsonl").read_text()
+    text = re.sub(r'"at": \d+', "", (tmp_path / "h.jsonl").read_text())  # the time of day can spell 4111 by itself
     assert "volume up" in text and "hunter2" not in text and "4111" not in text and (tmp_path / "h.jsonl").stat().st_mode & 0o777 == 0o600
     engine.history.on = False
     engine.run("volume down")
