@@ -261,6 +261,9 @@ def test_typing_into_a_numbered_field_clicks_it_first():
 def test_it_is_told_which_language_to_answer_in():
     snap = Snapshot("Notes")
     assert "Answer in English." in render(Ask("what is this", snap)) and "Hinglish" in render(Ask("yeh kya hai", snap))
+    for said in ("quelle heure est-il à Paris", "¿qué dice esta página?", "এই পাতায় কী লেখা আছে", "このページを要約して"):
+        assert "Answer in the same language as the request" in render(Ask(said, snap)), said
+    assert "in Devanagari" in render(Ask("हे पान काय सांगते", snap))
 
 
 def test_offline_means_no_helper():
