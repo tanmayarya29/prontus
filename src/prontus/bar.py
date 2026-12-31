@@ -124,6 +124,18 @@ class BarDelegate(NSObject):
     def wide_(self, sender):
         self.bar.resize("wide")
 
+    def toggleSize_(self, sender):
+        self.bar.resize("wide" if self.bar._size == "mini" else "mini")
+
+    def closeBubble_(self, sender):
+        self.bar.dismiss_bubble()
+
+    def closeCaption_(self, sender):
+        self.bar.caption.hide(now=True)
+
+    def menuNeedsUpdate_(self, menu):
+        self.bar.refresh_menu(menu)
+
     def yes_(self, sender):
         event = self.bar._app.currentEvent()
         # Only a real press counts. A click that software made, ours included, carries a mark or is no mouse event at all.
@@ -473,6 +485,10 @@ class Bar:
                 ("Wrong", "That was wrong. It will not do it like that again", 38, "wrong:", "hand.thumbsdown.fill"),
             )
         ]
+        self._close_bubble = look.button(
+            paper, "Close", "Dismiss", CARD_WIDTH - 28, 30, 20, self._delegate, "closeBubble:",
+            sign="xmark", height=20, radius=10, symbol_size=9.5,
+        )
 
         self.card = self._floating(NSMakeRect(x, 0, CARD_WIDTH, 110), clicks=True)
         sheet = look.glass(CARD_WIDTH, 110)
@@ -499,7 +515,11 @@ class Bar:
         paper = self._floating(NSMakeRect(0, 0, whole.size.width, whole.size.height), clicks=False)
         paper.setContentView_(NSView.alloc().initWithFrame_(NSMakeRect(0, 0, whole.size.width, whole.size.height)))
         self.marks = look.Marks(paper, whole.size.width, whole.size.height)
-        self.caption = look.Caption(self._floating(NSMakeRect(0, 0, look.Caption.WIDTH, 60), clicks=False))
+        self.caption = look.Caption(
+            self._floating(NSMakeRect(0, 0, look.Caption.WIDTH, 60), clicks=True),
+            target=self._delegate,
+            action="closeCaption:",
+        )
         self.status = _Echo(self.status, self._captioned)
         self._mood()
 
@@ -507,16 +527,30 @@ class Bar:
         self.item.button().setImage_(look.image("menubar.png", 18, template=True))
         self.item.button().setToolTip_(self.engine.name)
         menu = NSMenu.alloc().init()
-        for title, action in ((f"Open {self.engine.name}…", "window:"), ("Show or hide the bar", "toggleBar:"),
-                              ("Microphone on or off", "toggleMic:"), ("Share my screen and talk", "share:"), ("Small icon", "small:"), ("Wide bar", "wide:"),
-                              ("Speak replies", "toggleSpeak:"), ("Start at login", "toggleLogin:"),
-                              (f"Quit {self.engine.name}", "quit:")):
+        menu.setDelegate_(self._delegate)
+        self._menu_items: dict[str, object] = {}
+        entries = (
+            (f"Open {self.engine.name}…", "window:"),
+            ("Hide Bar", "toggleBar:"),
+            None,
+            ("Microphone", "toggleMic:"),
+            ("Live Talk", "share:"),
+            None,
+            ("Mini Icon", "toggleSize:"),
+            ("Speak Replies", "toggleSpeak:"),
+            ("Start at Login", "toggleLogin:"),
+            None,
+            (f"Quit {self.engine.name}", "quit:"),
+        )
+        for entry in entries:
+            if entry is None:
+                menu.addItem_(NSMenuItem.separatorItem())
+                continue
+            title, action = entry
             item = menu.addItemWithTitle_action_keyEquivalent_(title, action, "")
             item.setTarget_(self._delegate)
-            if action == "toggleLogin:":
-                item.setState_(app.starts_at_login())
-            if action == "toggleSpeak:":
-                item.setState_(self._speak)
+            self._menu_items[action] = item
+        self.refresh_menu(menu)
         self.item.setMenu_(menu)
 
         # Without an Edit menu, Command-V and friends do nothing in the text box.
@@ -903,6 +937,27 @@ class Bar:
         elif self.cfg.tray == "wide" and self._size == "mini":
             self.resize("wide")
 
+    def refresh_menu(self, menu=None) -> None:
+        items = getattr(self, "_menu_items", {})
+        if item := items.get("toggleBar:"):
+            shown = self.panel.isVisible() or self.orb.isVisible()
+            item.setTitle_("Hide Bar" if shown else "Show Bar")
+        if item := items.get("toggleMic:"):
+            item.setState_(1 if self._listener is not None and self._listener.listening else 0)
+        if item := items.get("share:"):
+            item.setState_(1 if self.sharing.on else 0)
+        if item := items.get("toggleSize:"):
+            item.setState_(1 if self._size == "mini" else 0)
+        if item := items.get("toggleSpeak:"):
+            item.setState_(1 if self._speak else 0)
+        if item := items.get("toggleLogin:"):
+            item.setState_(1 if app.starts_at_login() else 0)
+
+    def dismiss_bubble(self) -> None:
+        self._bubble_turn = object()
+        self.bubble.orderOut_(None)
+        self._dispatch("bubble.hide")
+
     def _reply(self, text: str, rate: bool = False, short: bool = False) -> None:
         """A bubble over the bar for anything worth reading. It can be selected and copied."""
         text = text.strip()
@@ -929,15 +984,17 @@ class Bar:
         bubble_gen = self._dispatch("bubble.show").bubble_gen
         shown = text if len(text) <= 1600 else text[:1600] + "…"
         self.answer.setStringValue_(shown)
-        width = CARD_WIDTH - 36
+        width = CARD_WIDTH - 54
         height = min(float(self.answer.cell().cellSizeForBounds_(NSMakeRect(0, 0, width, 10000)).height), 380.0)
         extra = 34 if rate else 0
+        total_h = height + 24 + extra
         for button in self._rates:
             button.setHidden_(not rate)
-        self.caption.hide()
-        self.bubble.setFrame_display_(self._above(height + 24 + extra), True)
-        self.bubble.contentView().setFrame_(NSMakeRect(0, 0, CARD_WIDTH, height + 24 + extra))
+        self.caption.hide(now=True)
+        self.bubble.setFrame_display_(self._above(total_h), True)
+        self.bubble.contentView().setFrame_(NSMakeRect(0, 0, CARD_WIDTH, total_h))
         self.answer.setFrame_(NSMakeRect(18, 12 + extra, width, height))
+        self._close_bubble.setFrame_(NSMakeRect(CARD_WIDTH - 28, total_h - 28, 20, 20))
         look.appear(self.bubble)
         self.bubble.orderFrontRegardless()
         seconds = 3.5 if short else min(10 + len(shown) / 14, 75)  # long enough to read

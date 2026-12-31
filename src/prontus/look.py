@@ -678,9 +678,9 @@ def _last(text: str, most: int) -> str:
 class Caption:
     """A small pane of glass beside the icon: what was heard, and under it what is being done. It is as wide as its words."""
 
-    WIDTH, ROOM = 380.0, 16.0
+    WIDTH, ROOM, CLOSE_W = 380.0, 16.0, 26.0
 
-    def __init__(self, panel):
+    def __init__(self, panel, target=None, action: str = ""):
         self.panel, self._turn, self._heard, self._doing = panel, None, "", ""
         self._glass = NSVisualEffectView.alloc().initWithFrame_(NSMakeRect(0, 0, self.WIDTH, 40))
         self._glass.setState_(1)
@@ -704,6 +704,11 @@ class Caption:
         self.top.setLineBreakMode_(0)  # a long request is shown on up to four lines
         self.top.setUsesSingleLineMode_(False)
         self.top.setMaximumNumberOfLines_(4)
+        self.close_btn = (
+            button(self._glass, "Close", "Dismiss", self.WIDTH - 26, 10, 20, target, action, sign="xmark", height=20, radius=10, symbol_size=9.5)
+            if target is not None and action
+            else None
+        )
 
     def heard(self, text: str, beside, above: bool = False) -> None:
         self._heard, self._doing = text.strip(), ""
@@ -719,10 +724,11 @@ class Caption:
             return
         self.top.setHidden_(not self._heard)
         self.low.setHidden_(not self._doing)
+        right = self.ROOM + (self.CLOSE_W if self.close_btn is not None else 0.0)
         wide = 0.0
         for label, text in lines:
             label.setStringValue_(_last(text, 185) if label is self.top else text[:120])
-            wide = max(wide, min(float(label.cell().cellSize().width) + 4, self.WIDTH - 2 * self.ROOM))
+            wide = max(wide, min(float(label.cell().cellSize().width) + 4, self.WIDTH - self.ROOM - right))
         high = 9.0
         for label, _ in reversed(lines):
             room = NSMakeRect(0, 0, wide, 400)
@@ -730,7 +736,10 @@ class Caption:
             label.setFrame_(NSMakeRect(self.ROOM, high, wide, tall))
             high += tall + 3
         high += 6
-        width = wide + 2 * self.ROOM
+        width = wide + self.ROOM + right
+        if self.close_btn is not None:
+            cy = (high - 20) / 2 if len(lines) == 1 and high <= 42 else high - 26
+            self.close_btn.setFrame_(NSMakeRect(width - 26, cy, 20, 20))
         screen = NSScreen.mainScreen().visibleFrame()
         if above:
             cx = float(beside.origin.x) + (float(beside.size.width) - width) / 2
@@ -757,12 +766,18 @@ class Caption:
         self._turn = turn = object()
         AppHelper.callLater(seconds, lambda: self.hide() if self._turn is turn else None)
 
-    def hide(self) -> None:
+    def hide(self, now: bool = False) -> None:
         self._heard = self._doing = ""
+        self._turn = turn = object()
+        if now or still():
+            self.panel.setAlphaValue_(0)
+            self.panel.orderOut_(None)
+            return
         NSAnimationContext.beginGrouping()
-        NSAnimationContext.currentContext().setDuration_(0 if still() else 0.3)
+        NSAnimationContext.currentContext().setDuration_(0.25)
         self.panel.animator().setAlphaValue_(0)
         NSAnimationContext.endGrouping()
+        AppHelper.callLater(0.28, lambda: self.panel.orderOut_(None) if self._turn is turn else None)
 
 
 class Easel:
