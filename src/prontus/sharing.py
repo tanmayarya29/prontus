@@ -364,7 +364,28 @@ class Sharing:
         self._write_said({"agreed": time.strftime("%Y-%m-%d")})
         return True
 
-    def _begin(self, gen: int) -> None:
+    def watch_screen(self) -> None:
+        """Start screen-only live access when live_always is enabled, without turning on the microphone."""
+        if not self.bar.cfg.live_always or self.on or not can_see_screen() or locked():
+            return
+        said = self._said()
+        if said.get("held"):
+            return
+        provider = self._choose_provider()
+        if provider == "gemini" and (self.bar.cfg.offline or not said.get("agreed") or not models.read_key("gemini")):
+            return
+        self._quietly = True
+        self._whole = self.bar.cfg.live_view == "screen"
+        with self._lock:
+            if self._live is not None or self._starting:
+                return
+            self._gen += 1
+            gen = self._gen
+            self._starting = True
+            self._mine = False
+        threading.Thread(target=self._begin, args=(gen, True), daemon=True, name="share-screen").start()
+
+    def _begin(self, gen: int, screen_only: bool = False) -> None:
         ear = None
         session = None
         try:
@@ -388,14 +409,15 @@ class Sharing:
                 return
             if not self._is_active(gen):
                 return
-            ear = self._microphone(gen)
-            if ear is None:
-                if self._is_active(gen):
-                    self._tell("I need the microphone for this. Open the window and choose Voice", True)
-                return
-            if not self._is_active(gen):
-                self._close_opened_mic()
-                return
+            if not screen_only:
+                ear = self._microphone(gen)
+                if ear is None:
+                    if self._is_active(gen):
+                        self._tell("I need the microphone for this. Open the window and choose Voice", True)
+                    return
+                if not self._is_active(gen):
+                    self._close_opened_mic()
+                    return
             self._tell("Connecting…")
             AppHelper.callAfter(self._show, None)
             engine, name = self.bar.engine, self.bar.engine.name
@@ -421,7 +443,7 @@ class Sharing:
                     name=name,
                     wishes=engine.me.wants,
                     always=self.bar.cfg.live_always,
-                    echo=not ear.clear,
+                    echo=bool(ear is not None and not ear.clear),
                     sees=sees,
                     say_fn=self._speak_local,
                     stop_say_fn=self._hush_local,
@@ -439,7 +461,7 @@ class Sharing:
                     words=words,
                     wishes=engine.me.wants,
                     always=self.bar.cfg.live_always,
-                    echo=not ear.clear,
+                    echo=bool(ear is not None and not ear.clear),
                     models=tuple(dict.fromkeys([self.bar.cfg.live_model, *live.MODELS])),
                 )
             with self._lock:
@@ -447,7 +469,8 @@ class Sharing:
                     return
                 self._live = session
                 self._provider = provider
-            ear.tap = self._piece
+            if ear is not None:
+                ear.tap = self._piece
             session.start()
         except Exception as e:
             with self._lock:

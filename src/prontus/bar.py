@@ -1191,6 +1191,7 @@ class Bar:
         (self.cfg.home / "listening").unlink(missing_ok=True)
         if self.permit.resumed():
             self.status.setStringValue_("Screen permission is ready. Click Share when you want to start.")
+        AppHelper.callLater(2, self.sharing.watch_screen)
         AppHelper.runEventLoop(installInterrupt=True)
 
     def _renew(self) -> None:
@@ -1478,6 +1479,7 @@ class Bar:
             if self._locked_with_mic:
                 self._locked_with_mic = False
                 self.status.setStringValue_("Microphone is off. Click the mic or press Ctrl+Option+M to listen.")
+            AppHelper.callLater(2, self.sharing.watch_screen)
             self._sync_badge()
 
     def _learn_voice(self) -> None:
@@ -1542,6 +1544,10 @@ class Bar:
             return
         self._mic_requested = False
         on = self._listener.toggle()
+        if on and self.sharing.on:
+            self._listener.tap = self.sharing._piece
+        elif not on and self._listener.tap is self.sharing._piece:
+            self._listener.tap = None
         self._awake.listening(on)
         self._ear = Ear()
         self._opened_at = time.monotonic()  # what follows is meant for us

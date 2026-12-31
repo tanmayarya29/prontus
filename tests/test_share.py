@@ -697,3 +697,48 @@ def test_sharing_keep_defaults_race_silence_and_atomic_json(tmp_path, monkeypatc
     s._piece(sample)
     assert heard == [0.0, 0.0, 0.0, 0.5]
 
+
+def test_watch_screen_never_turns_on_microphone(tmp_path, monkeypatch):
+    import sys
+    import threading
+    from types import SimpleNamespace
+
+    from prontus.config import Config
+
+    if sys.platform != "darwin":
+        return
+    from prontus import models as models_mod
+    from prontus import sharing as sharing_mod
+
+    monkeypatch.setattr(sharing_mod, "can_see_screen", lambda: True)
+    monkeypatch.setattr(sharing_mod, "locked", lambda: False)
+    monkeypatch.setattr(models_mod, "read_key", lambda name: None)
+
+    started = threading.Event()
+    calls = []
+
+    bar = SimpleNamespace(
+        cfg=Config(home=tmp_path, offline=True, live_always=True, live_provider="ollama"),
+        _listener=SimpleNamespace(listening=False, tap=None),
+        _speak=False,
+        status=SimpleNamespace(setStringValue_=lambda text: None),
+        engine=SimpleNamespace(asking=False, name="Prontus", me=SimpleNamespace(wants="")),
+        permit=SimpleNamespace(ensure=lambda share=False: True),
+        toggle_mic=lambda: (_ for _ in ()).throw(AssertionError("watch_screen must never turn on the microphone")),
+    )
+    s = sharing_mod.Sharing(bar)
+    s._begin = lambda gen, screen_only=False: (calls.append(screen_only), started.set())
+
+    # Respects held=True
+    s._write_said({"agreed": "2026-12-31", "held": True})
+    s.watch_screen()
+    assert not calls
+
+    # Starts with screen_only=True when not held, never touching toggle_mic
+    s._write_said({"agreed": "2026-12-31", "held": False})
+    s.watch_screen()
+    assert started.wait(2.0)
+    assert calls == [True]
+    assert not bar._listener.listening
+
+
