@@ -1,0 +1,20 @@
+name = "Calendar"
+about = "Switch Calendar views and jump to today"
+app = "Calendar"
+tips = "cmd+n creates an event from a sentence like 'Lunch with Priya Friday 1pm'. cmd+t jumps to today. cmd+1 day, cmd+2 week, cmd+3 month."
+
+[[command]]
+say = ["calendar today", "go to today in calendar"]
+steps = [["open", "Calendar"], ["press", "cmd+t"]]
+
+[[command]]
+say = ["day view in calendar", "calendar day view"]
+steps = [["open", "Calendar"], ["press", "cmd+1"]]
+
+[[command]]
+say = ["week view in calendar", "calendar week view"]
+steps = [["open", "Calendar"], ["press", "cmd+2"]]
+
+[[command]]
+say = ["month view in calendar", "calendar month view"]
+steps = [["open", "Calendar"], ["press", "cmd+3"]]

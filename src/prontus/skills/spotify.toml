@@ -1,0 +1,16 @@
+name = "Spotify"
+about = "Control playback in the Spotify app"
+app = "Spotify"
+tips = "space plays or pauses. cmd+right skips ahead, cmd+left goes back. cmd+k or cmd+l searches inside Spotify."
+
+[[command]]
+say = ["pause spotify", "resume spotify"]
+steps = [["open", "Spotify"], ["press", "space"]]
+
+[[command]]
+say = ["next track on spotify", "skip track on spotify"]
+steps = [["open", "Spotify"], ["press", "cmd+right"]]
+
+[[command]]
+say = ["previous track on spotify"]
+steps = [["open", "Spotify"], ["press", "cmd+left"]]

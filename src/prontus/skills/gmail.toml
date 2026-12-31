@@ -1,0 +1,22 @@
+name = "Gmail"
+about = "Jump to inbox, unread mail, compose, starred and search"
+
+[[command]]
+say = ["compose gmail", "new gmail", "write a gmail"]
+steps = [["url", "https://mail.google.com/mail/u/0/#inbox?compose=new"]]
+
+[[command]]
+say = ["unread emails in gmail", "gmail unread", "show unread gmail"]
+steps = [["url", "https://mail.google.com/mail/u/0/#search/is%3Aunread"]]
+
+[[command]]
+say = ["starred emails in gmail", "gmail starred"]
+steps = [["url", "https://mail.google.com/mail/u/0/#starred"]]
+
+[[command]]
+say = ["sent emails in gmail", "gmail sent"]
+steps = [["url", "https://mail.google.com/mail/u/0/#sent"]]
+
+[[command]]
+say = ["search gmail for {query}", "find {query} in gmail"]
+steps = [["url", "https://mail.google.com/mail/u/0/#search/{query}"]]
