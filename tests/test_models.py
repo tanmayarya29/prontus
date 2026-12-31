@@ -81,3 +81,26 @@ def test_fit_looks_at_memory_and_disk():
     assert models.fit(by["qwen3.5:4b-mlx"], 16, 50, False) == "fits"
     assert "memory" in models.fit(by["qwen3.5:9b-mlx"], 16, 50, False)
     assert "disk" in models.fit(by["qwen3.5:4b-mlx"], 16, 6, False) and models.fit(by["qwen3.5:4b-mlx"], 16, 6, True) == "fits"
+
+
+def test_vision_capability_matches_http_blind_set():
+    from prontus.planners.http import Ollama
+
+    by = {m.tag: m for m in models.LOCAL}
+    assert by["qwen3.5:4b-mlx"].sees is False
+    assert not models.can_see("qwen3.5:4b-mlx")
+    assert "qwen3.5:4b-mlx" in Ollama._blind
+    assert not Ollama("qwen3.5:4b-mlx", "http://127.0.0.1:11434").sees
+
+
+def test_pick_live_ollama_and_loopback(monkeypatch):
+    monkeypatch.setattr(models, "installed", lambda endpoint="": {"qwen3.5:4b-mlx", "qwen3.5:2b-mlx", "nomic-embed-text:latest", "gpt-oss:120b-cloud"})
+    assert models.pick_live_ollama(fallback="qwen3.5:4b-mlx") == ("qwen3.5:2b-mlx", True)
+    assert models.pick_live_ollama(preferred="qwen3.5:4b-mlx", fallback="qwen3.5:2b-mlx") == ("qwen3.5:4b-mlx", False)
+    monkeypatch.setattr(models, "installed", lambda endpoint="": {"qwen3.5:4b-mlx", "nomic-embed-text:latest"})
+    assert models.pick_live_ollama(fallback="qwen3.5:4b-mlx") == ("qwen3.5:4b-mlx", False)
+    assert models.is_loopback("http://127.0.0.1:11434")
+    assert models.is_loopback("http://localhost:11434")
+    assert models.is_loopback("http://[::1]:11434")
+    assert not models.is_loopback("http://127.0.0.1.evil.com")
+    assert not models.is_loopback("https://api.example.com")

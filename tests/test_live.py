@@ -120,3 +120,21 @@ def test_teaching_waits_for_the_owner_to_do_each_step():
     result = engine.run("teach me how to add a layer mask")
     assert result.ok and seen == [("Layers", "Open the layers first"), ("Mask", "Now add the mask")] and result.message == "That is it." and callable(real)
     assert all(line.startswith("point") for line in mac.log)  # it showed, and did not do
+
+
+def test_live_config_defaults_and_ollama_fields():
+    from prontus.config import TEMPLATE, Config
+
+    cfg = Config()
+    assert cfg.live_always is False
+    assert cfg.live_provider == "auto"
+    assert cfg.live_ollama_model == ""
+    assert "live_always = false" in TEMPLATE
+    assert 'live_provider = "auto"' in TEMPLATE
+    assert 'live_ollama_model = ""' in TEMPLATE
+    cfg.check()
+    with pytest.raises(ValueError, match="live_provider"):
+        Config(live_provider="invalid").check()
+    with pytest.raises(ValueError, match="offline"):
+        Config(offline=True, live_ollama_model="qwen3:8b-cloud").check()
+    Config(offline=True, live_provider="ollama", live_ollama_model="qwen3.5:4b-mlx").check()

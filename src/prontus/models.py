@@ -5,6 +5,7 @@ Checked on 24 December 2026. Sizes come from ollama.com. Free limits change ofte
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
 import shutil
@@ -15,6 +16,7 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from prontus.planners.base import Ask, End, Planner, PlannerError
 from prontus.types import Element, Rect, Snapshot, Step
@@ -39,13 +41,44 @@ class Service:
     trains: bool = False
 
 
+BLIND_LOCAL: frozenset[str] = frozenset({"qwen3.5:4b-mlx"})  # local models known to reject raw images
+BLIND_PREFIXES: tuple[str, ...] = ("lfm3:", "gpt-oss")
+_VISION_HINT = re.compile(r"(?:vl\b|vision|llava|moondream|minicpm-v|pixtral|gemma4|qwen3\.5:(?:2|9)b)", re.I)
+_EMBED_MODEL = re.compile(r"(?:embed|bge-|rerank)", re.I)
+
 LOCAL = [
     Local("lfm3:1.7b", 1.7, False, "smallest and likely fastest; cannot look at screenshots"),
     Local("qwen3.5:2b-mlx", 3.1, True, "smaller sibling of the default"),
-    Local("qwen3.5:4b-mlx", 4.0, True, "the default for 16 GB"),
+    Local("qwen3.5:4b-mlx", 4.0, False, "the default for 16 GB; text + OCR (Ollama build does not take raw images)"),
     Local("gemma4:e4b", 9.5, True, "Google's; well liked, but heavy next to other apps"),
     Local("qwen3.5:9b-mlx", 8.9, True, "smarter, but wants 24 GB"),
 ]
+_LOCAL_BY_TAG = {m.tag: m for m in LOCAL}
+
+
+def can_see(tag: str) -> bool:
+    """Whether a local model tag is believed to accept raw images (consistent with Ollama._blind)."""
+    if not tag or tag in BLIND_LOCAL or tag.startswith(BLIND_PREFIXES) or _EMBED_MODEL.search(tag):
+        return False
+    if tag in _LOCAL_BY_TAG:
+        return _LOCAL_BY_TAG[tag].sees
+    return True
+
+
+def is_vision_hint(tag: str) -> bool:
+    """True only when a local model is specifically known to support vision inputs."""
+    if not can_see(tag):
+        return False
+    return (tag in _LOCAL_BY_TAG and _LOCAL_BY_TAG[tag].sees) or bool(_VISION_HINT.search(tag))
+
+
+def is_loopback(endpoint: str) -> bool:
+    """True when an endpoint points strictly at this Mac."""
+    host = urlsplit(endpoint).hostname or ""
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return host == "localhost"
 SERVICES = {s.name: s for s in [
     Service("groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "https://console.groq.com/keys",
             "free plan: about 100 requests a day", "see Groq's own data terms"),
@@ -112,9 +145,15 @@ def adopt(service: str) -> bool:
     return any(save_key(service, value) for n in _ELSEWHERE.get(service, ()) if (value := _shell(n)))
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
 def pull(tag: str, say: Callable[[float], None], endpoint: str = "http://127.0.0.1:11434") -> None:
     """Download a model through Ollama, with progress."""
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    handlers = [_NoRedirect()] + ([urllib.request.ProxyHandler({})] if is_loopback(endpoint) else [])
+    opener = urllib.request.build_opener(*handlers)
     body = json.dumps({"model": tag, "stream": True}).encode()
     try:
         request = urllib.request.Request(f"{endpoint}/api/pull", body, {"content-type": "application/json"})  # noqa: S310  this Mac only
@@ -133,11 +172,37 @@ def pull(tag: str, say: Callable[[float], None], endpoint: str = "http://127.0.0
 
 def installed(endpoint: str = "http://127.0.0.1:11434") -> set[str]:
     try:
-        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        handlers = [_NoRedirect()] + ([urllib.request.ProxyHandler({})] if is_loopback(endpoint) else [])
+        opener = urllib.request.build_opener(*handlers)
         with opener.open(f"{endpoint}/api/tags", timeout=3) as res:
             return {m["name"] for m in json.loads(res.read())["models"]}
     except (OSError, ValueError, KeyError):
         return set()
+
+
+def pick_live_ollama(endpoint: str = "http://127.0.0.1:11434", preferred: str = "", fallback: str = "") -> tuple[str, bool]:
+    """Choose the best local Ollama model for live mode and whether it accepts raw images.
+
+    Never selects cloud-proxied models (`-cloud` / `:cloud`) or embedding models.
+    """
+    if preferred.strip():
+        tag = preferred.strip()
+        return tag, can_see(tag)
+    here = sorted(t for t in installed(endpoint) if not t.endswith(("-cloud", ":cloud")) and not _EMBED_MODEL.search(t))
+    # Prefer known vision-capable local models in a balanced speed/quality order.
+    for tag in ("qwen3.5:2b-mlx", "qwen3.5:9b-mlx", "gemma4:e4b"):
+        if tag in here and is_vision_hint(tag):
+            return tag, True
+    for tag in here:
+        if is_vision_hint(tag):
+            return tag, True
+    if fallback and (not here or fallback in here) and not fallback.endswith(("-cloud", ":cloud")):
+        return fallback, can_see(fallback)
+    if here:
+        chosen = here[0]
+        return chosen, can_see(chosen)
+    chosen = fallback or "qwen3.5:4b-mlx"
+    return chosen, can_see(chosen)
 
 
 def fit(model: Local, ram_gb: float, free_gb: float, here: bool) -> str:
