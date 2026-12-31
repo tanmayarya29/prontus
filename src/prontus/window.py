@@ -60,6 +60,9 @@ class Bridge(NSObject):
     def windowWillClose_(self, note):
         self.window.closed()
 
+    def windowDidResize_(self, note):
+        self.window.fit()
+
 
 class Window:
     def __init__(self, desk: Desk, name: str):
@@ -79,23 +82,29 @@ class Window:
         self._win.setMinSize_(NSMakeSize(640, 460))
         self._win.setDelegate_(self._bridge)
         self._win.setFrameAutosaveName_("main")
-        self._web = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 840, 600), settings)
-        self._web.setAutoresizingMask_(18)
-        self._web.setValue_forKey_(False, "drawsBackground")
         # The page is see-through, and behind it is the same blurred glass as in Apple's own apps.
         glass = NSVisualEffectView.alloc().initWithFrame_(NSMakeRect(0, 0, 840, 600))
         glass.setMaterial_(7)  # sidebar
         glass.setBlendingMode_(0)  # what is behind the window
         glass.setAutoresizingMask_(18)
         self._win.setContentView_(glass)
+        self._glass = glass
+        self._web = WKWebView.alloc().initWithFrame_configuration_(glass.bounds(), settings)
+        self._web.setAutoresizingMask_(18)
+        self._web.setValue_forKey_(False, "drawsBackground")
         glass.addSubview_(self._web)
         self._win.center()
+        self.fit()
         self._web.loadHTMLString_baseURL_(page(name), None)
+
+    def fit(self) -> None:
+        self._web.setFrame_(self._glass.bounds())
 
     def show(self, page_name: str = "") -> None:
         app = NSApplication.sharedApplication()
         app.setActivationPolicy_(NSApplicationActivationPolicyRegular)  # in the Dock and in Cmd-Tab, but only while it is open
         app.setApplicationIconImage_(look.image("icon.png", 512))
+        self.fit()
         self._win.makeKeyAndOrderFront_(None)
         app.activateIgnoringOtherApps_(True)
         self._page = page_name
