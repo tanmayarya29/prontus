@@ -15,7 +15,8 @@ from collections import deque
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from prontus.sight import Frame, around, spots
+from prontus import safety
+from prontus.sight import Frame, around, moved_over, spots
 
 KEEP, IDLE = 600.0, 90.0
 _PRIVATE = re.compile(r"\b(?:private|incognito|inprivate|privé|tor browser)\b", re.I)
@@ -42,51 +43,84 @@ class Witness:
         self._known: tuple[Frame, str, str] | None = None  # the last one whose words were read
         self._words: set[str] = set()
         self._lock, self._over, self._read_at = threading.Lock(), threading.Event(), -1e9
+        self._gen = 0
+        self._alive = False
         self.lookouts: list[Lookout] = []
 
     def start(self) -> None:
+        with self._lock:
+            if self._alive:
+                return
+            self._over.clear()
+            self._alive = True
         threading.Thread(target=self._run, daemon=True, name="witness").start()
 
     def stop(self) -> None:
         self._over.set()
         with self._lock:
+            self._gen += 1
+            self._alive = False
             self.moments.clear()
             self._last = self._known = None
+            self._words.clear()
+            self._read_at = -1e9
 
     def _run(self) -> None:
-        while not self._over.wait(3.0 if self._slow() else 1.0):
-            for one in list(self.lookouts):
-                if one.look(time.monotonic()):
-                    self.lookouts.remove(one)
-            if self._rests():
-                self._last = None
-                continue
-            try:
-                self.see(self._grab(), time.monotonic())
-            except Exception:  # a window that closes, or one that may not be seen
-                self._last = None
+        try:
+            while not self._over.wait(3.0 if self._slow() else 1.0):
+                with self._lock:
+                    current = list(self.lookouts)
+                for one in current:
+                    try:
+                        finished = one.look(time.monotonic())
+                    except Exception:  # a closed window or OCR hiccup must not stop the witness thread
+                        finished = False
+                    if finished:
+                        with self._lock:
+                            if one in self.lookouts:
+                                self.lookouts.remove(one)
+                if self._rests():
+                    with self._lock:
+                        self._last = None
+                    continue
+                try:
+                    self.see(self._grab(), time.monotonic())
+                except Exception:  # a window that closes, or one that may not be seen
+                    with self._lock:
+                        self._last = None
+        finally:
+            with self._lock:
+                self._alive = False
 
     def see(self, now: tuple[Frame, str, str] | None, at: float) -> None:
-        if now is None or _PRIVATE.search(now[2]):
-            self._last = None
+        if now is None or now[1].lower() in safety.FORBIDDEN_APPS or _PRIVATE.search(f"{now[1]} {now[2]}"):
+            with self._lock:
+                self._last = None
             return
-        before, self._last = self._last, now
+        with self._lock:
+            if self._over.is_set():
+                return
+            gen, before, self._last = self._gen, self._last, now
+            known, read_at = self._known, self._read_at
         frame, app, title = now
-        if before is None or before[1:] != now[1:] or before[0].window != frame.window or len(spots(before[0].grid, frame.grid)) > 2:
+        if before is None or before[1:] != now[1:] or before[0].window != frame.window or moved_over(before[0].grid, frame.grid, 2):
             return  # still moving; it is read once it stands still
-        known = self._known
         same = known is not None and known[1:] == now[1:] and known[0].window == frame.window
+        if at - read_at < (10 if self._slow() else 3):
+            return
         changed = spots(known[0].grid, frame.grid) if same else None
-        if changed is not None and len(changed) < 3 or at - self._read_at < (10 if self._slow() else 3):
+        if changed is not None and len(changed) < 3:
             return
         words = self._read(frame, around(changed) if changed else None)
-        self._known, self._read_at = now, at
-        if not same:
-            self._words = set()
-        new = [w for w in words if len(w) > 2 and w not in self._words]
-        self._words |= set(words)
-        if new:
-            with self._lock:
+        with self._lock:
+            if self._over.is_set() or self._gen != gen:
+                return
+            self._known, self._read_at = now, at
+            if not same:
+                self._words = set()
+            new = [w for w in words if len(w) > 2 and w not in self._words]
+            self._words |= set(words)
+            if new:
                 self.moments.append(Moment(at, app, title, new[:40]))
 
     def recent(self, request: str, app: str, shown: str, now: float | None = None) -> list[str]:
@@ -166,7 +200,7 @@ class Lookout:
         if self._words is None:
             self._words = {w.lower() for w in self._read(frame, None)}
             return False
-        moving = before is not None and (before.window != frame.window or len(spots(before.grid, frame.grid)) > 1)
+        moving = before is not None and (before.window != frame.window or moved_over(before.grid, frame.grid, 1))
         if moving:
             self._moved.append(now)
             self._dirty = True
