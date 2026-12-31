@@ -48,8 +48,11 @@ _EMBED_MODEL = re.compile(r"(?:embed|bge-|rerank)", re.I)
 
 LOCAL = [
     Local("lfm3:1.7b", 1.7, False, "smallest and likely fastest; cannot look at screenshots"),
-    Local("qwen3.5:2b-mlx", 3.1, True, "smaller sibling of the default"),
+    Local("minicpm-v4.6:1b", 1.6, True, "tiny vision model for fast live screen talk"),
+    Local("qwen3.5:2b-mlx", 3.1, True, "fast MLX vision model for live talk on 16 GB"),
+    Local("qwen2.5vl:3b", 3.2, True, "compact vision model; good UI and text reading"),
     Local("qwen3.5:4b-mlx", 4.0, False, "the default for 16 GB; text + OCR (Ollama build does not take raw images)"),
+    Local("qwen2.5vl:7b", 6.0, True, "strongest vision model that fits tight disk space"),
     Local("gemma4:e4b", 9.5, True, "Google's; well liked, but heavy next to other apps"),
     Local("qwen3.5:9b-mlx", 8.9, True, "smarter, but wants 24 GB"),
 ]

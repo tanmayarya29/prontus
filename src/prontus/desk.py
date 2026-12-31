@@ -237,9 +237,17 @@ class Desk:
         for h in helpers:
             if why := next((w for n, w in left.items() if n.lower().split()[0] == h["id"].split("-")[0]), ""):
                 h["limits"] = f"{why} right now. {h['limits'][0].upper()}{h['limits'][1:]}"
-        return {"ram": round(ram), "disk": round(disk), "local": local, "running": bool(have), "helpers": helpers,
+        live_tag = getattr(self._cfg, "live_ollama_model", "")
+        live_provider = getattr(self._cfg, "live_provider", "auto")
+        live_models = [
+            {**m, "live_used": live_tag == m["tag"], "vision": bool(m["sees"] if m["sees"] is not None else models.can_see(m["tag"]))}
+            for m in local
+            if (m["sees"] is True) or m["here"]
+        ]
+        return {"ram": round(ram), "disk": round(disk), "local": local, "live_models": live_models, "running": bool(have), "helpers": helpers,
                 "helper": self._cfg.helper if not self._cfg.offline else "", "test": self._report or _last_test(self._cfg.home), "busy": self._busy,
-                "live_provider": getattr(self._cfg, "live_provider", "auto"), "live_ollama_model": getattr(self._cfg, "live_ollama_model", "")}
+                "live_provider": live_provider, "live_ollama_model": live_tag,
+                "live_options": {"provider": hasattr(self._cfg, "live_provider"), "model": hasattr(self._cfg, "live_ollama_model")}}
 
     def do_use(self, tag: str) -> dict:
         tag = str(tag)
@@ -247,6 +255,18 @@ class Desk:
             raise ValueError(f"{tag} is not downloaded yet.")
         self._change(planner="ollama", model=tag, base_url="")
         self._replan()
+        return self.do_models()
+
+    def do_live_use(self, tag: str) -> dict:
+        tag = str(tag).strip()
+        if not hasattr(self._cfg, "live_ollama_model"):
+            raise ValueError("Live Ollama models are not supported in this config.")
+        if tag:
+            if tag not in models.installed(self._cfg.endpoint if self._cfg.planner == "ollama" else "http://127.0.0.1:11434"):
+                raise ValueError(f"{tag} is not downloaded yet.")
+            self._change(live_provider="ollama", live_ollama_model=tag)
+        else:
+            self._change(live_ollama_model="")
         return self.do_models()
 
     def do_fast(self, name: str, on: bool = True, key: str = "", found: bool = False) -> dict:

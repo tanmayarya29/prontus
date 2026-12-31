@@ -176,3 +176,18 @@ def test_live_settings_gracefully_handle_config_support(window):
     else:
         assert window.call("set", {"name": "live_ollama_model", "value": "qwen3.5:4b-mlx"})["values"]["live_ollama_model"] == "qwen3.5:4b-mlx"
         assert "error" in window.call("set", {"name": "live_ollama_model", "value": "bad model; rm -rf"})
+
+
+def test_models_page_lists_live_talking_ollama_models(window, monkeypatch):
+    from prontus import models
+
+    monkeypatch.setattr(models, "installed", lambda endpoint="": {"qwen2.5vl:3b", "qwen3.5:4b-mlx"})
+    monkeypatch.setattr(models, "free_disk_gb", lambda: 12.0)
+    data = window.call("models", {})
+    by_tag = {m["tag"]: m for m in data["live_models"]}
+    assert {"minicpm-v4.6:1b", "qwen3.5:2b-mlx", "qwen2.5vl:3b", "qwen2.5vl:7b", "qwen3.5:4b-mlx"} <= set(by_tag)
+    assert by_tag["qwen2.5vl:3b"]["vision"] is True and by_tag["qwen3.5:4b-mlx"]["vision"] is False
+    assert by_tag["qwen2.5vl:7b"]["fit"] == "fits" and by_tag["gemma4:e4b"]["fit"] == "not enough free disk space"
+    switched = window.call("live_use", {"tag": "qwen2.5vl:3b"})
+    assert switched["live_provider"] == "ollama" and switched["live_ollama_model"] == "qwen2.5vl:3b"
+    assert "error" in window.call("live_use", {"tag": "not-downloaded:1b"})
