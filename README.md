@@ -98,6 +98,12 @@ It installs what it needs, builds the app and opens it, and asks before a large 
 try "open Notes and type hello". Everyday commands need no model; add one later with `prontus use local`
 (needs [Ollama](https://ollama.com/download)). Run the same line again to update.
 
+Not for you? One line removes it and keeps your settings:
+
+```sh
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall
+```
+
 Prefer to read first? The script is [site/get.sh](site/get.sh). Or clone the repository and run `./install.sh`, which also offers the
 extras: terminal commands, your other AI apps, Shortcuts.
 
