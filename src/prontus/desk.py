@@ -74,7 +74,8 @@ class Desk:
         witness = getattr(self.bar.engine, "witness", None)
         live_on = bool(getattr(sharing, "on", False))
         screen_ok = any(r["id"] == "screen" and r["ok"] for r in ready)
-        witness_open = witness is not None and not getattr(witness, "_over", threading.Event()).is_set()
+        is_locked = bool(getattr(getattr(self.bar.engine, "backend", None), "locked", lambda: False)())
+        witness_open = witness is not None and not getattr(witness, "_over", threading.Event()).is_set() and not is_locked
         lookouts = len(getattr(witness, "lookouts", ()) or ()) if witness is not None else 0
         live_provider = (getattr(sharing, "provider", "") if live_on else "") or getattr(self._cfg, "live_provider", "auto")
         return {"ok": not missing, "missing": missing, "offline": bool(self._cfg.offline), "live": live_on,

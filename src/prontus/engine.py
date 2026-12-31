@@ -16,7 +16,7 @@ from urllib.parse import quote_plus, urlsplit
 
 from rapidfuzz import fuzz
 
-from prontus import cards, experts, match, past, personal, safety, shell, weather
+from prontus import cards, experts, match, past, personal, safety, selection, shell, weather
 from prontus.ahead import Ahead
 from prontus.answers import Answers
 from prontus.backends.base import ActionFailed, Backend
@@ -62,6 +62,7 @@ from prontus.witness import asked_when
 APPEAR = 3.0     # how long a control named in advance may take to show up
 GRACE = 1.0      # after a question, the owner's hand is still on the mouse
 LONGEST = 300.0  # seconds one request may work for
+IMPLICIT_WINDOW = 10.0  # seconds after a recalled plan where cancel/undo counts as a miss
 ALONE = 80.0     # and when only the small model on this Mac is left, which gets lost in long tasks
 LONG_TASK = 3600.0, 150  # and one with a plan: seconds, and looks at the screen
 RETRY_AFTER = 1.0, 5.0, 15.0  # seconds to wait when a model fails in the middle of a task, before it is asked again
@@ -122,7 +123,8 @@ class Engine:
                  name: str = "Prontus", skills: Skills | None = None,
                  memory: Memory | None = None, terminal: bool = False, machine: Machine | None = None,
                  guide: Guide | None = None, pace: float = 0.0,
-                 lessons: Lessons | None = None, history: History | None = None, me: Me | None = None):
+                 lessons: Lessons | None = None, history: History | None = None, me: Me | None = None,
+                 offline: bool = False):
         self.backend, self.planner, self.recall = backend, planner, recall
         self.confirm = confirm or (lambda reason, step: False)  # no way to ask means no
         self.emit = on_event or (lambda kind, text: None)
@@ -137,6 +139,8 @@ class Engine:
         self.also: tuple[str, list[str]] = ("", [])  # a spoken request, and what else it may have been
         self.witness = None  # what was on the screen before, if the owner lets it be watched
         self.memory, self.terminal = memory or Memory(), terminal
+        self.offline = offline
+        self._last_auto: tuple[float, str, str, str] | None = None  # (at, tier, request, app) for implicit feedback
         self._talk: deque[tuple[float, str, str]] = deque(maxlen=5)
         self.goals = Goals()  # what the owner is after, until it is reached
         self._output = ""
@@ -181,6 +185,16 @@ class Engine:
         self._stop.set()
         if self._planning and hasattr(self.planner, "cancel"):
             self.planner.cancel()  # or it goes on thinking about something nobody wants any more
+
+    def note_cancel(self) -> bool:
+        """Record an implicit miss when the owner cancels shortly after a recalled action."""
+        auto, self._last_auto = self._last_auto, None
+        if auto is None or not self._trusted:
+            return False
+        at, tier, req, app = auto
+        if tier == "recall" and self.recall is not None and time.monotonic() - at <= IMPLICIT_WINDOW:
+            return self.recall.implicit_miss(req, app)
+        return False
 
     @property
     def asking(self) -> bool:
@@ -495,6 +509,7 @@ class Engine:
         self.history.rate(said, good)
         if good:
             return "Good to know."
+        self._last_auto = None
         if self.recall:
             self.recall.forget(said)
         return "Sorry. Tell me what you meant, like: no, I meant open Notes. I will remember it."
@@ -533,6 +548,13 @@ class Engine:
             self._after(self._recent[1])  # the first half of what was said is only just opening
         glance = self.backend.glance()
         plain = self.understand(request)
+        if trusted and _UNDO.fullmatch(plain.strip(" .!?।")):
+            self.note_cancel()
+        elif trusted and self._last_auto is not None:
+            _prev_at, prev_tier, prev_req, prev_app = self._last_auto
+            self._last_auto = None
+            if prev_tier == "recall" and self.recall is not None:
+                self.recall.reset_misses(prev_req, prev_app)
         self._app, said, self._output = glance.app, f"{request} {plain}" if trusted else "", ""
         if self.terminal and (m := _RUN.fullmatch(plain.strip())):
             done: list[Step] = []
@@ -542,7 +564,11 @@ class Engine:
             steps: list[Step] = []
             try:
                 self._carry_out(iter(saved), None, said, True, steps, glance=glance)
-                self.recall.worked(request, glance.app)
+                if trusted and not _PASSWORD.search(request):
+                    self.recall.used(request, glance.app)
+                    self._last_auto = (time.monotonic(), "recall", request, glance.app)
+                else:
+                    self.recall.worked(request, glance.app)
                 return Result(True, "recall", "", steps)
             except ActionFailed:
                 # The app changed. Fall through to a fresh plan only if nothing has been done yet.
@@ -578,6 +604,9 @@ class Engine:
         snap = None
         if steps is None:
             snap = self._ahead and self._ahead.view(glance) or self.backend.snapshot()
+            if (glance.selection and not snap.selection and snap.app == glance.app
+                    and not (glance.focused and glance.focused.secure) and not glance.secure_input):
+                snap.selection = glance.selection
         if steps is None and not no:
             steps = self.reflex.parse(plain, snap)
             if steps is None and len(plain.split()) <= 12:
@@ -609,6 +638,19 @@ class Engine:
     def _at_once(self, request: str, plain: str, glance: Snapshot) -> Result | None:
         """Things people say all day that need a look at the window but no model."""
         text = plain.strip(" .!?")
+        if (glance.selection and not negated(request)
+                and not (glance.focused and glance.focused.secure)
+                and not glance.secure_input
+                and glance.app.lower() not in safety.FORBIDDEN_APPS):
+            hit = selection.parse(request, glance.selection, hindi=is_hindi(request))
+            if hit is not None:
+                if self.offline and any(s.kind == "url" for s in hit.steps):
+                    return Result(False, "answer", "Offline mode is on, so I cannot open online search or translation.")
+                if not hit.steps:
+                    return Result(True, hit.tier, hit.message)
+                done_sel: list[Step] = []
+                self._carry_out(iter(hit.steps), None, f"{request} {plain}", False, done_sel, glance=glance)
+                return Result(True, hit.tier, hit.message, done_sel)
         if _PLAY_WHAT.fullmatch(text) or _PLAY_WHAT.fullmatch(request.strip(" .!?")):
             self._missing = (time.monotonic(), "play {} on youtube")
             return Result(False, "reflex", "Kya chalaun?" if is_hindi(request) else "What should I play?")
@@ -627,13 +669,16 @@ class Engine:
                 done = []
                 self._carry_out(iter([Step("click", label=buttons[0].label, role="button", id=buttons[0].id)]), snap, request, False, done)
                 return Result(True, "reflex", "Bhej diya." if is_hindi(request) else "Sent.", done)
-        if (wanted := weather.asked(request) or weather.asked(plain)) and getattr(self.backend, "live", True):
-            try:
-                found = next(self._pull(weather.read(fetch_raw(a, 2.5)[0]) for a in [weather.address(wanted[0])]))
-                said, card = weather.say(found, *wanted, is_hindi(request))
-                return Result(True, "answer", said, card=card)
-            except (PlannerError, StopIteration):
-                pass  # then the usual way, through the browser
+        if wanted := weather.asked(request) or weather.asked(plain):
+            if self.offline:
+                return Result(False, "answer", "Offline mode is on, so I cannot check live weather.")
+            if getattr(self.backend, "live", True):
+                try:
+                    found = next(self._pull(weather.read(fetch_raw(a, 2.5)[0]) for a in [weather.address(wanted[0])]))
+                    said, card = weather.say(found, *wanted, is_hindi(request))
+                    return Result(True, "answer", said, card=card)
+                except (PlannerError, StopIteration):
+                    pass  # then the usual way, through the browser
         if (m := _ON_SITE.fullmatch(text)) and time.monotonic() - self._looked_for[0] < 180:
             done = []
             self._carry_out(iter([Step("url", text=SEARCH[m[1].lower()] + quote_plus(self._looked_for[1]))]), None, request, False, done)
@@ -1694,6 +1739,7 @@ _TEACH = re.compile(r"\b(?:teach me|show me how|guide me|walk me through|step by
 _FEEDBACK = re.compile(r"(?:(that(?:'s| is| was)? (?:right|correct|perfect|good)|correct|perfect|exactly|sahi hai|bilkul sahi|yes,? that(?:'s| is) it)|"
                        r"(?:no,? )?(?:that(?:'s| is| was)? (?:wrong|not right|not it|not what i (?:meant|asked|wanted|said))|wrong|not that|galat(?: hai)?|yeh galat hai|ye nahi|aisa nahi))", re.I)
 _AGAIN = re.compile(r"(?:do (?:it|that) |try )?again|repeat(?: that| it)?|once more|one more time|(?:phir|fir|dobara|wapas)(?: se)? kar\w*(?: do)?|dobara", re.I)
+_UNDO = re.compile(r"(?:undo(?: (?:that|this|it))?|press (?:cmd|command)\+z)", re.I)
 _ASIDE_SYS = re.compile(r"volume|mute|unmute|brightness|timer|play$|next|previous")
 _NON_PAINT = re.compile(r"\b(?:pencil|pen|brush|trace|svg|code|html|canvas|diagram|chart|graph|flow ?chart|design|figma|canva|excalidraw|draw\.?io)\b", re.I)
 _STATUS_Q = re.compile(r"(?:what(?:'s| is) (?:the |your )?(?:status|progress|update)|status|progress|update|what are you doing(?: right now| now)?|what(?:'s| is) happening|"

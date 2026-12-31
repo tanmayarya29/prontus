@@ -280,7 +280,8 @@ class Bar:
 
     def _witness_active(self) -> bool:
         witness = getattr(self.engine, "witness", None)
-        return bool(witness is not None and self.cfg.watch and can_see_screen() and not locked())
+        over = getattr(witness, "_over", None)
+        return bool(witness is not None and not (over is not None and over.is_set()) and self.cfg.watch and can_see_screen() and not locked())
 
     def _sync_badge(self) -> None:
         mic_on = self._listener is not None and self._listener.listening
@@ -342,6 +343,7 @@ class Bar:
         prev_offline, prev_live_always = self.cfg.offline, self.cfg.live_always
         self.cfg, self._speak, self.allow_scripts = cfg, cfg.speak, cfg.allow_scripts
         self.engine.terminal, self.engine.confirm_all, self.engine.pace = cfg.terminal, cfg.confirm_all, PACE[cfg.pace]
+        self.engine.offline = cfg.offline
         self.engine.few = self.engine.bold = cfg.few_questions
         self.whose.on = cfg.own_voice
         self.engine.history.on = cfg.history
@@ -1157,7 +1159,7 @@ class Bar:
             self._jobs.put((text, trusted_words, box))  # not a clear command, so it waits its turn instead of ending what runs
             self.status.setStringValue_(f"Next: {text}")
             return
-        self.stop()
+        self.stop(cancelled=stop)
         if stop:
             self.status.setStringValue_("Stopped.")
             if box:
@@ -1195,7 +1197,7 @@ class Bar:
         self.status.setStringValue_("Switch me on in Privacy & Security: Accessibility, or Device Control on macOS 27")
         AppHelper.callLater(2, self._check_permission, True)
 
-    def stop(self) -> None:
+    def stop(self, cancelled: bool = True) -> None:
         """Stop what is running, what is waiting, and what is being said."""
         self._mic_requested = False
         while not self._jobs.empty():
@@ -1205,7 +1207,10 @@ class Bar:
                 break
             if box:
                 box.put({"ok": False, "message": "Stopped."})
+        was_running = self.engine.running
         self.engine.stop()
+        if cancelled and not was_running and hasattr(self.engine, "note_cancel"):
+            self.engine.note_cancel()
         self.sharing.hush()
         self.whose.lessons, self._early = None, ""
         self._dispatch("modal.close", modal=ui_state.Modal.VOICE_ENROLL)
@@ -1293,7 +1298,7 @@ class Bar:
         """The screen was locked or unlocked. A locked Mac hears nothing, and unlocking never turns the mic back on silently."""
         listening = self._listener is not None and self._listener.listening
         if gone:
-            self.stop()
+            self.stop(cancelled=False)
             self.sharing.stop("The screen was locked, so I stopped sharing", hold=False)
             self._was_on = False
             self._locked_with_mic = self._locked_with_mic or listening

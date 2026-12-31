@@ -10,6 +10,7 @@ import ctypes
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -176,6 +177,7 @@ class MacBackend:
         self._film: subprocess.Popen | None = None
         self._read: tuple[bytes, list[Element]] = (b"", [])
         self._quick_shot = True
+        self._capture_bin = _capture_tool()
         self._kinds: dict[str, str] = {}
         self._menus: dict[int, tuple[float, list[Element]]] = {}
         self._source = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStatePrivate)
@@ -465,8 +467,25 @@ class MacBackend:
         except Exception:  # reading along is a help, never a reason to fail
             return []
 
+    def _capture_file(self, *, window_id: int | None = None, display_id: int | None = None,
+                      path: str, fmt: str = "png", max_width: int = 0) -> bool:
+        """Capture one window or display via the optional Swift ScreenCaptureKit helper."""
+        tool = self._capture_bin
+        if tool is None or (window_id is None) == (display_id is None):
+            return False
+        cmd = [str(tool), "--window" if window_id is not None else "--display",
+               str(window_id if window_id is not None else display_id),
+               "--out", path, "--format", fmt]
+        if max_width > 0:
+            cmd += ["--max-width", str(max_width)]
+        try:
+            done = subprocess.run(cmd, capture_output=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return done.returncode == 0 and Path(path).exists() and Path(path).stat().st_size > 0
+
     def _shot(self) -> tuple[Any, Rect]:
-        """The front window as a picture in memory. The quick way is old and may be gone one day; then Apple's tool writes a file."""
+        """The front window as a picture in memory. The quick way is old and may be gone one day; then ScreenCaptureKit or Apple's tool writes a file."""
         number, box = self._front_window()
         if self._quick_shot:
             image = None
@@ -480,7 +499,8 @@ class MacBackend:
             self._quick_shot = False
         with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
             path = f"{folder}/window.png"
-            _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", "png", path], "I could not take a picture of the window")
+            if not self._capture_file(window_id=number, path=path, fmt="png"):
+                _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", "png", path], "I could not take a picture of the window")
             image = eyes.load(path)
         if image is None:
             raise ActionFailed("I could not take a picture of the window")
@@ -590,9 +610,11 @@ class MacBackend:
                                "Security > Screen & System Audio Recording")
         with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
             path = f"{folder}/window.jpg"
-            box = self._picture(path, "jpg")
-            width = int(min(max_width, box.w))
-            _run_tool(["/usr/bin/sips", "--resampleWidth", str(width), path], "I could not take a picture of the window")
+            number, box = self._front_window()
+            width = max(1, int(min(max_width, box.w)))
+            if not self._capture_file(window_id=number, path=path, fmt="jpeg", max_width=width):
+                _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", "jpg", path], "I could not take a picture of the window")
+                _run_tool(["/usr/bin/sips", "--resampleWidth", str(width), path], "I could not take a picture of the window")
             return Path(path).read_bytes(), box.w / width, (box.x, box.y)
 
     def seen(self) -> tuple[Frame, str, str]:
@@ -609,11 +631,25 @@ class MacBackend:
         return self._front_window(pid)[0], self._name(pid)
 
     def window_frame(self, number: int) -> Frame | None:
-        """This window, also when others lie over it. None when it is closed or put away."""
+        """This window, also when others lie over it. None when it is closed, forbidden, or put away."""
         for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionIncludingWindow, number) or []:
+            if str(w.get("kCGWindowOwnerName") or "").lower() in FORBIDDEN_APPS:
+                return None
             box = w.get("kCGWindowBounds") or {}
-            image = Quartz.CGWindowListCreateImage(Quartz.CGRectNull, Quartz.kCGWindowListOptionIncludingWindow, number,
-                                                   Quartz.kCGWindowImageBoundsIgnoreFraming | Quartz.kCGWindowImageNominalResolution)
+            image = None
+            if self._quick_shot:
+                try:
+                    image = Quartz.CGWindowListCreateImage(Quartz.CGRectNull, Quartz.kCGWindowListOptionIncludingWindow, number,
+                                                           Quartz.kCGWindowImageBoundsIgnoreFraming | Quartz.kCGWindowImageNominalResolution)
+                except (AttributeError, ValueError, TypeError):
+                    pass
+                if image is None:
+                    self._quick_shot = False
+            if image is None and self._capture_bin is not None:
+                with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
+                    path = f"{folder}/window.png"
+                    if self._capture_file(window_id=number, path=path, fmt="png"):
+                        image = eyes.load(path)
             if image is None or Quartz.CGImageGetWidth(image) < 40:
                 return None
             return Frame(eyes.grey(image, WIDE, HIGH), Rect(float(box["X"]), float(box["Y"]), float(box["Width"]), float(box["Height"])), image)
@@ -637,13 +673,14 @@ class MacBackend:
     def words_in(frame: Frame, part: tuple | None = None) -> list[str]:
         return [e.label for e in eyes.read(frame.image, frame.window, part=part)]
 
-    def _whole(self) -> tuple[Any, Rect] | None:
-        """The main display, unless a password app shows on it."""
+    def _whole(self, display_id: int | None = None) -> tuple[Any, Rect] | None:
+        """One display (the main one by default), unless a password app shows on screen."""
         options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
         for w in Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or []:
             if str(w.get("kCGWindowOwnerName") or "").lower() in FORBIDDEN_APPS and w.get("kCGWindowLayer") == 0:
                 return None
-        size = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
+        target = int(Quartz.CGMainDisplayID() if display_id is None else display_id)
+        size = Quartz.CGDisplayBounds(target)
         box = Rect(size.origin.x, size.origin.y, size.size.width, size.size.height)
         if self._quick_shot:
             image = None
@@ -656,7 +693,8 @@ class MacBackend:
             self._quick_shot = False
         with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
             path = f"{folder}/screen.png"
-            _run_tool(["/usr/sbin/screencapture", "-x", "-t", "png", path], "I could not take a picture of the screen")
+            if not self._capture_file(display_id=target, path=path, fmt="png"):
+                _run_tool(["/usr/sbin/screencapture", "-x", "-t", "png", path], "I could not take a picture of the screen")
             image = eyes.load(path)
         return (image, box) if image is not None and Quartz.CGImageGetWidth(image) > 40 else None
 
@@ -682,7 +720,9 @@ class MacBackend:
     def _picture(self, path: str, kind: str) -> Rect:
         """The front window as a file, and where it is on the screen."""
         number, box = self._front_window()
-        _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", kind, path], "I could not take a picture of the window")
+        fmt = "jpeg" if kind in {"jpg", "jpeg"} else kind
+        if not self._capture_file(window_id=number, path=path, fmt=fmt):
+            _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", kind, path], "I could not take a picture of the window")
         return box
 
     def _front_window(self, pid: int | None = None) -> tuple[int, Rect]:
@@ -1070,6 +1110,15 @@ def _shortcut(item: Any) -> str:
     held = held if isinstance(held, int) else 0
     mods = [m for m, on in (("cmd", not held & 8), ("ctrl", held & 4), ("alt", held & 2), ("shift", held & 1)) if on]
     return "+".join([*mods, name])
+
+
+def _capture_tool() -> Path | None:
+    """Path to the optional Swift ScreenCaptureKit helper, if compiled and executable."""
+    local = Path.home() / ".prontus" / "bin" / "prontus-capture"
+    if local.is_file() and os.access(local, os.X_OK):
+        return local
+    found = shutil.which("prontus-capture")
+    return Path(found) if found else None
 
 
 def _run_tool(command: list[str], failed: str) -> None:

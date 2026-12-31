@@ -80,12 +80,42 @@ class Recall:
     def worked(self, request: str, app: str) -> None:
         self._mark("update plans set uses=uses+1, misses=0", request, app)
 
+    def used(self, request: str, app: str) -> None:
+        """Increment uses without clearing prior implicit misses until the owner moves on."""
+        self._mark("update plans set uses=uses+1", request, app)
+
+    def reset_misses(self, request: str, app: str) -> None:
+        """Clear prior implicit misses once the owner moved on without cancelling or undoing."""
+        self._mark("update plans set misses=0", request, app)
+
     def missed(self, request: str, app: str) -> None:
         """Apps change. Two misses in a row and the plan is forgotten."""
         self._mark("update plans set misses=misses+1", request, app)
         with self._lock:
             self._db.execute("delete from plans where misses>=2")
             self._db.commit()
+
+    def implicit_miss(self, request: str, app: str) -> bool:
+        """Record an implicit miss (cancel or immediate undo) when a matching plan exists.
+
+        Returns True if a plan row matched (and may have been evicted at misses >= 2).
+        Never logs request text.
+        """
+        key = self._key(request)
+        with self._lock:
+            row = self._db.execute(
+                "select 1 from plans where request=? and app in (?, '*') limit 1",
+                (key, app),
+            ).fetchone()
+            if row is None:
+                return False
+            self._db.execute(
+                "update plans set misses=misses+1 where request=? and app in (?, '*')",
+                (key, app),
+            )
+            self._db.execute("delete from plans where misses>=2")
+            self._db.commit()
+        return True
 
     def _mark(self, sql: str, request: str, app: str) -> None:
         with self._lock:
