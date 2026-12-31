@@ -276,6 +276,14 @@ def test_without_a_model_it_says_one_is_needed():
         assert not result.ok and words in result.message, result.message
 
 
+@pytest.mark.parametrize("said, words", [("date kya hai", "hai."), ("kya date hai", "hai."), ("aaj konsa din hai", "hai."), ("तारीख क्या है", "hai."), ("timer lagao 5 minute ka", "")])
+def test_everyday_hinglish_needs_no_model(said, words):
+    mac = exam.world()
+    result = Engine(mac, None, confirm=lambda *a: False).run(said)
+    assert result.ok and words in result.message, result.message
+    assert mac.log == (["system timer 300"] if "timer" in said else [])
+
+
 def test_offline_means_no_helper():
     from prontus import planners
     from prontus.config import Config
