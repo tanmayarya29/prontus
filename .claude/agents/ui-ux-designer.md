@@ -10,7 +10,7 @@ Look before you judge: `prontus picture` saves every window and state to `~/.pro
 Rules
 - **Icons are line icons** from `ICONS` in `window.html`, or Apple's SF Symbols in the bar. Never an emoji, an icon font or a coloured blob.
 - **Glass.** The window is an `NSVisualEffectView`. Lay thin tints over it. Never an opaque block behind the sidebar, never blur on blur.
-- **One accent.** Violet marks what is selected, switched on, or the one main action on a page. Everything else is ink on glass.
+- **One accent, one voice colour.** Teal (`#0b7a77` light / `#3fd9bf` dark; `ACCENT = (0.055, 0.60, 0.585)`, logo fold `#2fe0be` / `#0a8488`) marks what is selected, switched on, or the one main action on a page. Warm amber (`#ffa62b`, `WARM`) is reserved for the voice dot, live audio strokes, and click/done sparks. Everything else is ink on glass (teal-tinted `#fafcfb` light / `#121716` dark when opaque).
 - **Three text sizes** on a page: 20 title, 13 text, 12 detail. Weight 600 at most. Sentence case. No label in capitals.
 - **Show less, reach everything.** Actions of a row appear on hover and on keyboard focus, and always have a name for VoiceOver.
 - Rows are at least 44 points high, targets at least 28. Spacing in steps of 4. Corners: 12 field, 10 list, 8 button.

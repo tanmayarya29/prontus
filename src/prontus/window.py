@@ -71,19 +71,19 @@ class Window:
         style = (NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable |
                  NSWindowStyleMaskFullSizeContentView)
         self._win = NSWindow.alloc().initWithContentRect_styleMask_backing_defer_(
-            NSMakeRect(0, 0, 940, 660), style, NSBackingStoreBuffered, False)
+            NSMakeRect(0, 0, 840, 600), style, NSBackingStoreBuffered, False)
         self._win.setReleasedWhenClosed_(False)
         self._win.setTitle_(name)
         self._win.setTitleVisibility_(1)
         self._win.setTitlebarAppearsTransparent_(True)
-        self._win.setMinSize_(NSMakeSize(720, 520))
+        self._win.setMinSize_(NSMakeSize(640, 460))
         self._win.setDelegate_(self._bridge)
         self._win.setFrameAutosaveName_("main")
-        self._web = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 940, 660), settings)
+        self._web = WKWebView.alloc().initWithFrame_configuration_(NSMakeRect(0, 0, 840, 600), settings)
         self._web.setAutoresizingMask_(18)
         self._web.setValue_forKey_(False, "drawsBackground")
         # The page is see-through, and behind it is the same blurred glass as in Apple's own apps.
-        glass = NSVisualEffectView.alloc().initWithFrame_(NSMakeRect(0, 0, 940, 660))
+        glass = NSVisualEffectView.alloc().initWithFrame_(NSMakeRect(0, 0, 840, 600))
         glass.setMaterial_(7)  # sidebar
         glass.setBlendingMode_(0)  # what is behind the window
         glass.setAutoresizingMask_(18)

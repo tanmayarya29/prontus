@@ -10,34 +10,41 @@
 @media (prefers-color-scheme:dark){:root{--ink:#eef3f2;--soft:#a3b1af;--faint:#8b9a98;--line:#ffffff17;--card:#ffffff0d;--field:#ffffff12;--hover:#ffffff12;--page:#121716cc;--go:#3fd9bf;--on-go:#03231f;--tint:#3fd9bf26;--ok:#63cf9f;--warn:#f0b860;--bad:#ff8ba4;--shade:none}}
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;display:grid;grid-template-columns:200px 1fr;background:transparent;color:var(--ink);font:13px/1.5 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
+body{margin:0;display:grid;grid-template-columns:164px 1fr;background:transparent;color:var(--ink);font:13px/1.5 -apple-system,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-user-select:none;user-select:none;cursor:default}
 body.plain{background:#e4ebea}
 @media (prefers-color-scheme:dark){body.plain{background:#1c2322}}
 svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
-nav{padding:46px 10px 12px;display:flex;flex-direction:column;overflow:auto}
-.brand{display:flex;align-items:center;gap:8px;padding:0 8px 14px;font-size:14px;font-weight:600}
+nav{padding:40px 8px 10px;display:flex;flex-direction:column;gap:8px;overflow:auto}
+.brand{display:flex;align-items:center;gap:8px;padding:0 8px 6px;font-size:13px;font-weight:600}
 #ns{display:none}
 .logo{display:inline-block;flex:none;line-height:0;filter:drop-shadow(0 2px 3px #0003)}
 .logo svg{width:100%;height:100%;overflow:visible}
-#tabs{display:grid;gap:1px}
-nav button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;color:var(--soft)}
-nav button:hover{background:var(--hover)}
+#tabs,#more{display:grid;gap:2px}
+#more{margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+nav button{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:8px;padding:5px 8px;min-height:28px;border-radius:7px;color:var(--soft);font-size:13px}
+#more button{color:var(--faint);font-size:12px}
+nav button:hover{background:var(--hover);color:var(--ink)}
 nav button[aria-current=page]{background:var(--tint);color:var(--ink);font-weight:550}
 nav button[aria-current=page] svg{color:var(--go)}
-nav .foot{margin-top:auto;padding:10px 8px 0;color:var(--faint);font-size:11px;overflow-wrap:anywhere}
-main{overflow:auto;padding:46px 36px 40px;background:var(--page);border-left:1px solid var(--line);outline:none}
-main>div{max-width:640px;margin:0 auto}
+.footbox{padding:4px 4px 0;display:grid;gap:4px}
+.status{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:6px;padding:3px 6px;min-height:28px;border-radius:7px;color:var(--soft);font-size:12px;width:100%}
+.status:hover{background:var(--hover);color:var(--ink)}
+.status i{width:6px;height:6px;border-radius:50%;flex:none;background:var(--faint)}
+.status.ok i{background:var(--ok)}.status.live i{background:var(--go)}.status.warn i{background:var(--warn)}
+nav .foot{padding:0 6px;color:var(--faint);font-size:12px;overflow-wrap:anywhere}
+main{overflow:auto;padding:32px 24px 28px;background:var(--page);border-left:1px solid var(--line);outline:none}
+main>div{max-width:600px;margin:0 auto}
 h1{font-size:20px;font-weight:600;line-height:1.3;margin:0 0 2px;letter-spacing:-.012em;text-wrap:balance}
-h2{font-size:13px;font-weight:600;margin:26px 0 8px}
-p{margin:0 0 10px}
+h2{font-size:12px;font-weight:600;color:var(--soft);margin:20px 0 6px}
+p{margin:0 0 8px}
 .soft{color:var(--soft)}
 .small{font-size:12px}
-.lead{max-width:56ch;margin-bottom:18px}
-.hero{display:flex;gap:14px;align-items:center;margin-bottom:16px}
-.ask{display:flex;align-items:center;gap:10px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:5px 5px 5px 14px;box-shadow:var(--shade);transition:border-color .15s,box-shadow .15s}
+.lead{max-width:56ch;margin-bottom:12px}
+.hero{display:flex;gap:12px;align-items:center;margin-bottom:12px}
+.ask{display:flex;align-items:center;gap:8px;background:var(--field);border:1px solid var(--line);border-radius:12px;padding:4px 4px 4px 12px;box-shadow:var(--shade);transition:border-color .15s,box-shadow .15s}
 .ask svg{color:var(--faint)}
 .ask:focus-within{border-color:var(--go);box-shadow:0 0 0 3px var(--tint)}
-.ask input{flex:1;min-width:0;border:0;background:none;font-size:15px;padding:7px 0;outline:none}
+.ask input{flex:1;min-width:0;border:0;background:none;font-size:13px;padding:6px 0;outline:none}
 input,textarea,select{font:inherit;color:inherit;-webkit-user-select:text;user-select:text}
 ::placeholder{color:var(--faint)}
 .box{width:100%;background:var(--field);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
@@ -54,11 +61,11 @@ button.b.quiet:hover{color:var(--ink);background:var(--hover)}
 button.b.only{width:28px;padding:0}
 button.b[disabled]{opacity:.45}
 :focus-visible{outline:2px solid var(--go);outline-offset:2px}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 0}
-.chips button{font:inherit;font-size:12px;color:var(--soft);background:none;border:1px solid var(--line);border-radius:99px;padding:3px 11px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.chips button{font:inherit;font-size:12px;color:var(--soft);background:none;border:1px solid var(--line);border-radius:99px;padding:4px 10px;min-height:28px}
 .chips button:hover{color:var(--ink);background:var(--hover)}
 .list{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:var(--shade)}
-.row{display:flex;gap:11px;align-items:center;padding:9px 12px;min-height:44px;border-top:1px solid var(--line)}
+.row{display:flex;gap:10px;align-items:center;padding:8px 12px;min-height:44px;border-top:1px solid var(--line)}
 .row:first-child{border-top:0}
 .row>.t{flex:1;min-width:0;overflow-wrap:anywhere}
 .row b{font-weight:500}
@@ -70,7 +77,7 @@ button.b[disabled]{opacity:.45}
 .mark{flex:none;width:16px;height:16px;display:grid;place-items:center;color:var(--faint)}
 .mark.ok{color:var(--ok)}.mark.need{color:var(--warn)}
 .mark i{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.55}
-.now{display:flex;gap:10px;align-items:center;background:var(--tint);border-radius:10px;padding:8px 8px 8px 12px;margin:14px 0}
+.now{display:flex;gap:8px;align-items:center;background:var(--tint);border-radius:10px;padding:6px 6px 6px 12px;margin:10px 0}
 .now span{flex:1;overflow-wrap:anywhere}
 .tag{font-size:12px;color:var(--faint);white-space:nowrap}
 .tag.bad{color:var(--bad);white-space:normal}
@@ -89,18 +96,19 @@ details ol{margin:4px 0 2px;padding-left:20px;color:var(--soft);font-size:12px}
 .sw{appearance:none;-webkit-appearance:none;flex:none;width:32px;height:19px;border-radius:10px;background:color-mix(in srgb,var(--ink) 20%,transparent);position:relative;transition:background .15s;margin:0}
 .sw::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 2px #0005;transition:transform .15s}
 .sw:checked{background:var(--go)}.sw:checked::after{transform:translateX(13px)}
-.toast{position:fixed;right:20px;bottom:18px;max-width:360px;background:var(--ink);color:light-dark(#fff,#17151c);padding:8px 13px;border-radius:9px;opacity:0;transform:translateY(6px);transition:.16s;pointer-events:none}
+.toast{position:fixed;right:16px;bottom:16px;max-width:340px;background:var(--ink);color:light-dark(#fff,#121716);padding:8px 12px;border-radius:8px;opacity:0;transform:translateY(6px);transition:.16s;pointer-events:none}
 .toast.on{opacity:1;transform:none}
-.score{display:grid;grid-template-columns:140px 1fr 44px;gap:5px 12px;align-items:center;font-variant-numeric:tabular-nums;font-size:12px}
+.score{display:grid;grid-template-columns:140px 1fr 44px;gap:4px 12px;align-items:center;font-variant-numeric:tabular-nums;font-size:12px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (prefers-reduced-transparency:reduce){:root{--page:light-dark(#fbfafd,#17151c)}}
+@media (prefers-reduced-transparency:reduce){:root{--page:light-dark(#fafcfb,#121716)}}
 </style>
 </head>
 <body data-mood="idle">
 <nav aria-label="Pages">
   <div class="brand"><svg id="ns" hidden></svg><span id="mini"></span><span id="brand">{{name}}</span></div>
   <div id="tabs"></div>
-  <div class="foot" id="foot"></div>
+  <div id="more"></div>
+  <div class="footbox"><button id="status" class="status" type="button" hidden><i></i><span></span></button><div class="foot" id="foot"></div></div>
 </nav>
 <main id="main" tabindex="-1"><div id="page"></div></main>
 <div class="toast" id="toast" role="status"></div>
@@ -155,6 +163,8 @@ window.fromApp = text => {
   const m = JSON.parse(text);
   if (m.reply) { waiting.get(m.reply)?.(m.data); waiting.delete(m.reply); return; }
   if (m.mood) setMood(m.mood);
+  if (typeof m.level === "number") setLevel(m.level);
+  if (m.status) drawStatus(m.status);
   if (m.open) go(m.open);
   if ("now" in m) { now = m.now; const n = $("now"); if (n) n.querySelector("span").textContent = now; else if (here === "home") go("home"); }
   if (m.finished) { now = ""; if (here === "home" || here === "history") go(here); }
@@ -172,36 +182,65 @@ function toast(text) {
 // The logo, alive: the same shapes and the same moves as on the screen (see look.py).
 class Logo {
   constructor(size) {
-    this.id = "g" + Math.random().toString(36).slice(2); this.t0 = 0; this.pts = LOGO.shapes.arrow.map(p => [...p]); this.dot = [...LOGO.dots.arrow]; this.flat = 0; this.pose = {a: 0, x: 0, y: 0, s: 1, o: 1};
+    this.id = "g" + Math.random().toString(36).slice(2); this.t0 = 0; this.level = null; this.levelAt = 0;
+    this.pts = LOGO.shapes.arrow.map(p => [...p]); this.dot = [...LOGO.dots.arrow]; this.flat = 0; this.pose = {a: 0, x: 0, y: 0, s: 1, o: 1};
     const box = document.createElement("span"); box.className = "logo"; box.style.width = box.style.height = size + "px";
     const svg = (tag, attrs, ...inside) => { const n = document.createElementNS($("ns").namespaceURI, tag); for (const k in attrs) n.setAttribute(k, attrs[k]); n.append(...inside); return n; };
     const paint = `url(#${this.id})`; this.stops = [0, .5, .5, 1].map(offset => svg("stop", {offset}));
-    this.poly = svg("polygon", {fill: paint, stroke: paint, "stroke-width": LOGO.round, "stroke-linejoin": "round"}); this.circle = svg("circle", {fill: LOGO.warm}); this.node = box;
-    box.append(svg("svg", {viewBox: "0 0 48 48", "aria-hidden": "true"}, svg("defs", {}, svg("linearGradient", {id: this.id, gradientUnits: "userSpaceOnUse", x1: 10, y1: 38, x2: 38, y2: 10}, ...this.stops)), this.poly, this.circle)); this.set("idle");
+    this.poly = svg("polygon", {fill: paint, stroke: paint, "stroke-width": LOGO.round, "stroke-linejoin": "round"});
+    this.circle = svg("circle", {fill: LOGO.warm});
+    this.bars = [24.5, 31.5, 38.5, 45.5].map(x => svg("rect", {x: (x - 2.3).toFixed(1), y: 31.7, width: 4.6, height: 4.6, rx: 2.3, fill: LOGO.warm, opacity: 0}));
+    this.node = box;
+    box.append(svg("svg", {viewBox: "0 0 48 48", "aria-hidden": "true"}, svg("defs", {}, svg("linearGradient", {id: this.id, gradientUnits: "userSpaceOnUse", x1: 10, y1: 38, x2: 38, y2: 10}, ...this.stops)), this.poly, this.circle, ...this.bars)); this.set("idle");
   }
   set(mood) {
+    if (this.mood === mood && ["idle", "listening", "hearing", "thinking", "working"].includes(mood)) return;
     this.mood = mood; this.t0 = performance.now(); this.from = {pts: this.pts.map(p => [...p]), dot: [...this.dot], flat: this.flat};
     this.shape = {thinking: "needle", asking: "stem", done: "tick", stopped: "square"}[mood] || "arrow";
     if (!this.running) { this.running = true; this.frame(this.t0); }
+  }
+  hear(level) {
+    this.level = Math.max(0, Math.min(1, level)); this.levelAt = performance.now();
+    if (this.mood === "hearing" && !this.running) { this.running = true; this.frame(this.levelAt); }
   }
   frame(now) {
     const quiet = matchMedia("(prefers-reduced-motion:reduce)").matches, t = (now - this.t0) / 1000, k = quiet ? 1 : Math.min(1, t / .3), e = 1 - (1 - k) ** 3, mix = (a, b) => a + (b - a) * e;
     const to = LOGO.shapes[this.shape], d = [...LOGO.dots[this.shape]];
     if (this.mood === "idle") d[2] = 3.9; if (this.mood === "working") d[2] = 6.4;
     this.pts = this.from.pts.map((p, n) => [mix(p[0], to[n][0]), mix(p[1], to[n][1])]); this.dot = this.from.dot.map((v, n) => mix(v, d[n])); this.flat = mix(this.from.flat, this.shape === "arrow" || this.shape === "needle" ? 0 : 1);
-    const p = {a: 0, x: 0, y: 0, s: 1, o: 1}, b = {y: 0, s: 1}, along = (list, u) => { const f = Math.min(.9999, u) * (list.length - 1), i = Math.floor(f), w = f - i, c = w * w * (3 - 2 * w); return list[i] + (list[i + 1] - list[i]) * c; };
+    const p = {a: 0, x: 0, y: 0, s: 1, o: 1}, b = {x: this.dot[0], y: this.dot[1], r: this.dot[2], o: 1}, along = (list, u) => { const f = Math.max(0, Math.min(.9999, u)) * (list.length - 1), i = Math.floor(f), w = f - i, c = w * w * (3 - 2 * w); return list[i] + (list[i + 1] - list[i]) * c; };
+    const hearing = this.mood === "hearing";
+    if (hearing) { p.s = .7; b.o = 0; }
     if (!quiet) {
       if (this.mood === "thinking") p.a = along([0, 143, 120, 126, 40, 63, 57, 252, 223, 232, 372, 355, 360], (t / 3.2) % 1);
-      if (this.mood === "working") { const u = (t / 1.5) % 1, out = u < .45 ? (u / .45) ** 3 : 0, back = u > .6 ? (1 - Math.min(1, (u - .6) / .3)) ** 3 : 0; p.x = -26 * out + 10 * back; p.y = -p.x; p.o = u < .45 ? 1 - out : u < .6 ? 0 : 1 - back; b.s = u < .12 ? .75 : 1; }
-      if (this.mood === "asking") { const u = (t / .9) % 1; b.y = 4.5 * Math.max(0, Math.sin(u * Math.PI * 1.6)); p.y = 2 * Math.max(0, Math.sin(u * Math.PI * 1.6 - .9)); }
-      if (this.mood === "listening") b.s = 1 + .18 * Math.max(0, Math.sin(((t % 2.6) / .8) * Math.PI)) * (t % 2.6 < .8);
-      if (this.mood === "done") p.s = along([.7, 1.14, .96, 1, 1], t / .5);
+      if (this.mood === "working") { const u = (t / 1.5) % 1, out = u < .45 ? (u / .45) ** 3 : 0, back = u > .6 ? (1 - Math.min(1, (u - .6) / .3)) ** 3 : 0; p.x = -26 * out + 10 * back; p.y = -p.x; p.o = u < .45 ? 1 - out : u < .6 ? 0 : 1 - back; b.r = d[2] * (u < .12 ? .75 : 1); }
+      if (this.mood === "asking") { const u = (t / .9) % 1; b.y += 4.5 * Math.max(0, Math.sin(u * Math.PI * 1.6)); p.y = 2 * Math.max(0, Math.sin(u * Math.PI * 1.6 - .9)); }
+      if (this.mood === "listening") b.r *= 1 + .18 * Math.max(0, Math.sin(((t % 2.6) / .8) * Math.PI)) * (t % 2.6 < .8);
+      if (this.mood === "done") {
+        p.s = along([.7, 1.14, .96, 1, 1], t / .45);
+        if (t < .45) {
+          const u = t / .45;
+          b.x = along([18, 41, 48], u); b.y = along([10.5, 38, 47], u);
+          b.r = 5.6 * along([.7, .5, .01], u); b.o = 1 - u * u;
+        } else { b.r = 0; b.o = 0; }
+      }
       if (this.mood === "stopped") p.x = along([0, -4, 4, -2.5, 1.5, 0, 0], t / .45);
-    }
-    const pin = this.shape === "arrow" ? LOGO.shapes.arrow[0] : [24, 24];
+    } else if (this.mood === "done") { b.r = 0; b.o = 0; }
+    const mult = [1.0, 1.25, 0.95, 0.6];
+    this.bars.forEach((rect, i) => {
+      if (!hearing) { rect.setAttribute("opacity", 0); return; }
+      const live = now - this.levelAt < 600 && this.level !== null ? Math.min(1, this.level * 1.3) : null;
+      const loud = quiet ? .55 : live !== null ? Math.max(.18, live) : .42 + .24 * Math.sin(t * 3.8);
+      const wave = quiet ? .7 + .2 * (i % 2) : .55 + .45 * Math.sin(t * 12 + i * 1.9);
+      const h = 4.6 + 20 * loud * wave * mult[i];
+      rect.setAttribute("height", h.toFixed(2));
+      rect.setAttribute("y", (34 - h / 2).toFixed(2));
+      rect.setAttribute("opacity", 1);
+    });
+    const pin = hearing ? [24, 24] : this.shape === "arrow" ? LOGO.shapes.arrow[0] : [24, 24];
     this.poly.setAttribute("points", this.pts.map(q => `${q[0].toFixed(2)},${(48 - q[1]).toFixed(2)}`).join(" "));
     this.poly.setAttribute("transform", `translate(${p.x} ${-p.y}) rotate(${-p.a} ${pin[0]} ${48 - pin[1]}) translate(${pin[0]} ${48 - pin[1]}) scale(${p.s}) translate(${-pin[0]} ${pin[1] - 48})`); this.poly.style.opacity = p.o;
-    this.circle.setAttribute("cx", this.dot[0]); this.circle.setAttribute("cy", 48 - this.dot[1] - b.y); this.circle.setAttribute("r", Math.max(0, this.dot[2] * b.s));
+    this.circle.setAttribute("cx", b.x.toFixed(2)); this.circle.setAttribute("cy", (48 - b.y).toFixed(2)); this.circle.setAttribute("r", Math.max(0, b.r).toFixed(2)); this.circle.style.opacity = b.o;
     const blend = (x, y, w) => `color-mix(in srgb, ${y} ${Math.round(w * 100)}%, ${x})`, {light, deep} = LOGO; [deep, blend(deep, light, .5 * this.flat), blend(light, deep, .5 * this.flat), light].forEach((c, n) => this.stops[n].style.stopColor = c);
     const still = quiet || (this.mood === "idle" && k === 1) || ((this.mood === "done" || this.mood === "stopped") && t > .6);
     if (still && k === 1) this.running = false; else requestAnimationFrame(n => this.frame(n));
@@ -210,8 +249,11 @@ class Logo {
 const logos = [];
 const logo = size => { const l = new Logo(size); l.set(mood); logos.push(l); return l.node; };
 function setMood(m) {
-  mood = ["idle", "listening", "thinking", "working", "asking", "done", "stopped"].includes(m) ? m : "idle"; document.body.dataset.mood = mood;
+  mood = ["idle", "listening", "hearing", "thinking", "working", "asking", "done", "stopped"].includes(m) ? m : "idle"; document.body.dataset.mood = mood;
   for (let n = logos.length; n--;) logos[n].node.isConnected ? logos[n].set(mood) : logos.splice(n, 1);
+}
+function setLevel(level) {
+  for (let n = logos.length; n--;) logos[n].node.isConnected ? logos[n].hear(level) : logos.splice(n, 1);
 }
 const btn = (text, does, kind = "") => el("button.b" + kind, {type: "button", onclick: does}, text);
 const row = (...x) => el("div.row", {}, ...x);
@@ -242,8 +284,8 @@ const PAGES = {
     setTimeout(() => input.focus(), 30);
     const missing = s.ready.filter(r => r.must && !r.ok);
     return [
-      el("div.hero", {}, logo(60), el("div", {}, el("h1", {}, s.owner ? `What should I do, ${s.owner.split(" ")[0]}?` : "What should I do?"),
-        el("div.soft", {}, "English, Hindi or Hinglish. Say it the way you would to a person."))),
+      el("div.hero", {}, logo(48), el("div", {}, el("h1", {}, s.owner ? `What should I do, ${s.owner.split(" ")[0]}?` : "What should I do?"),
+        el("div.soft", {}, "English, Hindi or Hinglish."))),
       form,
       now ? el("div.now", {id: "now"}, el("span", {}, now), btn("Stop", () => call("stop"))) : null,
       missing.length ? el("div.list.gap", {}, missing.map(need)) : null,
@@ -295,8 +337,12 @@ const PAGES = {
       s.disk < 10 ? el("div.now", {}, el("span", {}, `This Mac has only ${s.disk} GB free. macOS and local models both slow down when it is this full.`)) : null,
       s.running ? null : el("div.now", {}, el("span", {}, "Ollama is not running, so there is no local model right now. Open the Ollama app."), btn("Get Ollama", () => run("link", {name: "ollama"}))),
       el("h2", {}, "On this Mac: private, free, works offline"),
-      el("div.list", {}, s.local.map(m => row(mark(m.used), text(m.tag, `${m.gb ? m.gb + " GB. " : ""}${m.note[0].toUpperCase() + m.note.slice(1)}${m.fit !== "fits" && !m.here ? ". " + m.fit[0].toUpperCase() + m.fit.slice(1) : ""}`),
-        meter(m.tag, s.busy) || (m.used ? el("span.tag", {}, "in use") : m.here ? btn("Use", async () => swap(await run("use", {tag: m.tag}), "models")) : m.fit === "not enough free disk space" ? el("span.tag", {}, "no room") : btn("Download", async () => { await run("download", {tag: m.tag}); go("models"); }))))),
+      el("div.list", {}, s.local.map(m => {
+        const isLive = s.live_ollama_model === m.tag;
+        const tag = m.used ? (isLive ? "in use · live" : "in use") : isLive ? "live" : "";
+        return row(mark(m.used || isLive), text(m.tag, `${m.gb ? m.gb + " GB. " : ""}${m.note[0].toUpperCase() + m.note.slice(1)}${m.fit !== "fits" && !m.here ? ". " + m.fit[0].toUpperCase() + m.fit.slice(1) : ""}`),
+          meter(m.tag, s.busy) || (m.used ? el("span.tag", {}, tag) : m.here ? btn("Use", async () => swap(await run("use", {tag: m.tag}), "models")) : m.fit === "not enough free disk space" ? el("span.tag", {}, "no room") : btn("Download", async () => { await run("download", {tag: m.tag}); go("models"); })));
+      })),
       el("h2", {}, "Help with hard requests"), el("p.soft.small", {}, "It switches by itself: when a request is long, needs writing, went wrong before, or the local model gets stuck."),
       el("div.list", {}, [row(mark(!s.helper), text("Nobody", "Everything stays on this Mac"), s.helper ? btn("Choose", async () => swap(await run("helper", {name: ""}), "models")) : null),
         ...s.helpers.map(h => {
@@ -334,8 +380,14 @@ const PAGES = {
       el("h2", {}, "Voice"), el("div.list", {}, row(mark(s.voice), text("Speech model", s.voice ? "Ready. It runs on this Mac, and hears whispers too" : "Not downloaded yet, about 650 MB"), s.voice ? null : meter("voice", s.busy) || btn("Download", async () => { await run("voice"); go("settings"); })),
         pick("language", "You speak", "Typing works in all of them either way", [["english", "English"], ["hindi", "Hindi"], ["both", "Hindi, Hinglish and English"]]),
         sw("watch", "Keep an eye on the screen", "So that “what did that error say?” and “tell me when it is done” work. Read on this Mac, ten minutes in memory, never saved"),
-        sw("live_always", "Keep sharing on", "Once you have agreed to share, it stays on whenever I run, until you say “stop sharing”. Voice and screen go to Google's Gemini, silence does not"),
-        pick("live_view", "When you share your screen", "It goes to Google's Gemini while you share, and only then", [["window", "Only the window in front"], ["screen", "The whole screen"]]),
+        sw("live_always", "Keep sharing on", "Once you agree to share, it stays on whenever I run until you say “stop sharing”. Silence is not sent."),
+        s.live_options?.provider ? pick("live_provider", "Live talking uses", "Auto picks Ollama when offline or without a Gemini key", [["auto", "Auto"], ["ollama", "Ollama (local)"], ["gemini", "Gemini (online)"]]) : null,
+        s.live_options?.model ? (() => {
+          const have = s.live_options.local_models || [], opts = [["", "Automatic"], ...have.map(t => [t, t])];
+          if (v.live_ollama_model && !have.includes(v.live_ollama_model)) opts.push([v.live_ollama_model, v.live_ollama_model]);
+          return pick("live_ollama_model", "Local live model", have.length ? "Used when live talking runs on Ollama" : "Start Ollama to choose a local model", opts);
+        })() : null,
+        pick("live_view", "When you share your screen", "What the live model sees while you share, and only then", [["window", "Only the window in front"], ["screen", "The whole screen"]]),
         pick("online_ear", "When I cannot make out a phrase", "Google's Gemini may listen to that one phrase. On its free plan Google may use it", [["ask", "Ask me once"], ["on", "Let Gemini listen"], ["off", "Keep it on this Mac"]]),
         sw("careful", "Ignore other people talking", "Off: acts on everything it hears. On: only on its name and clear commands"), sw("own_voice", "Only my voice", "Say “learn my voice” first and read eight sentences. That also teaches me how you say things. It stays on this Mac, and “forget my voice” deletes it"), sw("speak", "Speak replies aloud")),
       el("h2", {}, "Safety"), el("div.list", {}, sw("few_questions", "Ask less", "Types and clicks without asking. Only before paying, deleting, letting somebody in, and sending what you did not just tell it to send"), sw("confirm_all", "Ask before every step", "For when you want to see each step first"), sw("pause_on_mouse", "Stop when I move the mouse"),
@@ -349,7 +401,7 @@ const PAGES = {
     const left = s.ready.filter(r => r.must && !r.ok).length;
     clearTimeout(setup.timer);
     if (left) setup.timer = setTimeout(() => { if (here === "setup") go("setup"); }, 2500);
-    return [el("div.hero", {}, logo(60), el("div", {}, el("h1", {}, left ? `Hi, I am ${s.name}` : "Ready"),
+    return [el("div.hero", {}, logo(48), el("div", {}, el("h1", {}, left ? `Hi, I am ${s.name}` : "Ready"),
         el("p.soft", {}, left ? "Two things have to be on before I can do anything. This page notices by itself when they are." : "Try something harmless first. Watch my pointer do it."),
         left ? null : btn("Open Notes and type hello", () => call("ask", {text: "open Notes and type hello"}), ".go"))),
       el("div.list", {}, s.ready.map(need)),
@@ -389,25 +441,44 @@ function past(r0) {
       sign("again", "Do it again", () => call("ask", {text: r0.said}))),
     el("span.when", {}, `${day}${when.toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}`));
 }
+function drawStatus(st) {
+  const node = $("status");
+  if (!st) { node.hidden = true; return; }
+  node.hidden = false;
+  let cls = "ok", label = st.offline ? "Local only" : "Ready", target = "models", tip = st.offline ? "Offline mode is on" : "All required permissions ready";
+  if (!st.ok) { cls = "warn"; label = "Needs setup"; target = "setup"; tip = `Missing: ${(st.missing || []).join(", ")}`; }
+  else if (st.live) { cls = "live"; label = st.live_local || st.live_provider === "ollama" ? "Live · local" : "Live sharing"; target = "settings"; tip = st.live_local || st.live_provider === "ollama" ? "Local screen sharing is active" : "Screen sharing is active"; }
+  else if (st.lookouts > 0) { cls = "live"; label = "Watching"; target = "settings"; tip = `Watching ${st.lookouts} window${st.lookouts === 1 ? "" : "s"}`; }
+  else if (st.witness) { cls = "ok"; label = st.offline ? "Local · watching" : "Watching"; target = "settings"; tip = "Screen watch is active on this Mac"; }
+  node.className = "status " + cls;
+  node.title = tip;
+  node.setAttribute("aria-label", `${label}. ${tip}`);
+  node.querySelector("span").textContent = label;
+  node.onclick = () => go(target);
+}
 function draw(name, data) {
   if (!name) return;
   $("page").replaceChildren(...PAGES[name][2](data).flat(4).filter(Boolean));
   if (data.name) $("brand").textContent = data.name;
   if (data.model) $("foot").textContent = data.model;
+  if (data.status) drawStatus(data.status);
   setMood(mood);
 }
 async function go(name) {
   name = PAGES[name] ? name : "home";
   const same = here === name, top = $("main").scrollTop;
   here = name;
-  document.querySelectorAll("#tabs button").forEach(b => b.dataset.page === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
+  document.querySelectorAll("#tabs button, #more button").forEach(b => b.dataset.page === name ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current"));
   const data = await call(PAGES[name][1]);
   if (here !== name) return;
   if (data.error) { toast(data.error); return; }
   draw(name, data);
   $("main").scrollTop = same ? top : 0;
 }
-$("tabs").append(...Object.entries(PAGES).filter(([, p]) => p[0]).map(([k, p]) => el("button", {type: "button", "data-page": k, onclick: () => go(k)}, icon(k), p[0])));
+const PRIMARY = ["home", "history", "teach", "models", "settings"], MORE = ["apps", "guide"];
+const tabBtn = k => el("button", {type: "button", "data-page": k, onclick: () => go(k)}, icon(k), PAGES[k][0]);
+$("tabs").append(...PRIMARY.map(tabBtn));
+$("more").append(...MORE.map(tabBtn));
 if (!window.webkit?.messageHandlers?.desk || !{{glass}}) document.body.classList.add("plain");
 $("mini").replaceWith(logo(26));
 setMood("idle");
