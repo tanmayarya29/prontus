@@ -378,6 +378,7 @@ def test_chat_aside_answers_while_a_long_task_runs():
         assert "Could not save draft" in err
         assert engine.chat_aside("2 + 2") == "4"
         assert engine.chat_aside("volume up")
+        assert engine.chat_aside("weather in Delhi") == ""
         assert engine.chat_aside("open Mail") == ""
     finally:
         release.set()

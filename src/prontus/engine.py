@@ -450,14 +450,6 @@ class Engine:
                 return "Koi recent error nahi mila." if hindi else "No recent error was recorded."
         if reply := self.answers.reply(said):
             return reply
-        plain = self.understand(said)
-        if (wanted := weather.asked(said) or weather.asked(plain)) and getattr(self.backend, "live", True) and not getattr(self.planner, "offline", False):
-            try:
-                found = weather.read(fetch_raw(weather.address(wanted[0]), 1.8)[0])
-                text, _ = weather.say(found, *wanted, hindi)
-                return text
-            except Exception:
-                return ""
         return self.aside(said)
 
     def meet(self) -> str:
