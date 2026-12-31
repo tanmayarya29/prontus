@@ -2,6 +2,25 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
+## Unreleased
+
+- Remove it with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall`. Settings are kept.
+- The README and download page list Hindi and Hinglish commands to try first.
+- The README and website say that screen sharing, through Gemini Live, is not limited to three languages.
+- A typed request in another language asks the model to answer in that language, not in English.
+- Without a model, a harder request says it needs one, and where to add it.
+- Settings say that weather, searches and speed tests you ask for still go online when offline.
+- The download page says macOS may block the zip's double-click installer, and what to run instead.
+
+## 0.3.0
+
+- On a Mac with no model, the setup page says so and offers one, and no longer waits for it.
+- The short setup listens for English and Hindi, also when you download the speech model later.
+- Claude Code users can add the plugin with `/plugin marketplace add tanmayarya29/prontus`.
+- Install with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash`. Run it again to update.
+- A short setup (`./install.sh --quick`) that only asks before a large download. No model is needed to start.
+- The installer gets uv itself, and asks for Apple's command line tools up front when they are missing.
+
 ## 0.2.0
 
 - First-run setup, and a Guide page in the app.
@@ -10,6 +29,7 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
 - More safety checks on long tasks.
 - It says when it draws an original character instead of someone else's.
 - Better at telling whether something takes one click or two.
+- Fixed: saving the "Knows you" page no longer erases what it had saved.
 
 **Downloads**
 

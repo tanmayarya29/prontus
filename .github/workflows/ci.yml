@@ -10,6 +10,36 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # The one line install, the way a new user runs it, with no keyboard to answer from: every question is a no.
+  installer:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    env:
+      PRONTUS_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install, then run the same line again to update
+        run: |
+          # Like most new users: no Homebrew and no uv, so the installer has to get uv itself.
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+          bash < site/get.sh
+          bash < site/get.sh
+          export PATH="$HOME/.local/bin:$PATH"
+          export PATH="$(uv tool dir --bin):$PATH"
+          prontus --version
+          prontus test --quick
+          test -x "$HOME/Applications/Prontus.app/Contents/MacOS/Prontus"
+          grep -qx 'planner = "none"' "$HOME/.prontus/config.toml"
+      - name: Remove it with one line, twice, and keep the settings
+        run: |
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+          bash -s -- --uninstall < site/get.sh
+          bash -s -- --uninstall < site/get.sh
+          test ! -e "$HOME/Applications/Prontus.app"
+          test ! -e "$HOME/.local/share/prontus"
+          test ! -e "$HOME/.local/bin/prontus"
+          ! pgrep -f "bin/prontus up"
+          test -f "$HOME/.prontus/config.toml"
   test:
     strategy:
       fail-fast: false
@@ -18,8 +48,8 @@ jobs:
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - run: uv run --python ${{ matrix.python }} --extra dev ruff check .
       - run: uv run --python ${{ matrix.python }} --extra dev --with numpy pytest -q
       - name: Everyday requests that need no model

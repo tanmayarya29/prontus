@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 15
     permissions: {contents: read, pull-requests: write, issues: read, id-token: write}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -42,7 +42,7 @@ jobs:
     timeout-minutes: 8
     permissions: {contents: read, issues: write, id-token: write}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}
@@ -61,8 +61,8 @@ jobs:
     timeout-minutes: 40
     permissions: {contents: write, pull-requests: write, issues: read, id-token: write}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: ${{ github.token }}

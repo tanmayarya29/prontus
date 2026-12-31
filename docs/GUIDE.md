@@ -1,28 +1,39 @@
 # Using Prontus
 
-Version 0.1. It is early software that clicks and types on your Mac, so keep banking, health and company secrets away from it for now.
+Version 0.3. It is early software that clicks and types on your Mac, so keep banking, health and company secrets away from it for now.
 
 ## Before you install
 
 | Need | Why |
 |---|---|
 | A Mac with Apple Silicon | Intel Macs run plain commands, but local models are slow |
-| [uv](https://docs.astral.sh/uv/) | installs the `prontus` command (the installer uses Homebrew to get it if it can) |
+| Apple's command line tools | build the app; the installer opens Apple's window for them if they are missing |
 | [Ollama](https://ollama.com/download), opened once | only for a model on your Mac |
 | Space for downloads | 3 to 9 GB for a local model, about 650 MB for speech, 840 MB more for the second speech model |
 
 ## Install
+
+Paste this into Terminal:
+
+```sh
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash
+```
+
+This is the short setup: the app, and a question before each large download. The extras stay off. The code goes to
+`~/.local/share/prontus`; run `./install.sh` there when you want the extras.
+
+For every question from the start, clone the repository instead:
 
 ```sh
 git clone https://github.com/tanmayarya29/prontus && cd prontus
 ./install.sh
 ```
 
-The installer asks before each large download. `./install.sh --yes` takes the recommended answer to every question, which includes
+That asks before each large download. `./install.sh --yes` takes the recommended answer to every question, which includes
 turning on terminal commands (each still needs your yes), connecting your other AI apps, allowing Shortcuts and scripts, adding
 agents and MCP servers to Claude Code, and, if Claude Code is installed, letting Claude help with hard requests.
 
-The `prontus` command runs from the folder you cloned, so keep that folder.
+The `prontus` command runs from the folder it was installed from, so keep that folder.
 
 ## First run
 
@@ -51,8 +62,8 @@ Add your own with `prontus keys "ctrl+alt+n" "open Notes"`.
 | Open and type | `open Notes and type buy milk` |
 | Sound | `awaaz kam karo` |
 | Video | `youtube pe lofi chalao` |
-| A reply | `reply that Friday works` |
-| Ask about the page | `is page pe refund ke baare mein kya likha hai` |
+| A reply | `reply that Friday works` (needs a model) |
+| Ask about the page | `is page pe refund ke baare mein kya likha hai` (needs a model) |
 | Teach it a phrase | `when I say good night, lock the screen` |
 | Correct it | `no, I meant Slack` |
 | Remember something | `remember that my manager is Priya` |
@@ -99,6 +110,14 @@ can go to the model you chose, and while you share your screen your voice and pi
 
 ## Update
 
+If you installed with one line, run it again:
+
+```sh
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash
+```
+
+If you cloned the repository:
+
 ```sh
 git pull && ./install.sh
 ```
@@ -106,15 +125,12 @@ git pull && ./install.sh
 ## Uninstall
 
 ```sh
-prontus app --login off
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall
 ```
 
-Quit Prontus, then:
+It quits Prontus and removes the app, the command, start at login and the code it downloaded. If you cloned the repository instead,
+move your clone to the Trash yourself.
 
-```sh
-uv tool uninstall prontus
-```
-
-Move `~/Applications/Prontus.app` to the Trash. `~/.prontus` holds your settings, history, memory and downloads; delete it only if
+`~/.prontus` holds your settings, history, memory and downloads; delete it only if
 you no longer want them. If you connected other AI apps or ran the Claude Code setup, remove the `prontus` entry from their MCP
 settings (for Claude Code: `claude mcp remove --scope user prontus`). Any keys you saved are in Keychain Access.

@@ -35,6 +35,7 @@ planner = "{planner}"
 model = "{model}"
 
 # true: refuse any planner that is not on this Mac, whatever the lines above say.
+# Weather, web searches and speed tests you ask for still go online.
 offline = {offline}
 
 # A stronger model that takes over when a request is hard or the first one gets stuck: "claude-code", "groq", "openrouter",
@@ -96,7 +97,7 @@ careful = false
 history = true
 
 # What you speak: "english", "hindi" or "both". Typing works in all of them either way.
-language = "english"
+language = "{language}"
 
 # Keyboard shortcuts that work in every app. show, talk and stop are built in; anything else is a request.
 # Add one with: prontus keys "ctrl+alt+n" "open Notes and press command n"
