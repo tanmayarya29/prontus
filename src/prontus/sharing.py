@@ -333,6 +333,10 @@ class Sharing:
             print(f"Sharing: {text}", flush=True)
             AppHelper.callAfter(self.bar._reply, text, False)
 
+    def _ollama_endpoint(self) -> str:
+        cfg = self.bar.cfg
+        return cfg.endpoint if cfg.planner == "ollama" else "http://127.0.0.1:11434"
+
     def _refused(self, provider: str = "gemini") -> str:
         """Why it cannot be, in words the owner can do something with."""
         cfg = self.bar.cfg
@@ -340,7 +344,7 @@ class Sharing:
             return "The Mac is locked"
         if provider == "gemini" and cfg.offline:
             return "Gemini Live needs the internet, and I am set to stay offline. Set live_provider to ollama or auto under Settings"
-        if provider == "ollama" and cfg.offline and not models.is_loopback(cfg.endpoint):
+        if provider == "ollama" and cfg.offline and not models.is_loopback(self._ollama_endpoint()):
             return "offline = true refuses a non-local Ollama endpoint"
         return ""
 
@@ -400,10 +404,11 @@ class Sharing:
                 self._hears(kind, text, gen)
 
             if provider == "ollama":
+                ollama_endpoint = self._ollama_endpoint()
                 model_tag, sees = models.pick_live_ollama(
-                    self.bar.cfg.endpoint,
+                    ollama_endpoint,
                     getattr(self.bar.cfg, "live_ollama_model", ""),
-                    self.bar.cfg.model_name,
+                    self.bar.cfg.model_name if self.bar.cfg.planner == "ollama" else "",
                 )
                 speaker = _LocalVoice(self._is_speaking_local, self._hush_local) if self.bar._speak else None
                 session = live.OllamaLive(
@@ -412,7 +417,7 @@ class Sharing:
                     Hands(engine),
                     on_event,
                     speaker,
-                    endpoint=self.bar.cfg.endpoint,
+                    endpoint=ollama_endpoint,
                     name=name,
                     wishes=engine.me.wants,
                     always=self.bar.cfg.live_always,
@@ -493,6 +498,7 @@ class Sharing:
             or self.bar._words is not None
             or self.bar.whose.lessons is not None
             or bool(getattr(self.bar, "_consent", False))
+            or bool(getattr(getattr(self.bar, "_ui", None), "live_muted", False))
             or bool(getattr(self.bar, "_live_muted", False))
         )
         if muted:

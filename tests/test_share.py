@@ -675,16 +675,25 @@ def test_sharing_keep_defaults_race_silence_and_atomic_json(tmp_path, monkeypatc
     time.sleep(0.1)
     assert not s.on and s._live is None and not s._starting and listener.tap is None and not listener.listening
 
-    # _piece() digital silence interlock while modal flags are set
+    # _ollama_endpoint falls back to 127.0.0.1:11434 when planner != "ollama"
+    bar.cfg = Config(home=tmp_path, offline=False, planner="claude-code")
+    assert s._ollama_endpoint() == "http://127.0.0.1:11434"
+    bar.cfg = Config(home=tmp_path, offline=False, planner="ollama", base_url="http://127.0.0.1:11435")
+    assert s._ollama_endpoint() == "http://127.0.0.1:11435"
+
+    # _piece() digital silence interlock while modal flags (including _ui.live_muted) are set
     heard = []
     s._live = SimpleNamespace(on=True, hear=lambda piece: heard.append(float(np.max(np.abs(piece)))))
     sample = np.full(160, 0.5, dtype=np.float32)
     bar._consent = True
     s._piece(sample)
     bar._consent = False
+    bar._ui = SimpleNamespace(live_muted=True)
+    s._piece(sample)
+    bar._ui = SimpleNamespace(live_muted=False)
     bar._live_muted = True
     s._piece(sample)
     bar._live_muted = False
     s._piece(sample)
-    assert heard == [0.0, 0.0, 0.5]
+    assert heard == [0.0, 0.0, 0.0, 0.5]
 
