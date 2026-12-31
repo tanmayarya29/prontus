@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/icon.png" width="120" alt=""></p>
 <h1 align="center">Prontus</h1>
-<p align="center"><b>Say it, and your Mac does it.</b> Open source, offline first, in English, Hindi and Hinglish.</p>
+<p align="center"><b>Say it, and your Mac does it.</b> Open source and offline first. English, Hindi and Hinglish work offline; share your screen to talk in more languages through Google's Gemini Live.</p>
 <p align="center"><a href="https://tanmayarya29.github.io/prontus/">Website</a> · <a href="https://tanmayarya29.github.io/prontus/download.html">Download</a> · <a href="https://tanmayarya29.github.io/prontus/guide.html">Guide</a> · <a href="https://tanmayarya29.github.io/prontus/skydive-alternative.html">Skydive alternative</a> · <a href="https://tanmayarya29.github.io/prontus/offline-voice-control-mac.html">Offline voice control</a> · <a href="https://tanmayarya29.github.io/prontus/hindi-voice-control-mac.html">Hindi and Hinglish</a></p>
 <p align="center">
   <a href="https://github.com/tanmayarya29/prontus/actions/workflows/ci.yml"><img src="https://github.com/tanmayarya29/prontus/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -37,7 +37,7 @@ only if you allow it, hard ones go to Claude or a free cloud model.
 
 ## What it does
 - **Acts:** opens apps, clicks by name, types, searches, scrolls, sound, music, Wi-Fi, timers, calendar, reminders, folders, terminal.
-- **Understands:** three languages mixed freely, typos ("opun notes"), "don't" and "mat", and follow-ups ("no, the red one").
+- **Understands:** English, Hindi and Hinglish mixed freely with no model, typos ("opun notes"), "don't" and "mat", and follow-ups ("no, the red one").
 - **Learns:** "when I say good night, lock the screen" · "no, I meant Slack" · thumbs down. It reads each app's menus, so it knows their shortcuts.
 - **Finishes long jobs:** it writes a plan, ticks it off on a card, reads several web pages at once, and stops to ask when it needs you.
 - **Shows answers as cards:** tables, checklists, drafts, figures, live timers, your day. Copy them, save them in Notes, or add them to Reminders.
@@ -50,6 +50,7 @@ only if you allow it, hard ones go to Claude or a free cloud model.
 - **Draws to explain:** arrows, ovals, underlines and a spotlight over the screen, as if by hand.
 - **Share your screen and talk:** say "share my screen". It sees the front window once a second, hears you all the time, answers aloud, draws on the
   screen and does things when you ask. Uses Gemini Live with your own key, asks before the first time, and a sign with a Stop button stays on top.
+  Google lists 70 languages for Gemini Live, so talking is not held to three here. We have not tested Prontus in the others.
 - **Draws in your own app:** "draw a car" moves the pencil of the app in front along the outlines. An app without a pencil gets the picture pasted in.
   It looks whether the drawing really arrived before it says so.
 - **Keeps an eye on the screen:** "what did that error say?" works after the message is gone, and "tell me when the download is finished" watches that

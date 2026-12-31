@@ -27,7 +27,7 @@ FEATURES = [
     ('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>', "No model for everyday commands",
      "Opening apps, clicking by name, typing, sound and searches are handled by plain code on your Mac."),
     ('<path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3z"/><path d="M6 11a6 6 0 0 0 12 0M12 17v4"/>',
-     "English, Hindi and Hinglish", "Mix them freely: \u201cawaaz kam karo\u201d, \u201cyoutube pe lofi chalao\u201d."),
+     "Hindi, English and more", "Commands like \u201cawaaz kam karo\u201d need no model. Share your screen to talk in more languages."),
     ('<path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/><path d="m9 12 2 2 4-4"/>', "Asks before risky steps",
      "It asks before paying, deleting, or sending what you did not tell it to send."),
     ('<rect x="4" y="5" width="16" height="11" rx="2"/><path d="M2 20h20"/>', "Offline if you want",
@@ -124,10 +124,10 @@ def build() -> None:
     cards = "".join(f'<div class="card">{icon(p)}<h3>{t}</h3><p>{d}</p></div>' for p, t, d in FEATURES)
     say = "".join(f"<li><q>{words}</q><span>{does}</span></li>" for words, does in SAY)
     page("index.html", "Prontus: open source, offline voice control for Mac",
-         "A free, open source voice and text assistant for Mac, offline first, in English, Hindi and Hinglish. An alternative to ChatGPT Skydive.",
+         "A free, open source voice and text assistant for Mac. English, Hindi and Hinglish offline, more languages with Gemini Live. A Skydive alternative.",
          f"""<div class="hero"><h1><span class="kicker">Offline voice control for Mac</span> Say it, and your Mac does it.</h1>
-<p class="lead">A free voice assistant for your Mac. It opens, types, searches and clicks for you, works offline, and understands
-English, Hindi and Hinglish.</p>
+<p class="lead">A free voice assistant for your Mac. It opens, types, searches and clicks for you, and works offline in
+English, Hindi and Hinglish. Share your screen to talk in more languages through Google's Gemini Live.</p>
 <pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
 <p class="note">Paste into Terminal on your Mac. It asks before a large download.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="#see">See it work</a></p>
@@ -257,7 +257,8 @@ while it is on, your voice and pictures of the front window go to Google.</p>
     page("faq.html", "Prontus questions: price, privacy, offline use and safety",
          "Answers about Prontus, the open source voice assistant for Mac: what it costs, what it sends, whether it works offline and what it asks before doing.",
          """<h1>Questions about Prontus</h1>""",
-         questions=(("What does Prontus cost?", "Nothing. It is open source under Apache-2.0. If you connect a paid model, that provider charges you."),
+         questions=(("Which languages does it understand?", "Everyday commands in English, Hindi and Hinglish work with no model. While you share your screen you talk through Google's Gemini Live, which Google lists as supporting 70 languages; we have not tested Prontus in the others. Sharing needs your own free Gemini key and sends your voice and the window to Google."),
+                    ("What does Prontus cost?", "Nothing. It is open source under Apache-2.0. If you connect a paid model, that provider charges you."),
                     ("Does it send my screen anywhere?", "With offline set to true, no. Otherwise the text of the front window can go to the model you chose, and while you share your screen your voice and pictures of the window go to Google."),
                     ("Is it safe to let it click and type?", "It asks before it sends, deletes, buys, installs or runs a command, and Esc twice stops it. It is early software, so keep banking, health and company secrets away from it for now."),
                     ("Does it run on Windows?", "No. It is for macOS."),
@@ -265,7 +266,7 @@ while it is on, your voice and pictures of the front window go to Google.</p>
                     ("Can it replace Apple Voice Control?", "It is a different tool: you ask for a result in your own words, and it also takes Hindi and Hinglish. Apple Voice Control is built into macOS and is the mature choice for full accessibility control.")))
 
     (OUT / f"{INDEXNOW}.txt").write_text(INDEXNOW)
-    (OUT / "llms.txt").write_text("# Prontus\n\n> Free, open source (Apache-2.0) voice and text control for the Mac. Offline first, in English, Hindi and Hinglish. Version 0.3.\n\n"
+    (OUT / "llms.txt").write_text("# Prontus\n\n> Free, open source (Apache-2.0) voice and text control for the Mac. Offline first in English, Hindi and Hinglish; more languages while sharing the screen, through Gemini Live. Version 0.3.\n\n"
                                   + "".join(f"- [{t}]({URL}{p})\n" for p, t in [("download.html", "Download"), ("guide.html", "Guide"), *PAGES])
                                   + f"- [Source code]({REPO})\n")
 
