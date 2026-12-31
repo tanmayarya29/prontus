@@ -525,7 +525,7 @@ class Sharing:
 
     def missed(self, since: float) -> bool:
         """Whether nothing came back from the other end since then, though somebody spoke."""
-        with self._lock:
+        with getattr(self, "_lock", None) or contextlib.nullcontext():
             current = self._live
         return current is None or not current.on or current.answered < since
 
