@@ -334,10 +334,10 @@ class Bar:
             self._dispatch("live.stop")
         badge = self._ui.badge
         orb_tip = f"{self.engine.name}. Click to open, drag to move"
-        if hasattr(self, "orb_badge"):
-            self.orb_badge.set(badge, orb_tip)
-        if hasattr(self, "bar_badge"):
-            self.bar_badge.set(badge, self.engine.name)
+        if hasattr(self, "orb_face") and hasattr(self, "orb"):
+            self.orb_face.badge(badge, self.orb.contentView(), orb_tip)
+        if hasattr(self, "face") and hasattr(self, "_back"):
+            self.face.badge(badge, self._back, self.engine.name)
 
     def _try_aside(self, text: str) -> str:
         """Answer a quick question or run a harmless side command without disturbing the active task."""
@@ -472,7 +472,6 @@ class Bar:
             )
         ]
         self.face = look.Logo(back, 10, 9, 24, self._loudness)
-        self.bar_badge = look.AmbientDot(back, 29, 28, 6)
         self.glow = look.Glow(back, WIDTH, HEIGHT, HEIGHT / 2)
         self.orb = self._floating(NSMakeRect(frame.origin.x + frame.size.width - MINI - 16, frame.origin.y + 14, MINI, MINI), clicks=True)
         ball = Orb.alloc().initWithFrame_(NSMakeRect(0, 0, MINI, MINI))
@@ -480,7 +479,6 @@ class Bar:
         ball.setToolTip_(f"{self.engine.name}. Click to open, drag to move")
         self.orb.setContentView_(ball)
         self.orb_face = look.Logo(ball, 7, 7, MINI - 14, self._loudness)
-        self.orb_badge = look.AmbientDot(ball, MINI - 11, MINI - 11, 7)
         self.orb.setHasShadow_(False)  # the logo has its own
         self.orb.setIgnoresMouseEvents_(False)  # so that the empty part around it can be clicked and dragged too
 

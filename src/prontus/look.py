@@ -294,8 +294,15 @@ class Logo:
     stopped     a square that shakes its head once
     """
 
+    TIPS = {
+        "degraded": "Accessibility permission needed",
+        "live": "Live screen sharing active",
+        "quota": "A model hit a limit; using fallback",
+        "witness": "Watching the front window",
+    }
+
     def __init__(self, view, x: float, y: float, size: float, loud=lambda: 0.0):
-        self._loud, self._turn, self.mood, self._heard_at = loud, None, "", 0.0
+        self._loud, self._turn, self.mood, self._heard_at, self._badge = loud, None, "", 0.0, ""
         view.setWantsLayer_(True)
         self.home = Quartz.CALayer.layer()
         self.home.setBounds_(((0, 0), (SIDE, SIDE)))
@@ -442,53 +449,23 @@ class Logo:
             bar.setBounds_(((0, 0), (4.6, 4.6)))
             bar.setOpacity_(0)
 
-
-class AmbientDot:
-    """Subtle status dot for orb/bar: degraded permission (amber), live sharing (teal pulse), or witness active (soft teal)."""
-
-    TIPS = {
-        "degraded": "Accessibility permission needed",
-        "live": "Live screen sharing active",
-        "quota": "A model hit a limit; using fallback",
-        "witness": "Watching the front window",
-    }
-
-    def __init__(self, view, x: float, y: float, size: float = 8.0):
-        view.setWantsLayer_(True)
-        self.view = view
-        self.state = ""
-        self.layer = Quartz.CALayer.layer()
-        self.layer.setFrame_(((x, y), (size, size)))
-        self.layer.setCornerRadius_(size / 2)
-        self.layer.setBorderWidth_(1.5)
-        self.layer.setBorderColor_(color((0.06, 0.075, 0.085), 0.9).CGColor())
-        self.layer.setOpacity_(0.0)
-        view.layer().addSublayer_(self.layer)
-
-    def set(self, state: str, default_tip: str = "") -> None:
-        if state == self.state:
-            return
-        self.state = state
-        self.layer.removeAllAnimations()
-        if state == "degraded":
-            self.layer.setBackgroundColor_(color(WARM).CGColor())
-            self.layer.setOpacity_(1.0)
-        elif state == "live":
-            self.layer.setBackgroundColor_(color(LIGHT).CGColor())
-            self.layer.setOpacity_(1.0)
-            if not still():
-                self.layer.addAnimation_forKey_(_loop("opacity", 1.0, 0.4, 1.1, True), "beat")
-        elif state == "quota":
-            self.layer.setBackgroundColor_(color(WARM, 0.9).CGColor())
-            self.layer.setOpacity_(0.95)
-        elif state == "witness":
-            self.layer.setBackgroundColor_(color(ACCENT, 0.85).CGColor())
-            self.layer.setOpacity_(0.8)
+    def badge(self, state: str, view=None, default_tip: str = "") -> None:
+        """Show ambient status on the logo's single dot instead of adding a second dot."""
+        self._badge = state
+        self.dot.removeAnimationForKey_("badge_beat")
+        if state == "live":
+            self.dot.setBackgroundColor_(color(LIGHT).CGColor())
+            if not still() and self.mood in {"idle", "listening", "thinking", "working"}:
+                self.dot.addAnimation_forKey_(_loop("opacity", 1.0, 0.4, 1.1, True), "badge_beat")
+        elif state in {"degraded", "quota"}:
+            self.dot.setBackgroundColor_(color(WARM).CGColor())
+            if not still() and self.mood in {"idle", "listening", "thinking", "working"}:
+                self.dot.addAnimation_forKey_(_loop("opacity", 1.0, 0.45, 0.9, True), "badge_beat")
         else:
-            self.layer.setOpacity_(0.0)
+            self.dot.setBackgroundColor_(color(WARM).CGColor())
         tip = self.TIPS.get(state, default_tip)
-        if tip and hasattr(self.view, "setToolTip_"):
-            self.view.setToolTip_(tip)
+        if view is not None and tip and hasattr(view, "setToolTip_"):
+            view.setToolTip_(tip)
 
 
 def _to_display(panel, x: float, y: float) -> tuple[float, float]:
