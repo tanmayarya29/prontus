@@ -184,7 +184,8 @@ System Settings, Privacy &amp; Security, Accessibility. Run the same line again 
 <pre><code>git clone {REPO}
 cd prontus
 ./install.sh</code></pre>
-<p>Keep that folder, because the app runs from it. The files of each version are on the <a href="{REPO}/releases/latest">releases page</a>.</p>
+<p>Keep that folder, because the app runs from it. The files of each version are on the <a href="{REPO}/releases/latest">releases page</a>. They are not signed by Apple,
+so macOS may block <code>Install Prontus.command</code> if you double-click it. Run <code>bash install.sh</code> in Terminal instead.</p>
 <p><a class="button quiet" href="guide.html">What to do next</a></p>""")
 
     text = (ROOT / "docs" / "GUIDE.md").read_text(encoding="utf-8")
