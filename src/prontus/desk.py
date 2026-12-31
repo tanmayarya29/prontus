@@ -19,11 +19,13 @@ from prontus.personal import Me
 
 SWITCHES = {"few_questions", "speak", "terminal", "allow_scripts", "confirm_all", "pause_on_mouse", "careful", "own_voice", "history", "watch", "live_always"}
 CHOICES = {"pace": {"fast", "normal", "slow"}, "tray": {"auto", "mini", "wide"}, "language": {"english", "hindi", "both"}, "live_view": {"window", "screen"}, "online_ear": {"ask", "on", "off"}}
+LIVE_CHOICES = {"live_provider": {"auto", "gemini", "ollama"}}
+LIVE_TEXT = {"live_ollama_model"}
 PANES = {"access": "Privacy_Accessibility", "screen": "Privacy_ScreenCapture", "mic": "Privacy_Microphone", "calendar": "Privacy_Calendars",
          "automation": "Privacy_Automation"}
-TRY = ["open Notes and type hello", "volume kam karo", "take a screenshot", "aaj ka plan kya hai", "open my downloads", "set a timer for 10 minutes",
-       "youtube pe lofi chalao", "what can you do", "which AI tools do I have"]
+TRY = ["open Notes and type hello", "volume kam karo", "take a screenshot", "aaj ka plan kya hai", "set a timer for 10 minutes", "what can you do"]
 _KEY = re.compile(r"[\w.\-]{12,300}")
+_MODEL_TAG = re.compile(r"[A-Za-z0-9._:/\-]{1,120}")
 
 
 class Desk:
@@ -61,9 +63,24 @@ class Desk:
 
     def do_state(self) -> dict:
         engine = self.bar.engine
-        return {"name": engine.name, "version": __version__, "ready": self._ready(), "try": TRY, "often": engine.history.favourites(),
-                "recent": list(reversed(engine.history.rows[-4:])), "model": self._thinker(), "busy": self._busy, "owner": engine.me.name,
-                "mac": _this_mac(self._cfg.home), "keys": self._keys()}
+        ready = self._ready()
+        return {"name": engine.name, "version": __version__, "ready": ready, "status": self._status(ready), "try": TRY,
+                "often": engine.history.favourites(), "recent": list(reversed(engine.history.rows[-4:])), "model": self._thinker(),
+                "busy": self._busy, "owner": engine.me.name, "mac": _this_mac(self._cfg.home), "keys": self._keys()}
+
+    def _status(self, ready: list[dict]) -> dict:
+        missing = [r["title"] for r in ready if r["must"] and not r["ok"]]
+        sharing = getattr(self.bar, "sharing", None)
+        witness = getattr(self.bar.engine, "witness", None)
+        live_on = bool(getattr(sharing, "on", False))
+        screen_ok = any(r["id"] == "screen" and r["ok"] for r in ready)
+        witness_open = witness is not None and not getattr(witness, "_over", threading.Event()).is_set()
+        lookouts = len(getattr(witness, "lookouts", ()) or ()) if witness is not None else 0
+        live_provider = (getattr(sharing, "provider", "") if live_on else "") or getattr(self._cfg, "live_provider", "auto")
+        return {"ok": not missing, "missing": missing, "offline": bool(self._cfg.offline), "live": live_on,
+                "live_local": bool(getattr(sharing, "local", False)) if live_on else live_provider == "ollama",
+                "witness": bool(self._cfg.watch and screen_ok and witness_open and not live_on), "lookouts": lookouts,
+                "live_provider": live_provider}
 
     def _keys(self) -> list[dict]:
         return [{"keys": k, "does": v, "words": config.WORDS.get(v, v)} for k, v in self._cfg.keys.items()]
@@ -221,7 +238,8 @@ class Desk:
             if why := next((w for n, w in left.items() if n.lower().split()[0] == h["id"].split("-")[0]), ""):
                 h["limits"] = f"{why} right now. {h['limits'][0].upper()}{h['limits'][1:]}"
         return {"ram": round(ram), "disk": round(disk), "local": local, "running": bool(have), "helpers": helpers,
-                "helper": self._cfg.helper if not self._cfg.offline else "", "test": self._report or _last_test(self._cfg.home), "busy": self._busy}
+                "helper": self._cfg.helper if not self._cfg.offline else "", "test": self._report or _last_test(self._cfg.home), "busy": self._busy,
+                "live_provider": getattr(self._cfg, "live_provider", "auto"), "live_ollama_model": getattr(self._cfg, "live_ollama_model", "")}
 
     def do_use(self, tag: str) -> dict:
         tag = str(tag)
@@ -332,9 +350,18 @@ class Desk:
         from prontus import app
 
         cfg = self._cfg
-        return {"name": cfg.name, "values": {k: getattr(cfg, k) for k in sorted({*SWITCHES, *CHOICES})}, "login": app.starts_at_login(),
-                "keys": self._keys(),
-                "voice": voice.installed(cfg.home, cfg.language), "ready": self._ready(), "busy": self._busy, "version": __version__}
+        values = {k: getattr(cfg, k) for k in sorted({*SWITCHES, *CHOICES})}
+        live_provider_on = hasattr(cfg, "live_provider")
+        live_model_on = hasattr(cfg, "live_ollama_model")
+        if live_provider_on:
+            values["live_provider"] = getattr(cfg, "live_provider", "auto")
+        if live_model_on:
+            values["live_ollama_model"] = getattr(cfg, "live_ollama_model", "")
+        local_models = sorted(models.installed(cfg.endpoint if cfg.planner == "ollama" else "http://127.0.0.1:11434")) if live_model_on else []
+        ready = self._ready()
+        return {"name": cfg.name, "values": values, "login": app.starts_at_login(), "keys": self._keys(),
+                "voice": voice.installed(cfg.home, cfg.language), "ready": ready, "status": self._status(ready), "busy": self._busy,
+                "version": __version__, "live_options": {"provider": live_provider_on, "model": live_model_on, "local_models": local_models}}
 
     def do_set(self, name: str, value: Any) -> dict:
         from prontus import app
@@ -345,6 +372,13 @@ class Desk:
             self._change(**{name: value})
             if name == "language":
                 self.bar.forget_voice()
+        elif name in LIVE_CHOICES and value in LIVE_CHOICES[name] and hasattr(self._cfg, name):
+            self._change(**{name: value})
+        elif name in LIVE_TEXT and hasattr(self._cfg, name):
+            cleaned = str(value).strip()[:120]
+            if cleaned and not _MODEL_TAG.fullmatch(cleaned):
+                raise ValueError("That does not look like a model name.")
+            self._change(**{name: cleaned})
         elif name == "name":
             self._change(name=config.check_name(str(value).strip()))
         else:
