@@ -166,7 +166,8 @@ run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names 
 <p class="lead">Free. Open Terminal on your Mac, paste this line and press Return.</p>
 <pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
 <p>It installs what it needs, builds the app and opens it. It asks before a large download. Then allow Prontus under
-System Settings, Privacy &amp; Security, Accessibility. Run the same line again to update.</p>
+System Settings, Privacy &amp; Security, Accessibility. Run the same line again to update. To remove it, keeping your settings:</p>
+<pre><code>curl -fsSL {URL}get.sh | bash -s -- --uninstall</code></pre>
 <h2>You need</h2><ul><li>A Mac with Apple Silicon</li><li>Apple's command line tools; if they are missing, the installer opens Apple's window for them</li>
 <li><a href="https://ollama.com/download">Ollama</a>, only if you want a model on your Mac, now or later</li></ul>
 <h2>Rather see it first?</h2><p><a href="get.sh">Read the script</a>. Or get the code with git and run the longer setup, which also offers the extras:</p>

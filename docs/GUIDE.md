@@ -125,15 +125,12 @@ git pull && ./install.sh
 ## Uninstall
 
 ```sh
-prontus app --login off
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall
 ```
 
-Quit Prontus, then:
+It quits Prontus and removes the app, the command, start at login and the code it downloaded. If you cloned the repository instead,
+move your clone to the Trash yourself.
 
-```sh
-uv tool uninstall prontus
-```
-
-Move `~/Applications/Prontus.app` to the Trash, and the code too (`~/.local/share/prontus` if you installed with one line). `~/.prontus` holds your settings, history, memory and downloads; delete it only if
+`~/.prontus` holds your settings, history, memory and downloads; delete it only if
 you no longer want them. If you connected other AI apps or ran the Claude Code setup, remove the `prontus` entry from their MCP
 settings (for Claude Code: `claude mcp remove --scope user prontus`). Any keys you saved are in Keychain Access.

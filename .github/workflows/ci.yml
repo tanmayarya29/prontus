@@ -30,6 +30,16 @@ jobs:
           prontus test --quick
           test -x "$HOME/Applications/Prontus.app/Contents/MacOS/Prontus"
           grep -qx 'planner = "none"' "$HOME/.prontus/config.toml"
+      - name: Remove it with one line, twice, and keep the settings
+        run: |
+          export PATH="/usr/bin:/bin:/usr/sbin:/sbin"
+          bash -s -- --uninstall < site/get.sh
+          bash -s -- --uninstall < site/get.sh
+          test ! -e "$HOME/Applications/Prontus.app"
+          test ! -e "$HOME/.local/share/prontus"
+          test ! -e "$HOME/.local/bin/prontus"
+          ! pgrep -f "bin/prontus up"
+          test -f "$HOME/.prontus/config.toml"
   test:
     strategy:
       fail-fast: false
