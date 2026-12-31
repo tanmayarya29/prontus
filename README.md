@@ -37,7 +37,7 @@ only if you allow it, hard ones go to Claude or a free cloud model.
 
 ## What it does
 - **Acts:** opens apps, clicks by name, types, searches, scrolls, sound, music, Wi-Fi, timers, calendar, reminders, folders, terminal.
-- **Understands:** English, Hindi and Hinglish mixed freely with no model, typos ("opun notes"), "don't" and "mat", and follow-ups ("no, the red one").
+- **Understands:** English, Hindi and Hinglish mixed freely with no model (other typed languages go to your model, which is asked to answer in kind), typos ("opun notes"), "don't" and "mat", and follow-ups ("no, the red one").
 - **Learns:** "when I say good night, lock the screen" · "no, I meant Slack" · thumbs down. It reads each app's menus, so it knows their shortcuts.
 - **Finishes long jobs:** it writes a plan, ticks it off on a card, reads several web pages at once, and stops to ask when it needs you.
 - **Shows answers as cards:** tables, checklists, drafts, figures, live timers, your day. Copy them, save them in Notes, or add them to Reminders.

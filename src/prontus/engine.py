@@ -46,7 +46,7 @@ from prontus.listen import right_names
 from prontus.machine import Machine
 from prontus.memory import Lessons, Memory
 from prontus.personal import Me
-from prontus.planners.base import ACTIONABLE, Ask, BadReply, End, Planner, PlannerError, language, news
+from prontus.planners.base import ACTIONABLE, Ask, BadReply, End, Planner, PlannerError, news
 from prontus.power import speed_test
 from prontus.reading import OWN, Reader
 from prontus.reading import _get as fetch_raw
@@ -1144,7 +1144,7 @@ class Engine:
         print(f"Drawn by {self.painter.by} in {drawn:.0f} s.", flush=True)
         said = f"Drew {what[:60]}."
         if instead := self.painter.instead:  # a character of somebody else's was not copied, and they are told so
-            said = (f"Woh character kisi aur ka hai, isliye copy nahi kiya. Apna naya banaya: {instead}." if language(request).startswith("Hin")
+            said = (f"Woh character kisi aur ka hai, isliye copy nahi kiya. Apna naya banaya: {instead}." if is_hindi(request)
                     else f"I don't copy characters that belong to someone else, so I drew my own instead: {instead}.")
         return Result(True, "planner", said, done, model_calls=2)
 

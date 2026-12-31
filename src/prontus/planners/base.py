@@ -241,11 +241,17 @@ class Planner(Protocol):
 
 
 def language(request: str) -> str:
+    """What to answer in. Only English, Hindi and Hinglish can be told apart here; for anything else the model goes by the request."""
     from prontus.hindi import is_hindi
+    from prontus.hinglish import _real
 
     if re.search(r"[\u0900-\u097f]", request):
-        return "Hindi, in Devanagari"
-    return "Hinglish, in Latin letters" if is_hindi(request) else "English"
+        return "the language of the request (Hindi unless it is another one), in Devanagari"
+    if is_hindi(request):
+        return "Hinglish, in Latin letters"
+    if all(map(_real, re.findall(r"[^\W\d_]+", request))):
+        return "English"
+    return "the same language as the request, which is English if the request is in English"
 
 
 def news(before: Snapshot, now: Snapshot, flashed: list[str] = ()) -> list[str]:
