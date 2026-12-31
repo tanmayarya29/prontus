@@ -49,7 +49,7 @@ jobs:
           git archive --format=zip --prefix="Prontus-$V/" -o "dist/Prontus-$V-mac.zip" HEAD -- . \
             ':!.github' ':!.claude' ':!.mcp.json' ':!site' ':!tests' ':!docs/shots'
           (cd dist && sha256sum -- *.zip *.whl > SHA256SUMS && cat SHA256SUMS)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: files
           path: |
