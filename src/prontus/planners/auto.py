@@ -29,7 +29,7 @@ _HINDI_SCRIPT = re.compile(r"[\u0900-\u097f]")
 
 # Measured on a 16 GB Mac: reading a busy window took the local model 4 to 6 seconds, and Claude about 2.
 BUSY = 45
-PATIENCE = 1.8  # seconds a model gets to begin before another one is asked as well
+PATIENCE = 0.9  # seconds a model gets to begin before another one is asked as well
 
 
 class Auto:
@@ -235,13 +235,26 @@ class Auto:
             getattr(planner, "cancel", lambda: None)()
 
     def warm(self) -> None:
-        problems = []
         ready = [self.strong, *([] if self._battery() else [self.quick])]
-        for planner in ready:
+        if len(ready) <= 1:
+            for planner in ready:
+                planner.warm()
+            return
+        problems: list[PlannerError] = []
+        lock = threading.Lock()
+
+        def one(planner: Planner) -> None:
             try:
                 planner.warm()
             except PlannerError as e:
-                problems.append(e)
+                with lock:
+                    problems.append(e)
+
+        threads = [threading.Thread(target=one, args=(p,), daemon=True, name=f"warm-{p.name}") for p in ready]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=15)
         if problems and len(problems) == len(ready):
             raise problems[0]
 

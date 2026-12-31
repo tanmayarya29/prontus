@@ -20,6 +20,7 @@ from prontus import cards, experts, match, past, personal, safety, selection, sh
 from prontus.ahead import Ahead
 from prontus.answers import Answers
 from prontus.backends.base import ActionFailed, Backend
+from prontus.context import ContextGraph, asks_open_tasks, should_use_same_tab
 from prontus.correct import Corrector
 from prontus.eager import gentle
 from prontus.goal import (
@@ -143,6 +144,8 @@ class Engine:
         self._last_auto: tuple[float, str, str, str] | None = None  # (at, tier, request, app) for implicit feedback
         self._talk: deque[tuple[float, str, str]] = deque(maxlen=5)
         self.goals = Goals()  # what the owner is after, until it is reached
+        self.contexts = ContextGraph()  # parallel task branches keyed by app/site family
+        self._app_title = ""
         self._output = ""
         self._called = _called(name)
         self._names = backend.apps()
@@ -300,6 +303,7 @@ class Engine:
                 self._drop_ahead()
             if trusted:
                 self.goals.note(result.steps, result.message, result.ok, result.message == "Stopped.")
+                self.contexts.record(result.steps, result.message, self._app, self._app_title)
                 self._talk.append((time.monotonic(), request, result.message or "; ".join(s.describe()[:100] for s in result.steps[-4:])))
             return self._finish(request, result)
 
@@ -443,6 +447,8 @@ class Engine:
             return ""
         clean = said.strip(" .!?।,")
         hindi = is_hindi(said)
+        if asks_open_tasks(clean):
+            return self.contexts.overview()
         goal = self.goals.now
         if _STATUS_Q.fullmatch(clean):
             if goal is not None and (self._planning or (not goal.reached and not goal.stopped and goal.has_context)):
@@ -555,7 +561,7 @@ class Engine:
             self._last_auto = None
             if prev_tier == "recall" and self.recall is not None:
                 self.recall.reset_misses(prev_req, prev_app)
-        self._app, said, self._output = glance.app, f"{request} {plain}" if trusted else "", ""
+        self._app, self._app_title, said, self._output = glance.app, glance.title, f"{request} {plain}" if trusted else "", ""
         if self.terminal and (m := _RUN.fullmatch(plain.strip())):
             done: list[Step] = []
             self._carry_out(iter([Step("run", text=m[1] or m[2])]), None, said, not trusted, done, glance=glance)
@@ -1290,7 +1296,9 @@ class Engine:
                                     experts.advice(snap.app, snap.title, f"{start} {request}")) if t)
         return Ask(request, snap, notes, about, earlier, [*self.me.lines(), *self.memory.about(request, app=f"{snap.app} {snap.title}")], terminal=self.terminal,
                    around=getattr(self.backend, "open_apps", list)(), image=image, origin=origin, image_scale=scale, hard=hard,
-                   page=self._page(snap, request), goal=_so_far(goal), kind=getattr(self.backend, "kind", lambda name: "")(snap.app),
+                   page=self._page(snap, request),
+                   goal=[*self.contexts.context_lines(request, snap.app, snap.title), *_so_far(goal)],
+                   kind=getattr(self.backend, "kind", lambda name: "")(snap.app),
                    past=past.lines(self.history.rows, request, snap.app) if self.history.on else [],
                    was=self._was(request, snap), also=self.also[1] if self.also[0] and self.also[0].strip(" .") in request else [])
 
@@ -1386,6 +1394,11 @@ class Engine:
                 if self._rest and self._planning:
                     raise _Added
             self._wipes = from_model and safety.wipes(step, self._all_selected, request, view)
+            if step.kind == "url" and not step.keys and (previous is None or previous.kind != "open"):
+                active = self.contexts.active
+                active_url = active.url if active and active.site else ""
+                if should_use_same_tab(request, view.app, view.title, step.text, active_url):
+                    step = step.with_(keys="same_tab")
             step, element, view = self._gate(step, element, view, request, from_model)
             self.emit("step", (self.goals.now.progress() if self._planning and self.goals.now else "") + step.describe())
             self.on_target(step, _place(step, element, view, getattr(self.backend, "icon", lambda name: None)))

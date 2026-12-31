@@ -92,7 +92,10 @@ class SimBackend:
                     self.focus = fields[(fields.index(self.focus) + 1) % len(fields)]
                 if step.kind == "url" and "Safari" in self._apps:
                     self.front = self._apps["Safari"]
-                self.log.append(f"{step.kind} {step.keys or step.text or step.direction}")
+                if step.kind == "url" and step.keys == "same_tab":
+                    self.log.append(f"url same_tab {step.text}")
+                else:
+                    self.log.append(f"{step.kind} {step.keys or step.text or step.direction}")
             case "draw":
                 self.log.append(f"draw {step.keys} {step.label}".strip())
             case "sketch":

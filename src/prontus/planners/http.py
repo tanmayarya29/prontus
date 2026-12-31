@@ -191,11 +191,14 @@ class Ollama(_Http):
         return self.model not in self._blind and not self.model.startswith(models.BLIND_PREFIXES)
 
     def _body(self, ask: Ask) -> dict:
+        big = bool(ask.page or _DESIGNS.search(ask.request) or len(ask.goal) > 6)
+        ctx = 8192 if big else 4096
+        predict = 1800 if _DESIGNS.search(ask.request) else (900 if big else 450)
         user: dict = {"role": "user", "content": render(ask, 60)}  # reading the prompt is the slow part on a laptop
         if ask.image:
             user["images"] = [base64.b64encode(ask.image).decode()]
         return {"model": self.model, "stream": True, "think": False, "keep_alive": "2m" if tight() else "30m", "format": SCHEMA,
-                "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1800 if _DESIGNS.search(ask.request) else 900},
+                "options": {"temperature": 0, "num_ctx": ctx, "num_predict": predict},
                 "messages": [{"role": "system", "content": SYSTEM + self.about}, user]}
 
     def _deltas(self, ask: Ask) -> Iterator[str]:
@@ -217,7 +220,7 @@ class Ollama(_Http):
     def warm(self) -> None:
         """Load the model and cache the system prompt, so the first real request does not pay for either."""
         body = {"model": self.model, "stream": False, "think": False, "keep_alive": "2m" if tight() else "30m",
-                "options": {"num_ctx": 8192, "num_predict": 1}, "messages": [{"role": "system", "content": SYSTEM + self.about}]}
+                "options": {"num_ctx": 4096, "num_predict": 1}, "messages": [{"role": "system", "content": SYSTEM + self.about}]}
         for _ in self._lines("/api/chat", body):
             pass
 

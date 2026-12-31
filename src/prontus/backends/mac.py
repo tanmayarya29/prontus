@@ -752,6 +752,11 @@ class MacBackend:
             case "open":
                 path = self._paths.get(step.text)
                 self._open([str(path)] if path else ["-a", step.text], step.text)
+            case "url" if step.keys == "same_tab":
+                self._press("cmd+l")
+                time.sleep(0.05)
+                self._paste(step.text)
+                self._press("return")
             case "url":
                 self._open([step.text], step.text)
             case "type" if step.keys == "paste":
