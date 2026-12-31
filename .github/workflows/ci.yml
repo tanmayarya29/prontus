@@ -49,7 +49,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
-      - uses: astral-sh/setup-uv@v5
+      - uses: astral-sh/setup-uv@v7
       - run: uv run --python ${{ matrix.python }} --extra dev ruff check .
       - run: uv run --python ${{ matrix.python }} --extra dev --with numpy pytest -q
       - name: Everyday requests that need no model
