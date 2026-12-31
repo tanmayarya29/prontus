@@ -87,7 +87,7 @@ SHAPED = [(re.compile(p), e) for p, e in [
     (r"(?:mujhe )?yaad dila(?:na|o|do|dena| do| dena) (?:ki |ke )?(.+)", "remind me to {0}"),
     (r"(?:naya|nayi|new|ek naya) (folder|document|file|message|email|event|page) (?:bana(?:o|na)|bana ?(?:do|de|lo)|chahiye|kar ?(?:o|do))", "new {0}"),
     (r"(?:aaj (?:ka )?|kal (?:ka )?)?(?:(.+?) (?:ka|mein|me) )?(?:mausam|weather)(?: aaj)?(?: (?:kaisa|kesa|kya))?(?: hai| rahega)?(?: batao| dikhao)?", "weather in {0}"),
-    (rf"(\d{{1,3}}) (?:minute|min|minutes) (?:ka |ke liye )?(?:timer|alarm)(?: {PLAY}| {DO}| set {DO})?|(?:timer|alarm) (\d{{1,3}}) (?:minute|min|minutes) (?:ka )?(?:{PLAY}|{DO}|set {DO})", "set a timer for {0} minutes"),
+    (rf"(\d{{1,3}}) (?:minute|min|minutes) (?:ka |ke liye )?(?:timer|alarm)(?: {PLAY}| {DO}| set {DO})?|(?:timer|alarm) (\d{{1,3}}) (?:minute|min|minutes) (?:ka )?(?:{PLAY}|{DO}|set {DO})|(?:timer|alarm) (?:{PLAY}|{DO}|set {DO}) (\d{{1,3}}) (?:minute|min|minutes)(?: ka| ke liye)?", "set a timer for {0} minutes"),
     (rf"(?:kal )?(?:subah |savere )(\d{{1,2}}) baje (?:ka )?(?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0} am"),
     (rf"(?:kal )?(?:shaam |sham |raat |dopahar )(?:ko )?(\d{{1,2}}) baje (?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0} pm"),
     (rf"(?:kal )?(\d{{1,2}}) baje (?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0}"),

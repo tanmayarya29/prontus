@@ -1,5 +1,7 @@
 """The wide test, and everything it leans on. The part that needs a model runs on the owner's Mac: prontus test."""
 
+import re
+
 import pytest
 
 from prontus import exam
@@ -124,7 +126,7 @@ def test_history_keeps_no_secrets_and_can_be_off(tmp_path):
     engine = Engine(exam.world(), history=History(tmp_path / "h.jsonl"))
     for said in ("volume up", "type my password is hunter2", "remember that my card is 4111 1111 1111 1111"):
         engine.run(said)
-    text = (tmp_path / "h.jsonl").read_text()
+    text = re.sub(r'"at": \d+', "", (tmp_path / "h.jsonl").read_text())  # the time of day can spell 4111 by itself
     assert "volume up" in text and "hunter2" not in text and "4111" not in text and (tmp_path / "h.jsonl").stat().st_mode & 0o777 == 0o600
     engine.history.on = False
     engine.run("volume down")
@@ -261,6 +263,25 @@ def test_typing_into_a_numbered_field_clicks_it_first():
 def test_it_is_told_which_language_to_answer_in():
     snap = Snapshot("Notes")
     assert "Answer in English." in render(Ask("what is this", snap)) and "Hinglish" in render(Ask("yeh kya hai", snap))
+    for said in ("quelle heure est-il à Paris", "¿qué dice esta página?", "এই পাতায় কী লেখা আছে", "このページを要約して"):
+        assert "Answer in the same language as the request" in render(Ask(said, snap)), said
+    assert "in Devanagari" in render(Ask("हे पान काय सांगते", snap))
+
+
+def test_without_a_model_it_says_one_is_needed():
+    for said, words in (("reply that Friday works", "needs a model"), ("is mail ka reply likho", "model chahiye")):
+        mac = exam.world()
+        mac.front = mac._apps["Mail"]
+        result = Engine(mac, None, confirm=lambda *a: False).run(said)
+        assert not result.ok and words in result.message, result.message
+
+
+@pytest.mark.parametrize("said, words", [("date kya hai", "hai."), ("kya date hai", "hai."), ("aaj konsa din hai", "hai."), ("तारीख क्या है", "hai."), ("timer lagao 5 minute ka", "")])
+def test_everyday_hinglish_needs_no_model(said, words):
+    mac = exam.world()
+    result = Engine(mac, None, confirm=lambda *a: False).run(said)
+    assert result.ok and words in result.message, result.message
+    assert mac.log == (["system timer 300"] if "timer" in said else [])
 
 
 def test_offline_means_no_helper():

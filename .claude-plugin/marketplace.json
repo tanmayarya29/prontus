@@ -1,0 +1,12 @@
+{
+  "name": "prontus",
+  "description": "The Prontus plugin: let Claude Code use your Mac, asking before anything risky.",
+  "owner": { "name": "Tanmay Mishra" },
+  "plugins": [
+    {
+      "name": "prontus",
+      "source": "./integrations/claude-plugin",
+      "description": "Fast, local control of your Mac: open apps, click, type and read the screen, with a yes from you before anything risky."
+    }
+  ]
+}

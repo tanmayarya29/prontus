@@ -538,7 +538,7 @@ def init(args, cfg) -> int:
     model = args.model if args.model is not None else (config.recommend(_ram_gb()) if args.planner == "ollama" else "")
     offline = args.planner in {"ollama", "none"}
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(config.TEMPLATE.format(name=args.name, planner=args.planner, model=model, offline=str(offline).lower(),
+    path.write_text(config.TEMPLATE.format(name=args.name, planner=args.planner, model=model, offline=str(offline).lower(), language=args.language,
                                            allow_scripts=str(args.scripts).lower()))
     print(f"Wrote {path}: planner {args.planner}, model {model or 'default'}, offline {str(offline).lower()}")
     return 0
@@ -738,6 +738,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("init", help="write settings that fit this Mac")
     p.add_argument("--planner", default="ollama", choices=["ollama", "openai", "claude-code", "anthropic", "none"])
     p.add_argument("--model")
+    p.add_argument("--language", default="english", choices=["english", "hindi", "both"])
     p.add_argument("--name", default="Prontus", type=config.check_name)
     p.add_argument("--scripts", action="store_true", help="allow requests from Shortcuts and scripts")
     p.add_argument("--force", action="store_true")

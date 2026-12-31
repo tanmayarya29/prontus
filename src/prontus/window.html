@@ -161,6 +161,7 @@ function el(kind, attrs = {}, ...inside) {
   if (classes.length) node.className = classes.join(" ");
   for (const [k, v] of Object.entries(attrs)) {
     if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+    else if (tag === "textarea" && k === "value") node.value = v;  // a textarea ignores the attribute, and Save would write blanks
     else if (k in node && typeof v !== "string") node[k] = v;
     else node.setAttribute(k, v);
   }
@@ -382,7 +383,7 @@ const PAGES = {
           return row(mark(!rest, rest), text(m.name, detail), el("span.tag" + (rest ? ".bad" : ""), {}, tag));
         })),
       ] : null,
-      el("div.list", {}, [row(mark(!s.helper), text("Nobody", "Everything stays on this Mac"), s.helper ? btn("Choose", async () => swap(await run("helper", {name: ""}), "models")) : null),
+      el("div.list", {}, [row(mark(!s.helper), text("Nobody", "No model outside this Mac. Weather and searches you ask for still go online"), s.helper ? btn("Choose", async () => swap(await run("helper", {name: ""}), "models")) : null),
         ...s.helpers.map(h => {
           const key = el("input.box", {type: "password", placeholder: "Paste your free key", "aria-label": `${h.name} key`, autocomplete: "off"});
           const choose = async () => swap(await run("helper", {name: h.id, allow: true, key: key.value}), "models");
@@ -440,7 +441,7 @@ const PAGES = {
     clearTimeout(setup.timer);
     if (left) setup.timer = setTimeout(() => { if (here === "setup") go("setup"); }, 2500);
     return [el("div.hero", {}, logo(48), el("div", {}, el("h1", {}, left ? `Hi, I am ${s.name}` : "Ready"),
-        el("p.soft", {}, left ? "Two things have to be on before I can do anything. This page notices by itself when they are." : "Try something harmless first. Watch my pointer do it."),
+        el("p.soft", {}, left ? "Switch on what is marked below before I can do anything. This page notices by itself when you have." : "Try something harmless first. Watch my pointer do it."),
         left ? null : btn("Open Notes and type hello", () => call("ask", {text: "open Notes and type hello"}), ".go"))),
       el("div.list", {}, s.ready.map(need)),
       thisMac(s), el("h2", {}, "Shortcuts"), shortcuts(s),

@@ -1,25 +1,45 @@
 <p align="center"><img src="docs/icon.png" width="120" alt=""></p>
 <h1 align="center">Prontus</h1>
-<p align="center"><b>Say it, and your Mac does it.</b> Open source, offline first, in English, Hindi and Hinglish.</p>
-<p align="center"><a href="https://tanmayarya29.github.io/prontus/">Website</a> · <a href="https://tanmayarya29.github.io/prontus/download.html">Download</a> · <a href="https://tanmayarya29.github.io/prontus/guide.html">Guide</a></p>
+<p align="center"><b>Say it, and your Mac does it.</b> Open source and offline first. English, Hindi and Hinglish work offline; share your screen to talk in more languages through Google's Gemini Live.</p>
+<p align="center"><a href="https://tanmayarya29.github.io/prontus/">Website</a> · <a href="https://tanmayarya29.github.io/prontus/download.html">Download</a> · <a href="https://tanmayarya29.github.io/prontus/guide.html">Guide</a> · <a href="https://tanmayarya29.github.io/prontus/skydive-alternative.html">Skydive alternative</a> · <a href="https://tanmayarya29.github.io/prontus/offline-voice-control-mac.html">Offline voice control</a> · <a href="https://tanmayarya29.github.io/prontus/hindi-voice-control-mac.html">Hindi and Hinglish</a></p>
 <p align="center">
   <a href="https://github.com/tanmayarya29/prontus/actions/workflows/ci.yml"><img src="https://github.com/tanmayarya29/prontus/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-Apache--2.0-0b7a77" alt="Apache 2.0"></a>
+  <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
-![The main window](docs/window.png)
+**Try it now** (Apple Silicon Mac): paste this into Terminal. [What it does](#install).
+
+```sh
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash
+```
+
+![The main window, with a request box and recent requests in English and Hinglish](docs/shots/window-home.png)
+
+## See it
+<p align="center"><img src="docs/shots/demo.gif" width="760" alt="Prontus hears “youtube pe lofi chalao” and says it is done, ticks off a plan and shows a table of prices, then asks before it clicks Buy now"></p>
+
+| Asks before it buys | Shows answers as cards |
+|---|---|
+| ![A question card over the bar: Click Buy now? with the buttons Don't and Do it](docs/shots/question.png) | ![A card with a table of three shoes, their prices and whether they are in stock](docs/shots/card-table.png) |
+| **Your day, asked in Hinglish** | **Dark mode** |
+| ![The request aaj ka plan kya hai, and a card with four calendar entries](docs/shots/card-day.png) | ![The main window in dark mode](docs/shots/window-home-dark.png) |
+
+These are pictures of the real app, taken by [a workflow](.github/workflows/shots.yml) on a pretend Mac with made-up data; the cards and the plan are examples, not a model's answers. The film is shortened, so it says nothing about speed.
 
 > "open Notes and type buy milk" · "awaaz kam karo" · "youtube pe lofi chalao" · "reply that Friday works" · "is page pe refund ke baare mein kya likha hai"
+>
+> The first three need no model. The last two do.
 
 Tools like OpenAI's Skydive send your screen to the cloud for every request. Prontus bets that **the fastest model call is the one you never
 make**. Most everyday commands run in about a millisecond of thinking, with no model at all. The rest go to a small model on your Mac, and
 only if you allow it, hard ones go to Claude or a free cloud model.
 
-**Version 0.1, early.** It works on the author's Mac. Expect rough edges, and please [tell us what it got wrong](../../issues/new/choose).
+**Version 0.3, early.** It works on the author's Mac. Expect rough edges, and please [tell us what it got wrong](../../issues/new/choose).
 
 ## What it does
 - **Acts:** opens apps, clicks by name, types, searches, scrolls, sound, music, Wi-Fi, timers, calendar, reminders, folders, terminal.
-- **Understands:** three languages mixed freely, typos ("opun notes"), "don't" and "mat", and follow-ups ("no, the red one").
+- **Understands:** English, Hindi and Hinglish mixed freely with no model (other typed languages go to your model, which is asked to answer in kind), typos ("opun notes"), "don't" and "mat", and follow-ups ("no, the red one").
 - **Learns:** "when I say good night, lock the screen" · "no, I meant Slack" · thumbs down. It reads each app's menus, so it knows their shortcuts.
 - **Finishes long jobs:** it writes a plan, ticks it off on a card, reads several web pages at once, and stops to ask when it needs you.
 - **Shows answers as cards:** tables, checklists, drafts, figures, live timers, your day. Copy them, save them in Notes, or add them to Reminders.
@@ -32,6 +52,7 @@ only if you allow it, hard ones go to Claude or a free cloud model.
 - **Draws to explain:** arrows, ovals, underlines and a spotlight over the screen, as if by hand.
 - **Share your screen and talk:** say "share my screen". It sees the front window once a second, hears you all the time, answers aloud, draws on the
   screen and does things when you ask. Uses Gemini Live with your own key, asks before the first time, and a sign with a Stop button stays on top.
+  Google lists 70 languages for Gemini Live, so talking is not held to three here. We have not tested Prontus in the others.
 - **Draws in your own app:** "draw a car" moves the pencil of the app in front along the outlines. An app without a pencil gets the picture pasted in.
   It looks whether the drawing really arrived before it says so.
 - **Keeps an eye on the screen:** "what did that error say?" works after the message is gone, and "tell me when the download is finished" watches that
@@ -70,15 +91,36 @@ words are known. Nothing is done before you have finished. Switch that off with 
 Sources and dates: [docs/RESEARCH.md](docs/RESEARCH.md). Not affiliated with OpenAI or Anthropic.
 
 ## Install
-You need an Apple Silicon Mac, [uv](https://docs.astral.sh/uv/) and, for the local model, [Ollama](https://ollama.com/download).
+On an Apple Silicon Mac, paste this into Terminal:
 
 ```sh
-git clone https://github.com/tanmayarya29/prontus && cd prontus
-./install.sh
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash
 ```
 
-It asks before each download, and before anything may leave your Mac. Then switch on Prontus where macOS asks for it, and try
-"open Notes and type hello".
+It installs what it needs, builds the app and opens it, and asks before a large download. Switch on Prontus where macOS asks for it, and
+try "open Notes and type hello". Everyday commands need no model; add one later with `prontus use local`
+(needs [Ollama](https://ollama.com/download)). Run the same line again to update.
+
+Not for you? One line removes it and keeps your settings:
+
+```sh
+curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall
+```
+
+**Try these first**, typed after Control-Option-Space or spoken after Control-Option-M. None of them needs a model:
+
+| Say | It does |
+|---|---|
+| `notes kholo` | opens Notes |
+| `awaaz kam karo` | turns the volume down |
+| `neeche scroll karo` | scrolls down |
+| `youtube pe arijit singh chalao` | finds Arijit Singh on YouTube |
+| `notes kholo aur doodh lana hai likho` | opens Notes and types "doodh lana hai" |
+| `chrome mat kholo` | nothing: it understands "don't" |
+| `आवाज़ कम करो` | Devanagari works too |
+
+Prefer to read first? The script is [site/get.sh](site/get.sh). Or clone the repository and run `./install.sh`, which also offers the
+extras: terminal commands, your other AI apps, Shortcuts.
 
 **[The user guide](docs/GUIDE.md)** covers first run, what to say, choosing a model, fixing problems and uninstalling.
 
@@ -104,7 +146,8 @@ say = ["new issue {title}"]
 steps = [["open", "Linear"], ["press", "c"], ["type", "{title}"]]
 ```
 
-`prontus skills --add linear.toml`. Other commands: `prontus models`, `prontus helper claude`, `prontus connect`, `prontus phone` (use your Mac from
+`prontus skills --add linear.toml`. In Claude Code, `/plugin marketplace add tanmayarya29/prontus` adds the
+[Prontus plugin](integrations/claude-plugin). Other commands: `prontus models`, `prontus helper claude`, `prontus connect`, `prontus phone` (use your Mac from
 your phone), `prontus terminal on`, `prontus doctor`.
 
 ## Help

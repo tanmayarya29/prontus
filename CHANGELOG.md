@@ -1,0 +1,46 @@
+# Changelog
+
+Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
+
+## 0.3.1
+
+- Remove it with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall`. Settings are kept.
+- The README and download page list Hindi and Hinglish commands to try first.
+- The README and website say that screen sharing, through Gemini Live, is not limited to three languages.
+- A typed request in another language asks the model to answer in that language, not in English.
+- Without a model, a harder request says it needs one, and where to add it.
+- Settings say that weather, searches and speed tests you ask for still go online when offline.
+- More Hinglish works without a model: "date kya hai", "aaj konsa din hai", "timer lagao 5 minute ka".
+- Not signed or notarised by Apple, so macOS may block `Install Prontus.command` if you double-click it. Run `bash install.sh` in Terminal instead.
+
+## 0.3.0
+
+- On a Mac with no model, the setup page says so and offers one, and no longer waits for it.
+- The short setup listens for English and Hindi, also when you download the speech model later.
+- Claude Code users can add the plugin with `/plugin marketplace add tanmayarya29/prontus`.
+- Install with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash`. Run it again to update.
+- A short setup (`./install.sh --quick`) that only asks before a large download. No model is needed to start.
+- The installer gets uv itself, and asks for Apple's command line tools up front when they are missing.
+
+## 0.2.0
+
+- First-run setup, and a Guide page in the app.
+- Web tasks check each step and try another way when one does not work.
+- It asks before it trashes or removes anything, and never presses a button twice when the first press showed nothing.
+- More safety checks on long tasks.
+- It says when it draws an original character instead of someone else's.
+- Better at telling whether something takes one click or two.
+- Fixed: saving the "Knows you" page no longer erases what it had saved.
+
+**Downloads**
+
+- `Prontus-0.2.0-mac.zip`: unzip, keep the folder (the app runs from it), open Terminal in it and run `bash install.sh`.
+- `prontus-0.2.0-py3-none-any.whl`: for people who manage Python tools themselves.
+- `SHA256SUMS`: check a download with `shasum -a 256 -c SHA256SUMS --ignore-missing`.
+
+Early software that clicks and types on your Mac. It is not signed or notarised by Apple, so macOS may block
+`Install Prontus.command` if you double-click it. Running `bash install.sh` in Terminal is the simplest way.
+
+## 0.1.0
+
+First public release, installed from the source.

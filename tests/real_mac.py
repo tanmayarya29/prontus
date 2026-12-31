@@ -73,6 +73,20 @@ def main() -> None:
         if not answers or "Control your Mac" not in answers[0]:
             print(f"FAILED page: {answers}", flush=True)
             os._exit(1)
+        bar.engine.me.about = "Designer in Pune"
+        step("page teach again", lambda: bar._window.tell({"open": "teach"}))
+        time.sleep(2)
+        boxes: list[str] = []
+
+        def filled() -> None:
+            js = "[...document.querySelectorAll('textarea')].map(t => t.value).join('|')"
+            web.evaluateJavaScript_completionHandler_(js, lambda text, error: boxes.append(str(text)))
+
+        step("read the saved text back", filled)
+        time.sleep(1)
+        if not boxes or "Designer in Pune" not in boxes[0]:
+            print(f"FAILED saved text is not shown: {boxes}", flush=True)
+            os._exit(1)
         from prontus import portrait
 
         report = portrait.tour(bar, Path("pictures"))
