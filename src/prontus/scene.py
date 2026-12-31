@@ -18,6 +18,12 @@ _SPOT = {"top": "top", "upper": "top", "upar": "top", "bottom": "bottom", "lower
 _WORDS = "|".join(_SPOT)
 _AT = re.compile(rf"(.+?)\s+(?:on|at|in|to|from)\s+(?:the\s+)?((?:{_WORDS})(?:[\s-]+(?:{_WORDS}))?)(?:\s+(?:hand\s+)?(?:side|corner|of\b.*))?", re.I)
 _FRONT = re.compile(rf"(?:the\s+)?((?:{_WORDS})(?:[\s-]+(?:{_WORDS}))?)\s*(?:most\s+|wal[aei]\s+|side\s+wal[aei]\s+|side\s+)?(.+)", re.I)
+_NAME_CLEAN = re.compile(r"^(?:the|that|this)\s+|\s+(?:button|icon|link|tab|one|wal[aei])$", re.I)
+_SPLIT_WORDS = re.compile(r"[\s-]+")
+_ALERT = re.compile(r"\b(?:error|failed|failure|invalid|incorrect|wrong|required|cannot|can't|couldn't|could not|denied|expired|missing|unavailable|out of stock|sold out|must (?:be|have|contain)|use the form)\b", re.I)
+_OWNER_ROLES = frozenset({"button", "link", "checkbox", "menuitem", "popup", "field", "image"})
+_SIGN_ROLES = frozenset({"text", "heading", "link", "image", "row"})
+_ALERT_ROLES = frozenset({"text", "heading", "status", "alert"})
 
 
 def frame(snap: Snapshot) -> Rect | None:
@@ -64,30 +70,73 @@ def ordered(elements: list[Element], window: Rect | None) -> list[tuple[str, lis
 
 
 def owners(snap: Snapshot, shown: list[Element]) -> dict[int, str]:
-    """For controls that share a name: the words each one belongs to, by the nearest text that is not shared itself."""
+    """For controls that share a name: the words each one belongs to, by the nearest unique text (or spot if none)."""
     counted = Counter((e.role, e.label) for e in shown if e.label)
-    twins = [e for e in shown if e.rect is not None and counted[e.role, e.label] > 1 and e.role in {"button", "link", "checkbox", "menuitem", "popup", "field", "image"}]
+    twins = [e for e in shown if e.rect is not None and counted[e.role, e.label] > 1 and e.role in _OWNER_ROLES]
     if not twins or len(twins) > 60:
         return {}
     names = Counter(e.label for e in snap.elements if e.label)
-    signs = [e for e in snap.elements if e.rect is not None and names[e.label] == 1 and 3 < len(e.label) < 140 and e.role in {"text", "heading", "link", "image", "row"}]
+    signs = sorted(
+        (
+            (e.rect.x, e.rect.y, e.rect.x + e.rect.w, e.rect.y + e.rect.h, e.label, 30.0 if e.role in {"heading", "link"} else 0.0, e)
+            for e in snap.elements
+            if e.rect is not None and names[e.label] == 1 and 3 < len(e.label) < 140 and e.role in _SIGN_ROLES
+        ),
+        key=lambda s: s[1],
+    )
     out: dict[int, str] = {}
     for e in twins:
         x, y = e.rect.center
-        best, far = None, 420.0
-        for s in signs:
-            if s is e or s.label == e.label:
+        best_label, far = "", 420.0
+        for sx, sy, sx2, sy2, slabel, bonus, s in signs:
+            if sy > y + 210.0:
+                break
+            if sy2 < y - 450.0 or s is e or slabel == e.label:
                 continue
-            r = s.rect
-            dx = max(r.x - x, 0.0, x - r.x - r.w)
-            dy = max(r.y - y, 0.0, y - r.y - r.h)
+            dx = max(sx - x, 0.0, x - sx2)
+            dy = max(sy - y, 0.0, y - sy2)
             # What a button belongs to is beside it on the same line, or above it. Below it is mostly the next thing.
-            away = dx * 1.3 + dy * (2.2 if r.y > y else 1.0) - (30 if s.role in {"heading", "link"} else 0)
+            away = dx * 1.3 + dy * (2.2 if sy > y else 1.0) - bonus
             if away < far:
-                best, far = s, away
-        if best is not None:
-            out[e.id] = best.label[:60]
-    return out if len(set(out.values())) > 1 else {}
+                best_label, far = slabel, away
+        if best_label:
+            out[e.id] = best_label[:60]
+    if len(set(out.values())) > 1:
+        return out
+    window = frame(snap)
+    if window is not None:
+        spots = {e.id: spot(e.rect, window) for e in twins}
+        if len(set(spots.values())) > 1:
+            return spots
+    return {}
+
+
+def highlights(snap: Snapshot) -> list[str]:
+    """Compact screen-state cues the model must not miss: open dialogs, focused field, and visible errors/alerts."""
+    out: list[str] = []
+    if snap.dialog:
+        default = f" (default: {snap.default[:40]!r})" if snap.default else ""
+        out.append(f"Dialog open{default}")
+    elif snap.default:
+        out.append(f"Default button: {snap.default[:40]!r}")
+    focused = snap.focused
+    if focused is not None and (focused.label or focused.role == "field"):
+        window = frame(snap)
+        where = f" ({spot(focused.rect, window)})" if window is not None and focused.rect is not None else ""
+        label = focused.label[:50] or "unnamed"
+        kind = " password" if focused.secure else ""
+        out.append(f"Focused: {focused.role} {label!r}{kind}{where}")
+    alerts: list[str] = []
+    for e in snap.elements:
+        if e.role in _ALERT_ROLES and e.label and not e.secure and len(e.label) < 160 and _ALERT.search(e.label):
+            clean = " ".join(e.label.split())[:100]
+            if clean not in alerts:
+                alerts.append(clean)
+            if len(alerts) >= 2:
+                break
+    if alerts:
+        out.append(f"Visible alert: {' | '.join(alerts)}")
+    return out
 
 
 def layout(snap: Snapshot) -> str:
@@ -115,8 +164,8 @@ def aim(words: str) -> tuple[str, set[str]] | None:
         name, where = m[2], m[1]
     else:
         return None
-    name = re.sub(r"^(?:the|that|this)\s+|\s+(?:button|icon|link|tab|one|wal[aei])$", "", name.strip(), flags=re.I).strip()
-    places = {_SPOT[w.lower()] for w in re.split(r"[\s-]+", where) if w.lower() in _SPOT}
+    name = _NAME_CLEAN.sub("", name.strip()).strip()
+    places = {_SPOT[w.lower()] for w in _SPLIT_WORDS.split(where) if w.lower() in _SPOT}
     return (name, places) if name and places else None
 
 

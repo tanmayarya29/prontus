@@ -8,6 +8,7 @@ not at what was tried. What the owner says next ("something calmer", "go ahead")
 from __future__ import annotations
 
 import json
+import os
 import re
 import time
 from dataclasses import dataclass, field
@@ -39,6 +40,25 @@ _OFFER = re.compile(r"\?\s*$|\b(?:if you (?:want|like)|want me to|should i|shall
 _NOD = re.compile(r"(?:ok|okay|accha|acha|achha|theek hai|thik hai|theek|hmm+|right|alright|fine|good|haan|han|ha|yes|yeah|yep|sure)[\s.!,]*", re.I)
 _LENGTH = re.compile(r"\b\d+ (?:hours?|minutes?|seconds?)\b(?:[, ]+\d+ (?:minutes?|seconds?))*", re.I)
 _AD = re.compile(r"\b(?:sponsored|advertisement|ad ·|play short|shorts?)\b", re.I)
+_VIDEO_SPLIT = re.compile(r" by | \| ")
+_PLAYER_BTN = re.compile(r"(pause|play)(?: \(k\)| keyboard shortcut k|$)", re.I)
+_SECRET_KV = re.compile(r"(\b(?:password|passcode|otp|cvv|pin|secret|api[ _-]?key|access[ _-]?token|auth[ _-]?token)\b\s*[:=]\s*)(\S+)", re.I)
+_SECRET_TOKEN = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{12,}|Bearer\s+[A-Za-z0-9._~+/=-]{12,})\b", re.I)
+
+_MAX_TRAIL = 8
+_MAX_NOTES = 8
+_MAX_DEAD = 8
+_MAX_DID = 24
+
+
+def _clean_note(text: str, limit: int = 160) -> str:
+    """Compact single-line observation text, masking obvious secrets/tokens before keeping or persisting."""
+    out = " ".join(str(text).split())
+    if not out:
+        return ""
+    out = _SECRET_KV.sub(r"\1[redacted]", out)
+    out = _SECRET_TOKEN.sub("[redacted]", out)
+    return out[:limit]
 
 
 @dataclass
@@ -49,6 +69,9 @@ class Goal:
     parts: list[str] = field(default_factory=list)  # of a long request
     at: int = 0                                     # how many of them are finished
     kept: list[str] = field(default_factory=list)   # facts found on the way
+    trail: list[str] = field(default_factory=list)  # app/window titles visited, oldest first
+    notes: list[str] = field(default_factory=list)  # key observations: screen errors, failed clicks, tool outputs
+    dead: list[str] = field(default_factory=list)   # already-tried actions that changed nothing or failed
     reply: str = ""
     reached: bool = False
     stopped: bool = False
@@ -59,23 +82,85 @@ class Goal:
         """Whether a plain "yes" can mean something: we offered or asked, or it is not finished and nobody stopped it."""
         return time.monotonic() - self.when < OPEN_FOR and not self.stopped and (bool(self.did or self.reply) and not self.reached or bool(_OFFER.search(self.reply)))
 
+    @property
+    def has_context(self) -> bool:
+        """Whether this goal has accumulated enough state to show the compact ledger."""
+        return bool(self.did or self.changes or self.parts or self.kept or self.notes or self.dead or len(self.trail) > 1)
+
+    def visit(self, app: str, title: str = "") -> None:
+        """Record where we are (app and optional short window title), deduplicating consecutive visits."""
+        app = _clean_note(app, 40)
+        if not app:
+            return
+        short_title = _clean_note(title, 40)
+        spot = f"{app}: {short_title}" if short_title and short_title.lower() != app.lower() else app
+        if self.trail and self.trail[-1] == spot:
+            return
+        self.trail.append(spot)
+        if len(self.trail) > _MAX_TRAIL:
+            del self.trail[:-_MAX_TRAIL]
+
+    def observe(self, text: str) -> None:
+        """Record a key observation (error, failed action, tool/read finding), sanitized and bounded."""
+        item = _clean_note(text, 160)
+        if not item:
+            return
+        if item in self.notes:
+            self.notes.remove(item)
+        self.notes.append(item)
+        if len(self.notes) > _MAX_NOTES:
+            del self.notes[:-_MAX_NOTES]
+
+    def mark_dead(self, action: str) -> None:
+        """Record an already-tried action that failed or changed nothing, so later rounds avoid repeating it."""
+        item = _clean_note(action, 120)
+        if not item:
+            return
+        if item in self.dead:
+            return
+        self.dead.append(item)
+        if len(self.dead) > _MAX_DEAD:
+            del self.dead[:-_MAX_DEAD]
+
     def progress(self) -> str:
         """ "2 of 5", for the caption."""
         return f"{min(self.at + 1, len(self.parts))} of {len(self.parts)}  ·  " if self.parts else ""
 
+    def ledger(self) -> str:
+        """Compact plain-language status summary for side questions while a task is running."""
+        bits = [f"Working on: {_clean_note(self.text, 120)}"]
+        if self.parts:
+            done_n = min(self.at, len(self.parts))
+            cur = self.parts[self.at] if self.at < len(self.parts) else "wrapping up"
+            bits.append(f"Part {min(done_n + 1, len(self.parts))} of {len(self.parts)}: {cur}")
+        if self.trail:
+            bits.append(f"In: {self.trail[-1]}")
+        if self.notes:
+            bits.append(f"Last note: {self.notes[-1]}")
+        elif self.did:
+            bits.append(f"Last step: {self.did[-1]}")
+        return ". ".join(bits) + "."
+
     def lines(self) -> list[str]:
-        """For the model: the goal, how it changed, and how far it got."""
-        out = [f"Goal so far: {self.text[:300]}"]
-        out += [f"  then the owner said: {c[:200]}" for c in self.changes[-4:]]
+        """For the model: compact structured ledger of goal, trail, plan, kept facts, observations and dead tries."""
+        out = [f"Goal so far: {_clean_note(self.text, 300)}"]
+        out += [f"  then the owner said: {_clean_note(c, 200)}" for c in self.changes[-4:]]
+        if self.trail:
+            out.append(f"  where: {' -> '.join(self.trail[-6:])}")
         if self.did:
             out.append(f"  done for it: {'; '.join(self.did[-6:])}")
         if self.parts:
             out.append("  plan: " + "; ".join(f"{n + 1}. {p} [{'finished' if n < self.at else 'now' if n == self.at else 'to do'}]" for n, p in enumerate(self.parts)))
         if self.kept:
-            out.append(f"  you noted: {' | '.join(self.kept)[-1800:]}")
+            out.append(f"  you noted: {' | '.join(self.kept)[-1200:]}")
+        if self.notes:
+            out.append(f"  observations: {' | '.join(self.notes[-5:])[-600:]}")
+        if self.dead:
+            out.append(f"  already tried (avoid repeating): {'; '.join(self.dead[-5:])[-400:]}")
         if self.reply:
-            out.append(f"  you last said: {self.reply[:300]}")
-        return [*out, f"  state: {'reached' if self.reached else 'not reached yet'}"]
+            out.append(f"  you last said: {_clean_note(self.reply, 300)}")
+        state = "reached" if self.reached else "stopped" if self.stopped else "not reached yet"
+        return [*out, f"  state: {state}"]
 
 
 class Goals:
@@ -94,8 +179,27 @@ class Goals:
             if g.reached or g.stopped:
                 self.path.unlink(missing_ok=True)
                 return
-            self.path.write_text(json.dumps({"at": time.time(), **{k: getattr(g, k) for k in ("text", "changes", "did", "parts", "kept", "reply")}, "part": g.at}, ensure_ascii=False))
-            self.path.chmod(0o600)
+            payload = {
+                "at": time.time(),
+                "text": _clean_note(g.text, 500),
+                "changes": [_clean_note(c, 240) for c in g.changes[-12:]],
+                "did": [_clean_note(d, 140) for d in g.did[-_MAX_DID:]],
+                "parts": [_clean_note(p, 100) for p in g.parts[:12]],
+                "kept": [_clean_note(k, 300) for k in g.kept[-8:]],
+                "trail": [_clean_note(t, 80) for t in g.trail[-_MAX_TRAIL:]],
+                "notes": [_clean_note(n, 160) for n in g.notes[-_MAX_NOTES:]],
+                "dead": [_clean_note(d, 120) for d in g.dead[-_MAX_DEAD:]],
+                "reply": _clean_note(g.reply, 400),
+                "part": g.at,
+            }
+            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            tmp = self.path.with_suffix(self.path.suffix + ".tmp")
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            try:
+                os.write(fd, data)
+            finally:
+                os.close(fd)
+            os.replace(tmp, self.path)
         except OSError:
             pass
 
@@ -105,8 +209,18 @@ class Goals:
         try:
             d = json.loads(path.read_text())
             if time.time() - d["at"] < 6 * 3600 and d["text"]:
-                self.now = Goal(d["text"], changes=list(d["changes"]), did=list(d["did"]), parts=list(d["parts"]), kept=list(d["kept"]), reply=str(d["reply"]) or "I was in the middle of this.")
-                self.now.at, self.now.when = int(d["part"]), time.monotonic()
+                self.now = Goal(
+                    d["text"],
+                    changes=list(d.get("changes", ())),
+                    did=list(d.get("did", ())),
+                    parts=list(d.get("parts", ())),
+                    kept=list(d.get("kept", ())),
+                    trail=list(d.get("trail", ())),
+                    notes=list(d.get("notes", ())),
+                    dead=list(d.get("dead", ())),
+                    reply=str(d.get("reply") or "") or "I was in the middle of this.",
+                )
+                self.now.at, self.now.when = int(d.get("part", 0)), time.monotonic()
         except (OSError, ValueError, KeyError, TypeError):
             pass
 
@@ -128,7 +242,9 @@ class Goals:
     def note(self, steps: list[Step], reply: str, reached: bool, stopped: bool = False) -> None:
         if self.now is not None:
             self.now.stopped = stopped
-            self.now.did += [s.describe()[:120] for s in steps if s.kind != "wait"]
+            self.now.did += [_clean_note(s.describe(), 120) for s in steps if s.kind != "wait"]
+            if len(self.now.did) > _MAX_DID:
+                del self.now.did[:-_MAX_DID]
             self.now.reply, self.now.reached, self.now.when = reply, reached, time.monotonic()
             self.keep()
 
@@ -201,12 +317,12 @@ def which_video(request: str) -> int | None:
 
 def video_name(label: str) -> str:
     name = _LENGTH.sub("", label).strip(" ,-|")
-    return re.split(r" by | \| ", name)[0].strip()[:70] or "it"
+    return _VIDEO_SPLIT.split(name)[0].strip()[:70] or "it"
 
 
 def player(snap: Snapshot) -> tuple[str, Element | None]:
     """"playing", "paused" or "" when no player is on screen, with its button."""
     for e in snap.elements:
-        if e.role == "button" and (m := re.match(r"(pause|play)(?: \(k\)| keyboard shortcut k|$)", e.label.strip(), re.I)):
+        if e.role == "button" and (m := _PLAYER_BTN.match(e.label.strip())):
             return ("playing" if m[1].lower() == "pause" else "paused"), e
     return "", None

@@ -353,3 +353,93 @@ def test_a_file_in_finder_is_opened_with_two_clicks():
     assert _clicked("Finder", [("row", "Invoice.pdf")], step, "can you open my invoice file") == ["double_click Invoice.pdf"]
     assert _clicked("Finder", [("row", "Invoice.pdf")], step, "select my invoice file please") == ["click Invoice.pdf"]
     assert _clicked("Finder", [("row", "Downloads")], step, "open my downloads folder list") == ["click Downloads"]
+
+
+def test_chat_aside_answers_while_a_long_task_runs():
+    started = threading.Event()
+    release = threading.Event()
+
+    class Blocking(Scripted):
+        def plan(self, ask):
+            started.set()
+            release.wait(2.0)
+            yield End("done", "Finished.")
+
+    m = mac()
+    engine = Engine(m, Blocking())
+    worker = threading.Thread(target=engine.run, args=("organize every note in my folder carefully",))
+    worker.start()
+    try:
+        assert started.wait(1.0)
+        engine.goals.now.observe("Error: Could not save draft")
+        status = engine.chat_aside("what are you doing?")
+        assert "organize every note" in status
+        err = engine.chat_aside("what did that error say?")
+        assert "Could not save draft" in err
+        assert engine.chat_aside("2 + 2") == "4"
+        assert engine.chat_aside("volume up")
+        assert engine.chat_aside("open Mail") == ""
+    finally:
+        release.set()
+        worker.join(2.0)
+
+
+def test_aside_routes_through_gate_and_skips_when_confirm_all():
+    m = mac()
+    engine = Engine(m)
+    gated = []
+    real_gate = engine._gate
+
+    def spy_gate(step, element, view, request, from_model):
+        gated.append(step.kind)
+        return real_gate(step, element, view, request, from_model)
+
+    engine._gate = spy_gate
+    assert engine.aside("mute") and gated == ["system"]
+    engine.confirm_all = True
+    assert engine.aside("volume up") == ""
+
+
+def test_action_failed_after_app_switch_updates_app_instead_of_declining():
+    m = mac()
+    brain = Scripted(
+        {"steps": [{"do": "open", "text": "Mail"}, {"do": "click", "label": "Missing Button"}], "status": "continue", "say": ""},
+        {"steps": [], "status": "done", "say": "Recovered in Mail."},
+    )
+    result = Engine(m, brain).run("open mail and check the missing button for me")
+    assert result.ok and result.message == "Recovered in Mail."
+    assert any("could not find" in n.lower() for n in brain.asked[1].splitlines())
+
+
+def test_scene_highlights_and_owner_spot_fallback():
+    from prontus import scene
+    from prontus.planners.base import news
+    from prontus.types import Element, Rect
+
+    snap = Snapshot(
+        "Safari",
+        "Checkout",
+        [
+            Element(0, "button", "Buy", Rect(20, 40, 80, 30)),
+            Element(1, "button", "Buy", Rect(800, 500, 80, 30)),
+            Element(2, "field", "Password", Rect(100, 200, 200, 30), value="secret123", focused=True, secure=True),
+            Element(3, "text", "Error: card expired", Rect(100, 240, 240, 24)),
+        ],
+        (1440, 900),
+        dialog=True,
+        default="Continue",
+        window=Rect(0, 0, 1440, 900),
+    )
+    cues = "\n".join(scene.highlights(snap))
+    assert "Dialog open (default: 'Continue')" in cues
+    assert "Focused: field 'Password' password" in cues and "secret123" not in cues
+    assert "Visible alert: Error: card expired" in cues
+
+    owners = scene.owners(snap, snap.elements[:2])
+    assert len(set(owners.values())) == 2
+
+    rendered = render(Ask("submit checkout", snap), limit=60)
+    assert "Dialog open" in rendered and "Error: card expired" in rendered and "secret123" not in rendered
+
+    before = Snapshot("Safari", "Checkout", dialog=False)
+    assert "Dialog opened" in news(before, snap) and "Dialog closed" in news(snap, before)
