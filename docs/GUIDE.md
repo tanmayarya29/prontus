@@ -2,6 +2,8 @@
 
 Version 0.3. It is early software that clicks and types on your Mac, so keep banking, health and company secrets away from it for now.
 
+This guide is written for the Mac. On a PC, start with [Windows and Linux](#windows-and-linux).
+
 ## Before you install
 
 | Need | Why |
@@ -34,6 +36,32 @@ turning on terminal commands (each still needs your yes), connecting your other 
 agents and MCP servers to Claude Code, and, if Claude Code is installed, letting Claude help with hard requests.
 
 The `prontus` command runs from the folder it was installed from, so keep that folder.
+
+## Windows and Linux
+
+New, and tested only on GitHub's Windows and Ubuntu machines. Voice, models and Wayland have not been tried on them.
+
+Windows, in PowerShell:
+
+```powershell
+irm https://tanmayarya29.github.io/prontus/get.ps1 | iex
+```
+
+Linux: the same line as the Mac above.
+
+Open Prontus from the Start menu or your apps, press `Ctrl+Alt+Space` and type `open Notepad and type hello` (on Linux, use your editor's
+name). `Ctrl+Alt+M` is the microphone. If something does not work, run `prontus doctor`.
+
+Not there yet: calendar and reminders, reading text inside pictures, drawing and the flying arrow, screen sharing, and on Windows terminal
+commands. On Wayland it presses controls by name only, takes no pictures, and Esc does not stop it (use the Stop button).
+
+To remove it, keeping your settings, on Windows:
+
+```powershell
+& ([scriptblock]::Create((irm https://tanmayarya29.github.io/prontus/get.ps1))) -Uninstall
+```
+
+On Linux, use the uninstall line below.
 
 ## First run
 

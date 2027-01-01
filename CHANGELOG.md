@@ -5,6 +5,11 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
 ## Unreleased
 
 - Windows and Linux: the same engine, safety rules, commands and main window, with a bar of its own. New and only tested on GitHub's machines.
+- Quicker to answer a hard request, and volume or a timer can be asked for while a long task runs.
+- Better Hinglish: "raat 2 baje" is 2 am, and dictated or sent text keeps words such as "mujhe".
+- The streaming ear no longer drops the end of the last word.
+- Mac: more built-in commands for Calendar, Cursor, GitHub, Gmail, Messages, Notion, Spotify and Terminal, and a smaller floating bar.
+- Safety problems found in a review are fixed.
 
 ## 0.3.1
 
