@@ -473,9 +473,10 @@ def to_step(raw: object, ask: Ask) -> Step:
         return Step("file", label=name, text=text[:60000])
     keys = ""
     if kind == "press":
+        from prontus.pc.keys import native
         from prontus.reflex import parse_keys
 
-        keys = parse_keys(str(raw.get("keys") or "")) or ""
+        keys = native(parse_keys(str(raw.get("keys") or "")) or "")
         if not keys:
             raise BadReply(f"The model asked for keys I do not know ({raw.get('keys')!r}), so I stopped.")
     if kind in {"remind", "event"}:

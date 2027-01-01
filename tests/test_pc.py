@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from prontus import config
 from prontus.backends import linux
 from prontus.backends.base import ActionFailed
 from prontus.backends.desktop import Desktop, app_name, pieces
@@ -16,6 +17,8 @@ from prontus.config import Config
 from prontus.engine import Engine
 from prontus.pc import atspi, dialog, hotkeys, keys, pages, secrets
 from prontus.pc.runner import Runner
+from prontus.planners.base import Ask, to_step
+from prontus.reflex import Reflex
 from prontus.safety import FORBIDDEN_APPS, TERMINALS
 from prontus.types import Step
 
@@ -350,3 +353,10 @@ def test_a_pc_shortcut_that_switches_tabs_does_not_become_an_app_switch():
 def test_the_window_speaks_of_a_pc():
     page = pages.window_page("Prontus", None)
     assert "your Mac" not in page and "this Mac" not in page
+
+
+def test_keys_said_or_planned_on_a_pc_reach_the_gate_in_one_spelling(mac, monkeypatch):
+    monkeypatch.setattr(keys.sys, "platform", "linux")
+    assert to_step({"do": "press", "keys": "ctrl+a"}, Ask("", mac.snapshot())).keys == "cmd+a"
+    assert Reflex(["Notes"]).parse("press control a", mac.snapshot())[0].keys == "cmd+a"
+    assert config.check_keys("control option space") == "ctrl+alt+space"  # a global shortcut means what it says
