@@ -5,6 +5,7 @@ import base64
 import http.server
 import io
 import json
+import os
 import threading
 import wave
 
@@ -134,7 +135,7 @@ def test_memory_and_lessons_hardening(tmp_path):
     assert mem.about("reply", app="Mail") == ["In mail: always sign with Asha"]
     assert "do not keep" in mem.add("my key is AIzaSyD1234567890abcdefghij")
     assert "do not keep" in mem.add("token xoxb-123456789012-abcdefghijkl")
-    assert stat.S_IMODE((tmp_path / "memory.md").stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE((tmp_path / "memory.md").stat().st_mode) == 0o600  # Windows has no mode bits
 
     lessons = Lessons(tmp_path / "lessons.json")
     lessons.rate("open chrome", False)
@@ -143,7 +144,7 @@ def test_memory_and_lessons_hardening(tmp_path):
     for i in range(LIMIT + 10):
         lessons.teach(f"phrase {i}", f"open Notes {i}")
     assert len(lessons.taught) == LIMIT
-    assert stat.S_IMODE((tmp_path / "lessons.json").stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE((tmp_path / "lessons.json").stat().st_mode) == 0o600
 
 
 def test_history_redacts_secrets_in_requests_and_replies(tmp_path):
@@ -167,7 +168,7 @@ def test_guide_keeps_window_menus_and_filters_generic_how(tmp_path):
     names = [n for n, _, _ in g.commands("Safari")]
     assert "Tile Window to Left" in names and "secret.com" not in names and "Recent Item" not in names
     saved = list(tmp_path.iterdir())[0]
-    assert stat.S_IMODE(saved.stat().st_mode) == 0o600
+    assert os.name == "nt" or stat.S_IMODE(saved.stat().st_mode) == 0o600
     assert "cmd+shift+5" in g.about("Notes", "how do I record my screen")
     assert "On a Mac:" not in g.about("Notes", "move this window")
 
