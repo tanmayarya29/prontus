@@ -11,7 +11,7 @@ from pathlib import Path
 
 from prontus.backends.base import ActionFailed
 from prontus.backends.desktop import PRESSABLE, WALK_NODES, WALK_SECONDS, Desktop, app_name, detached, snapshot_of
-from prontus.pc import atspi
+from prontus.pc import OWN, atspi
 from prontus.system import FOLDERS
 from prontus.types import Element, Rect, Snapshot
 
@@ -47,6 +47,7 @@ ROLES = {
     "image": "image",
     "icon": "image",
 }
+_OURS = "That is Prontus's own window, which only you may use"
 BROWSERS = {"Google Chrome", "Chromium", "Firefox", "Brave Browser", "Microsoft Edge"}
 
 
@@ -121,6 +122,8 @@ class LinuxBackend(Desktop):
     def _front(self) -> tuple[atspi.Node | None, str, str]:
         """The window in front as accessibility knows it (None if its app publishes nothing), the app's name and the title."""
         number, pid, title = self._x.active() if self._x else (0, 0, "")
+        if OWN in title and pid != self._me:
+            raise ActionFailed(_OURS)
         fallback: tuple[atspi.Node, int] | None = None
         for app in atspi.desktop(self.bus):
             try:
@@ -129,6 +132,8 @@ class LinuxBackend(Desktop):
                     continue
                 for window in app.children():
                     if window.state() & (1 << atspi.ACTIVE):
+                        if OWN in window.label():
+                            raise ActionFailed(_OURS)
                         return window, self._process(owner, app), title or _words(window.label())
                     if pid and fallback is None:
                         fallback = window, owner

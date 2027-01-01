@@ -6,6 +6,7 @@ This is deliberately plain code. A model can be talked into things by text on a 
 from __future__ import annotations
 
 import re
+import sys
 from dataclasses import dataclass
 from enum import Enum
 from urllib.parse import unquote_plus, urlsplit
@@ -74,6 +75,10 @@ def judge(step: Step, element: Element | None, snap: Snapshot, said: str, from_m
         return Decision(Verdict.CONFIRM, "this goes into your calendar") if from_model else ALLOW
     if app in FORBIDDEN_APPS:
         return Decision(Verdict.REFUSE, f"{snap.app} holds passwords, so I never act in it")
+    if why := _starts_programs(step, snap, app):
+        return Decision(Verdict.CONFIRM, why)
+    if why := _pc_keys(step, snap, app):
+        return Decision(Verdict.CONFIRM, why)
     if step.kind == "type":
         found = _judge_typing(step, snap, app, from_model)
     elif step.kind == "press":
@@ -89,6 +94,62 @@ def judge(step: Step, element: Element | None, snap: Snapshot, said: str, from_m
     if found.verdict is Verdict.ALLOW and step.risky:
         return Decision(Verdict.CONFIRM, "the planner marked this step as hard to undo")
     return found
+
+
+# ---- Windows and Linux. "start" and "file explorer" are names only their backends report.
+
+_PROGRAM = re.compile(r"\\\\|^\W*(?:cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|msiexec|certutil|bitsadmin|schtasks|reg|bash|sh|wsl)\b|"
+                      r"\.(?:exe|bat|cmd|ps1|vbs|js|hta|scr|msi|lnk|sh|desktop)\b|\s[-/]{1,2}[a-z]\w*\b", re.I)
+_PATH_BOX = re.compile(r"\b(?:address|location|open|run)\b", re.I)
+_MAIL = {"microsoft outlook", "mail", "thunderbird"}
+
+
+def _starts_programs(step: Step, snap: Snapshot, app: str) -> str:
+    """Why this could run a program: the Start menu, a run box, or the file manager's address bar. Also a \\\\server path,
+    which sends whatever is in it to that machine."""
+    focus = snap.focused
+    if step.kind == "press" and step.keys in {"alt+f2", "cmd+escape"}:
+        return f"{step.keys} opens a box that runs programs"
+    enter = step.kind == "press" and step.keys.endswith("return")
+    if step.kind != "type" and not enter:
+        return ""
+    if app == "start":
+        return "this could start a program from the Start menu or run box"
+    if app != "file explorer":
+        return ""
+    box = focus is not None and focus.role in {"field", "popup"} and bool(_PATH_BOX.search(focus.label) or snap.title == "Run")
+    text = step.text if step.kind == "type" else (focus.value if focus else "")
+    if _PROGRAM.search(text) or box or snap.title == "Run":
+        return f"this could run a program or reach another computer: {show(text) or 'what is in the box'}"
+    return ""
+
+
+def _pc_keys(step: Step, snap: Snapshot, app: str) -> str:
+    """Shortcuts that send, delete or answer a question on a PC and mean nothing of the kind on a Mac."""
+    if sys.platform == "darwin" or step.kind != "press":
+        return ""
+    *mods, last = step.keys.split("+")
+    letter = len(last) == 1 and last.isalpha()
+    if letter and mods == ["alt"] and (snap.dialog or app in _MAIL):
+        return f"{step.keys} can send or answer a question here"
+    if letter and not mods and snap.dialog and not (snap.focused and snap.focused.role == "field"):
+        return f"“{last}” can answer this question"
+    if step.keys == "cmd+d" and app == "file explorer":
+        return "this deletes what is selected"
+    return ""
+
+
+def _stays_asked(step: Step, snap: Snapshot) -> bool:
+    """On a PC these questions are never dropped, whatever the owner's words were."""
+    if sys.platform == "darwin":
+        return False
+    app = snap.app.lower()
+    if _starts_programs(step, snap, app):
+        return True
+    if step.kind == "press" and step.keys in {"shift+delete", "shift+forwarddelete"}:
+        return not (snap.focused and snap.focused.role == "field")  # gone for good, past the bin
+    # Typing with no readable focus: nothing says it is not a password box.
+    return step.kind == "type" and snap.focused is None
 
 
 def _judge_command(command: str) -> Decision:
@@ -299,7 +360,7 @@ def ease(decision: Decision, step: Step, snap: Snapshot, said: str, from_model: 
     """Drops the questions about things that do no harm. `said` is empty for an agent, whose words never count as a yes."""
     if decision.verdict is Verdict.CONFIRM and step.kind == "url" and _FRONT_PAGE.fullmatch(step.text):
         return ALLOW  # "https://fast.com": no path, no query and no odd host, so there is nowhere to hide anything
-    if decision.verdict is not Verdict.CONFIRM or not said:
+    if decision.verdict is not Verdict.CONFIRM or not said or _stays_asked(step, snap):
         return decision
     if step.kind == "click" and step.role in {"checkbox", "radio"} and not step.risky and not _BINDS.search(step.label):
         return ALLOW  # ticking "Book dentist" in a list books nothing
@@ -368,7 +429,7 @@ def _matters(text: str, said: str) -> bool:
 def bold(decision: Decision, step: Step, snap: Snapshot, said: str) -> Decision:
     """For an owner who does not want to be asked about typing and clicking. A question stays only for money, for what is gone for good, for
     letting somebody in, and for what goes to other people; except for money not even then, if they have just said it in their own words."""
-    if decision.verdict is not Verdict.CONFIRM or not said or snap.app.lower() in TERMINALS or _embedded_terminal(snap.focused):
+    if decision.verdict is not Verdict.CONFIRM or not said or snap.app.lower() in TERMINALS or _embedded_terminal(snap.focused) or _stays_asked(step, snap):
         return decision
     label = " ".join(t for t in (step.label, step.seen) if t).strip()
     if step.kind == "url":  # a plain page; what hangs after a ? could carry something from the screen away

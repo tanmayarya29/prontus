@@ -9,18 +9,18 @@ from pathlib import Path
 
 import pytest
 
-from prontus import config
+from prontus import config, safety
 from prontus.backends import linux
 from prontus.backends.base import ActionFailed
 from prontus.backends.desktop import Desktop, app_name, pieces
 from prontus.config import Config
 from prontus.engine import Engine
-from prontus.pc import atspi, dialog, hotkeys, keys, pages, secrets
+from prontus.pc import OWN, atspi, dialog, hotkeys, keys, pages, secrets
 from prontus.pc.runner import Runner
 from prontus.planners.base import Ask, to_step
 from prontus.reflex import Reflex
-from prontus.safety import FORBIDDEN_APPS, TERMINALS
-from prontus.types import Step
+from prontus.safety import FORBIDDEN_APPS, TERMINALS, Verdict, bold, ease, judge
+from prontus.types import Element, Snapshot, Step
 
 
 @pytest.mark.parametrize(
@@ -117,7 +117,7 @@ def test_a_new_file_never_replaces_one_and_is_only_opened_in_an_editor(tmp_path,
     pc.perform(Step("file", label="run.bat", text="two"), None)
     folder = tmp_path / "Documents" / "Prontus"
     assert [p.parent for p in pc.edited] == [folder, folder]
-    assert (folder / "run.bat").read_text() == "one\n" and (folder / "run 2.bat").read_text() == "two\n"
+    assert (folder / "run.bat.txt").read_text() == "one\n" and (folder / "run.bat 2.txt").read_text() == "two\n"
 
 
 # ---- Linux, with a pretend accessibility bus
@@ -360,3 +360,63 @@ def test_keys_said_or_planned_on_a_pc_reach_the_gate_in_one_spelling(mac, monkey
     assert to_step({"do": "press", "keys": "ctrl+a"}, Ask("", mac.snapshot())).keys == "cmd+a"
     assert Reflex(["Notes"]).parse("press control a", mac.snapshot())[0].keys == "cmd+a"
     assert config.check_keys("control option space") == "ctrl+alt+space"  # a global shortcut means what it says
+
+
+# ---- what the safety review found
+
+
+def _verdicts(step, app, title="", focus=None, dialog=False, said="do it"):
+    """The verdict for an agent, and for the owner's own words after both of the easings."""
+    field = Element(0, "field", focus[0], value=focus[1], focused=True) if focus else None
+    snap = Snapshot(app, title, [field] if field else [], dialog=dialog)
+    agent = judge(step, None, snap, "", True).verdict
+    owner = judge(step, None, snap, said, True)
+    return agent, bold(ease(owner, step, snap, said, True), step, snap, said).verdict
+
+
+@pytest.mark.parametrize(
+    ("step", "where"),
+    [
+        (Step("type", text="powershell -w hidden -c calc"), {"app": "File Explorer", "focus": ("Address Bar", "")}),
+        (Step("type", text="\\\\198.51.100.7\\s\\123456"), {"app": "File Explorer", "focus": ("Search", "")}),
+        (Step("press", keys="return"), {"app": "File Explorer", "title": "Run", "focus": ("Open:", "calc")}),
+        (Step("type", text="cmd /c calc"), {"app": "Start", "focus": ("Search box", "")}),
+        (Step("press", keys="alt+f2"), {"app": "Files"}),
+        (Step("press", keys="shift+forwarddelete"), {"app": "File Explorer", "said": "delete report"}),
+        (Step("type", text="hunter2"), {"app": "Editor"}),
+    ],
+)
+def test_ways_to_run_or_lose_things_on_a_pc_are_always_asked(monkeypatch, step, where):
+    monkeypatch.setattr(safety.sys, "platform", "linux")
+    assert _verdicts(step, **where) == (Verdict.CONFIRM, Verdict.CONFIRM)
+
+
+@pytest.mark.parametrize(
+    ("keys_", "app", "dialog"),
+    [("alt+s", "Microsoft Outlook", False), ("cmd+d", "File Explorer", False), ("alt+y", "Editor", True), ("y", "Editor", True)],
+)
+def test_pc_shortcuts_that_send_delete_or_answer_are_asked(monkeypatch, keys_, app, dialog):
+    monkeypatch.setattr(safety.sys, "platform", "linux")
+    assert _verdicts(Step("press", keys=keys_), app, dialog=dialog)[0] is Verdict.CONFIRM
+
+
+def test_ordinary_work_in_the_file_manager_is_not_asked_about(monkeypatch):
+    monkeypatch.setattr(safety.sys, "platform", "linux")
+    assert _verdicts(Step("type", text="Holiday photos"), "File Explorer", focus=("Name", "")) == (Verdict.ALLOW, Verdict.ALLOW)
+
+
+def test_fn_cannot_carry_a_letter_past_the_gate():
+    assert keys.canonical("fn+a") == "a" and keys.canonical("fn+ctrl+a") == "cmd+a" and keys.canonical("fn+f5") == "fn+f5"
+
+
+def test_names_that_hide_a_terminal_or_a_password_prompt():
+    for process in ("python.exe", "wsl.exe", "ssh.exe", "mate-terminal"):
+        assert app_name(process) == "Terminal"
+    assert app_name("keepassxc (deleted)") == "keepassxc" and app_name("pinentry-gnome3") == "SecurityAgent"
+
+
+def test_another_prontus_window_is_never_touched():
+    pc = _linux()
+    pc._x.active = lambda: (9, 999, "Prontus" + OWN)
+    with pytest.raises(ActionFailed, match="only you"):
+        pc.snapshot()

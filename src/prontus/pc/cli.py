@@ -143,7 +143,7 @@ def doctor(args, cfg) -> int:
     if sys.platform != "win32":
         wayland = os.environ.get("XDG_SESSION_TYPE") == "wayland"
         print(f"-    Session: {'Wayland (clicking by name only, no Esc or mouse stop)' if wayland else 'X11'}")
-        line(bool(shutil.which("zenity") or shutil.which("kdialog")), "Question dialogs", "install zenity or kdialog")
+        line(bool(shutil.which("zenity")), "Question dialogs", "install zenity")
     report["voice"] = voice.installed(cfg.home, cfg.language)
     print(f"{'ok  ' if report['voice'] else '-   '} Voice{'' if report['voice'] else ': optional, run prontus voice-setup'}")
     if args.save:

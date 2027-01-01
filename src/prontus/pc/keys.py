@@ -6,6 +6,7 @@ after it, when the keys are really pressed. Nothing here imports a platform libr
 
 from __future__ import annotations
 
+import re
 import sys
 
 MODS = ("cmd", "ctrl", "alt", "shift", "fn")
@@ -53,6 +54,8 @@ def canonical(keys: str) -> str:
     if not keys:
         return keys
     mods, last = split(keys)
+    if not re.fullmatch(r"f\d\d?", last):  # a PC has no fn key: left in, "fn+a" would slip past the gate and press "a"
+        mods = [m for m in mods if m != "fn"]
     written = join(mods, last)
     if written in _BACK:
         return _BACK[written]

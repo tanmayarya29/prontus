@@ -55,7 +55,7 @@ linux_install() {
     "$bin" init --planner none --language both
     echo "Everyday commands need no model. For harder requests, install Ollama from https://ollama.com and run: prontus use local"
   fi
-  command -v zenity >/dev/null || command -v kdialog >/dev/null || echo "Install zenity (or kdialog), so it can ask before it sends or deletes."
+  command -v zenity >/dev/null || echo "Install zenity, so it can ask clearly before it sends or deletes."
   "$bin" doctor || true
   echo "Ready. Start Prontus from your apps, or run: prontus up"
 }

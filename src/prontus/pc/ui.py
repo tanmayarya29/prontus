@@ -8,7 +8,7 @@ import threading
 
 import webview
 
-from prontus.pc import desk, pages
+from prontus.pc import OWN, desk, pages
 from prontus.pc.runner import Runner
 from prontus.shapes import for_window
 
@@ -61,7 +61,7 @@ class UI:
         x, y = max(0, (screen.width - BAR_WIDTH) // 2), max(0, screen.height - BAR_TALL - 90)
         # A see-through window is only dependable with WebView2, so elsewhere the card fills it.
         self._bar = webview.create_window(
-            name,
+            name + OWN,
             html=pages.bar_page(name),
             js_api=self._api,
             width=BAR_WIDTH,
@@ -103,7 +103,7 @@ class UI:
         if self._window is None:
             self._ready = False
             self._window = webview.create_window(
-                self.name,
+                self.name + OWN,
                 html=pages.window_page(self.name, for_window()),
                 js_api=self._api,
                 width=940,

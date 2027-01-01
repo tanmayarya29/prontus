@@ -21,6 +21,7 @@ from prontus.types import Element, Rect, Snapshot, Step
 
 MARK = 0x4A484154  # stamped on the input we make, so the owner's own can be told apart
 WALK_SECONDS, WALK_NODES = 0.9, 2500
+_HARMLESS = {".txt", ".md", ".csv", ".tsv", ".json", ".yaml", ".yml", ".toml", ".log"}
 PRESSABLE = {"button", "link", "checkbox", "popup", "menuitem", "menu", "radio", "tab"}
 BORROWS_LABEL = {"button", "link", "row", "cell", "radio", "tab", "popup", "checkbox"}
 
@@ -29,6 +30,18 @@ NAMES = {
     **dict.fromkeys(
         (
             "windowsterminal",
+            "powershell_ise",
+            "wsl",
+            "bash",
+            "ssh",
+            "ubuntu",
+            "python",
+            "py",
+            "node",
+            "lxterminal",
+            "mate-terminal",
+            "qterminal",
+            "urxvt",
             "cmd",
             "powershell",
             "pwsh",
@@ -69,6 +82,9 @@ NAMES = {
         ),
         "SecurityAgent",
     ),
+    # Where typing and Return start programs: the Start menu and the desktops' run boxes.
+    **dict.fromkeys(("searchhost", "searchapp", "startmenuexperiencehost", "shellexperiencehost", "gnome-shell", "krunner",
+                     "plasmashell", "rofi", "dmenu", "ulauncher", "albert"), "Start"),
     **dict.fromkeys(("keepass", "keepassxc", "org.keepassxc.keepassxc"), "keepassxc"),
     "1password": "1password",
     "bitwarden": "bitwarden",
@@ -106,7 +122,10 @@ NAMES = {
 
 
 def app_name(process: str, fallback: str = "") -> str:
+    process = process.removesuffix(" (deleted)")  # what Linux says of a program that was updated while it ran
     stem = process.lower().removesuffix(".exe")
+    if stem.startswith("pinentry"):
+        return "SecurityAgent"
     return NAMES.get(stem) or fallback or process.removesuffix(".exe") or "Unknown"
 
 
@@ -267,6 +286,8 @@ class Desktop:
         folder = Path.home() / "Documents" / "Prontus"
         folder.mkdir(parents=True, exist_ok=True)
         name = os.path.basename(name).lstrip(". ") or "note.txt"
+        if Path(name).suffix.lower() not in _HARMLESS:  # a later double-click must not be able to run what was written
+            name += ".txt"
         path, n = folder / name, 1
         while True:
             try:

@@ -18,8 +18,11 @@ from pathlib import Path
 
 from prontus.backends.base import ActionFailed
 from prontus.backends.desktop import MARK, PRESSABLE, WALK_NODES, Desktop, app_name, detached, snapshot_of
+from prontus.pc import OWN
 from prontus.system import FOLDERS
 from prontus.types import Element, Rect, Snapshot
+
+_OURS = "That is Prontus's own window, which only you may use"
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -28,6 +31,10 @@ dwmapi = ctypes.WinDLL("dwmapi")
 
 # Handles are pointers: without these, ctypes would cut them to 32 bits.
 user32.GetForegroundWindow.restype = wintypes.HWND
+user32.GetAncestor.restype = wintypes.HWND
+user32.GetAncestor.argtypes = (wintypes.HWND, wintypes.UINT)
+user32.WindowFromPoint.restype = wintypes.HWND
+user32.WindowFromPoint.argtypes = (wintypes.POINT,)
 user32.GetWindow.restype = wintypes.HWND
 user32.GetDlgItem.restype = wintypes.HWND
 user32.GetTopWindow.restype = wintypes.HWND
@@ -299,6 +306,8 @@ class WindowsBackend(Desktop):
 
     def _front_id(self) -> int:
         hwnd = user32.GetForegroundWindow()
+        if hwnd and _pid_of(hwnd) != self._me and OWN in _title(hwnd):
+            raise ActionFailed(_OURS)
         if hwnd and _pid_of(hwnd) != self._me:
             return int(hwnd)
         # Our own window is in front, or nothing is: take the first real window under it.
@@ -313,6 +322,8 @@ class WindowsBackend(Desktop):
         raise ActionFailed("There is no window open to work in")
 
     def _name(self, hwnd: int) -> str:
+        if _class(hwnd) == "ConsoleWindowClass":  # a classic console belongs to whatever program runs in it
+            return "Terminal"
         pid = _pid_of(hwnd)
         exe = _exe(pid)
         if exe.lower() == "applicationframehost.exe":  # a Store app inside a frame: the title says which
@@ -543,6 +554,9 @@ class WindowsBackend(Desktop):
     def _mouse(self, x: float, y: float, right: bool = False, count: int = 1) -> None:
         self._elevation()
         self._move(x, y)
+        under = user32.GetAncestor(user32.WindowFromPoint(wintypes.POINT(int(x), int(y))), 2)
+        if under and OWN in _title(under):
+            raise ActionFailed(_OURS)
         down, up = (0x8, 0x10) if right else (0x2, 0x4)
         for _ in range(count):
             _send(_mouse(down), _mouse(up))
