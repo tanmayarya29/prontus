@@ -98,6 +98,7 @@ def test_choosing_the_person_in_the_to_field_needs_no_question():
 
 
 def _sharing(tmp_path, monkeypatch, **config):
+    pytest.importorskip("AppKit")  # sharing.py drives the Mac; the macOS jobs run these
     from prontus import sharing
 
     monkeypatch.setattr(sharing, "can_see_screen", lambda: True)

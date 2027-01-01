@@ -591,6 +591,8 @@ def test_ollama_live_stop_sharing_and_hush_cancels_stale(mac):
 def test_sharing_keep_defaults_race_silence_and_atomic_json(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
+    pytest.importorskip("AppKit")  # sharing.py drives the Mac; the macOS jobs run this
+
     from prontus import models as models_mod
     from prontus import sharing as sharing_mod
     from prontus.config import Config
