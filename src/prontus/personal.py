@@ -10,6 +10,7 @@ import os
 import re
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -247,7 +248,7 @@ def day_text(events: list[tuple[datetime, datetime, str, bool]], days: int, hind
     return "\n".join(lines)
 
 
-def answer(request: str, diary: Diary | None) -> str | None:
+def answer(request: str, diary: Diary | None, check: Callable[[str, datetime | None], None] = lambda what, moment: None) -> str | None:
     """Calendar questions and reminders, or None if it is something else or macOS did not allow it."""
     if diary is None:
         return None
@@ -255,7 +256,9 @@ def answer(request: str, diary: Diary | None) -> str | None:
     if (days := asks_day(request)) is not None:
         events = diary.events(days)
         return None if events is None else day_text(events, days, hindi)
-    if (wanted := reminder(request)) and diary.remind(*wanted):
+    if wanted := reminder(request):
+        check(*wanted)  # the gate: it raises where the reminder may not be written
+    if wanted and diary.remind(*wanted):
         what, moment = wanted
         at = f" {spoken(moment)}" if moment else ""
         return f"Theek hai, yaad dila dunga: {what}{at}." if hindi else f"I will remind you{at}: {what}."

@@ -113,9 +113,12 @@ _TWICE_OVER = re.compile(r"(.{4,}?)[\s,.!?।;]+(?:(?:and|then|aur)[\s,]+)?\1[\s
 _ONCE_IS_ENOUGH = re.compile(rf"{_POLITE}(?:(?:yeah|yes|ok|okay)[\s,]+)?(?:open|launch|start|switch to|go to)\b|.*(?:\bkholo|\bkhol do|खोलो|खोल दो)$", re.I)
 
 
+_ONE_MORE = re.compile(r"\b(?:new|another|next|previous|naya|nayi|agla|agli|pichla|pichli)\b|नया|नई|अगला|पिछला", re.I)
+
+
 def once(text: str) -> str:
     """ "Open Chrome open Chrome" is "Open Chrome"."""
-    if (m := _TWICE_OVER.fullmatch(text)) and _ONCE_IS_ENOUGH.match(m[1]):
+    if (m := _TWICE_OVER.fullmatch(text)) and _ONCE_IS_ENOUGH.match(m[1]) and not _ONE_MORE.search(m[1]):
         return m[1]
     return text
 

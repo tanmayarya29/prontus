@@ -1769,12 +1769,15 @@ class Bar:
         if self.sharing.live and not self.engine.asking and self._words is None and not typing and does(self.attention.called(text) or text):
             self.sharing.took(text)  # something to do: this Mac is quicker at it, and the live model is told so
         elif self.sharing.live and not self.engine.asking and self._words is None:
-            text = self.attention.called(text) or text
+            named = self.attention.called(text)
+            text = named or text
             if LEARN.fullmatch(text.strip()) or FORGET.fullmatch(text.strip()):  # the live model has no way to do these
                 self.sharing.took(text)
                 AppHelper.callAfter(self.ask, text)
             elif wants_share(text) or ends_share(text) or ALOUD.fullmatch(text.strip()) or SILENT.fullmatch(text.strip()) or len(text.split()) > 1 and self._certain(text) and not changes(text) and self.sharing.at_once(text):
                 AppHelper.callAfter(self.ask, text)  # everything else is the live model's
+            elif getattr(self.sharing, "local", False) and named is None and not self._meant_for_us(text):
+                AppHelper.callAfter(self._show_heard, f"{text[:50]}… (say “{self.engine.name}” first if you meant me)")
             elif getattr(self.sharing, "local", False) and (send := getattr(self.sharing, "write", None)) and send(text):
                 pass  # forwarded straight to local OllamaLive without waiting 4s for missed()
             else:
@@ -1812,6 +1815,12 @@ class Bar:
             AppHelper.callLater(HOLD, self._unfinished)
         else:
             AppHelper.callAfter(self.status.setStringValue_, {"dictate": "Typing what you say. Say “stop typing” to end", "end": "Stopped typing"}.get(kind, "Say a little more"))
+
+    def _meant_for_us(self, text: str) -> bool:
+        """The live model on this Mac acts on what it is given, and takes it for the owner's word. So it gets only what would count without it."""
+        self.attention.careful = self.cfg.careful or (self._listener is not None and self._listener.speaker is None and idle() > 180)
+        now = time.monotonic()
+        return self.attention.wants(text, now - self._opened_at, now - self._asked_at) is not None
 
     def _apps(self) -> list[str]:
         return [a for a in self.engine.backend.apps() if len(a) < 22]
