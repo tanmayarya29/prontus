@@ -57,6 +57,7 @@ _NOT_ON_WINDOWS = {
     "test_command_output_goes_back_to_the_model_marked_as_content",
     "test_commands_stop_and_hide_keys",
     "test_memory_keeps_only_what_it_is_told",
+    "test_history_keeps_no_secrets_and_can_be_off",
     "test_knows_the_owner_and_nobody_else",
 }
 
