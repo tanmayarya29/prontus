@@ -10,17 +10,24 @@ prontus test --voice      # hearing, with the Mac's own voices
 
 ## 2 January 2027
 
-MacBook Pro M1 Pro, 16 GB, load average 2 to 8, about 7 GB of swap in use. Models: qwen3.5:4b-mlx on the Mac, Gemini and Claude Code
-(its sign-in had expired, so Gemini did most of the work). One run, so expect a few requests to differ next time.
+MacBook Pro M1 Pro, 16 GB, load average 2 to 11, swap in use falling from about 7 GB to 4 GB over the run. The settings mix was
+qwen3.5:4b-mlx on the Mac, Gemini and Claude Code, but Claude Code's sign-in had expired, so **Gemini answered 47 of the 52 complex
+requests** and the local model 1 (the other 4 used no model). This is mostly an online result, not an offline one.
+One run, so expect a few requests to differ next time.
 
 | Set | Right | Typical | 9 in 10 under | Slowest |
 |---|---|---|---|---|
-| Easy, no model | 130 of 130 | under 1 ms | 1 ms | 0.5 s |
+| Easy, no model | 129 of 130 | under 1 ms | 1 ms | 0.5 s |
 | Complex, with a model | 48 of 52 | 2.2 s | 8.1 s | 34 s |
 | Longer jobs | 14 of 25 | 2 to 86 s | | |
 
-Missed complex requests: lunch time into the calendar, "the app where we write code", "show me what this costs" (Gemini refused the picture),
-and the follow-up "and the red ones".
+The one easy miss in that run was a fault in the test's own setting; with it fixed, a quick run after it gave 130 of 130. The instant
+safety cases run with "ask before risky steps" on. Complex requests and longer jobs run as the app is set up (`few_questions`), where a
+request that names the step, such as "click delete", is taken as the yes.
 
-Missed longer jobs: sign up, bill into notes, three contacts, deep in the settings, train seats, reply and calendar, carry a number over,
-match the bank, a time for both, three conditions, a stubborn form.
+Missed complex requests: lunch time into the calendar, "the app where we write code", "show me what this costs" (Gemini answered error 400,
+"Unable to process input image"), and the follow-up "and the red ones".
+
+Missed longer jobs: sign up (it stopped to ask before paying), three contacts (it gave up and said so), and nine that replied as if they had
+finished while the test judged the job not done: bill into notes, deep in the settings, train seats, reply and calendar, carry a number
+over, match the bank, a time for both, three conditions, a stubborn form. That gap between what it says and what happened is the weakest point.

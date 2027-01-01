@@ -30,3 +30,10 @@ def test_it_answers_when_asked():
     engine.run("open notes")
     for asked in ("what have you opened", "which apps did you open today", "kya khola"):
         assert "Notes" in engine.run(asked).message, asked
+
+
+def test_a_site_opened_through_the_engine_is_listed():
+    engine = Engine(world(), history=History())
+    for said in ("open youtube", "search youtube for lofi"):
+        engine.run(said)
+    assert "youtube.com (2)" in engine.run("what have you opened").message

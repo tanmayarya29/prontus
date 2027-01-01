@@ -31,6 +31,7 @@ name, a clear command, or an answer right after it spoke. Otherwise nothing happ
 |---|---|
 | `memory.Lessons` | "when I say good night, ..." and "no, I meant ..." |
 | `answers.py`, `personal.py` | time, sums, what is installed, your calendar and reminders |
+| `usage.py` | which apps and websites Prontus itself opened, from the history |
 | `hindi.py` | Hindi and Hinglish to plain English. "mat" and "don't" are handled first, so nothing acts on them |
 | `system.py` | sound, music, brightness, Wi-Fi, timers, folders, settings pages: a fixed list |
 | `skills/` | commands for one app or site, in TOML, yours before ours |
