@@ -78,6 +78,10 @@ cannot read. It refuses passwords. The question is a card that only a real click
 Seven methods per platform. Controls are pressed by name through Accessibility, so there is no wrong pixel. The pointer you see is
 drawn for you to follow; your own mouse stays where it is. `pace` is how long it waits for you.
 
+`windows.py` (UI Automation) and `linux.py` (AT-SPI) share `desktop.py`. `pc/` holds what else differs there: the bar and window
+(pywebview), the question dialog, keys, shortcuts and start at login. Apps are reported under the names the gate already knows, so one
+set of rules covers all three. A shortcut written the PC way is turned into the one spelling (`pc/keys.py`) where it is said or planned.
+
 ## 6 Memory: five kinds, each with one job
 | What | Where | Who writes it | Goes away when |
 |---|---|---|---|

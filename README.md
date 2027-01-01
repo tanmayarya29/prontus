@@ -130,6 +130,20 @@ extras: terminal commands, your other AI apps, Shortcuts.
 | Control-Option-M | microphone |
 | Esc twice | stop |
 
+## Windows and Linux (new, not yet tried on a person's PC)
+Windows, in PowerShell:
+
+```powershell
+irm https://tanmayarya29.github.io/prontus/get.ps1 | iex
+```
+
+Linux uses the same line as the Mac. The same commands, models, safety rules and main window work. Keys are `Ctrl+Alt+Space` and
+`Ctrl+Alt+M`. It is tested on GitHub's Windows and Ubuntu machines only, so please [report what breaks](../../issues/new/choose).
+
+Not there yet: calendar and reminders, reading text inside pictures, drawing and the flying arrow, screen sharing, keys for cloud models
+from `prontus use`, and on Windows terminal commands. On Wayland it presses controls by name only, takes no pictures, and Esc does not
+stop it (use the Stop button).
+
 ## Private by design
 Requests, history, memory and what it learned stay in `~/.prontus`, readable only by you. With `offline = true` no model or helper outside your Mac sees anything. What you ask for from the internet, such as a web search, the weather or a speed test, still goes online.
 Screen sharing, once you agree to it, stays on whenever Prontus runs until you say "stop sharing" (`live_always = false` changes that). While you share your screen, your voice and pictures of the front window go to Google, and on its free plan Google may use them. If you allow a helper such as Claude, the text of the front window goes to it for hard requests and very busy windows. Passwords are never

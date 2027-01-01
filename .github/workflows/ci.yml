@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
         python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -61,3 +61,53 @@ jobs:
       - if: always() && runner.os == 'macOS' && matrix.python == '3.13'
         uses: actions/upload-artifact@v7
         with: {name: pictures, path: pictures, if-no-files-found: ignore}
+  # The real thing on Windows and Linux: read a real window, click, type, and open the bar and the main window.
+  real-pc:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: On a Windows desktop
+        if: runner.os == 'Windows'
+        run: uv run --python 3.13 --extra desktop python tests/real_pc.py
+      - name: A Linux desktop to work on
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xfwm4 at-spi2-core dbus-x11 python3-gi gir1.2-gtk-3.0 zenity xclip \
+            libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libnss3 libasound2t64
+      - name: On that desktop
+        if: runner.os == 'Linux'
+        env:
+          XDG_SESSION_TYPE: x11
+          GTK_MODULES: gail:atk-bridge
+          NO_AT_BRIDGE: "0"
+          QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
+        run: |
+          xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash -c '
+            xfwm4 --compositor=off & sleep 3
+            uv run --python 3.13 --extra desktop python tests/real_pc.py'
+  # The Windows one line install, as a new user runs it.
+  installer-windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      PRONTUS_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install twice, then remove and keep the settings
+        shell: powershell
+        run: |
+          ./site/get.ps1
+          ./site/get.ps1
+          $env:Path += ";$env:USERPROFILE\.local\bin;$(uv tool dir --bin)"
+          prontus --version; if ($LASTEXITCODE) { exit 1 }
+          prontus test --quick; if ($LASTEXITCODE) { exit 1 }
+          ./site/get.ps1 -Uninstall
+          if (Test-Path "$env:LOCALAPPDATA\Programs\prontus-source") { exit 1 }
+          if (-not (Test-Path "$env:USERPROFILE\.prontus\config.toml")) { exit 1 }
