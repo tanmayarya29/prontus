@@ -92,6 +92,7 @@ jobs:
           QTWEBENGINE_CHROMIUM_FLAGS: "--no-sandbox --disable-gpu"
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- bash -c '
+            mkdir -p ~/Downloads
             xfwm4 --compositor=off & sleep 3
             uv run --python 3.13 --extra desktop python tests/real_pc.py'
   # The Windows one line install, as a new user runs it.

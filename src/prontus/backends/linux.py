@@ -532,6 +532,8 @@ class LinuxBackend(Desktop):
         elif command.startswith("folder"):
             name = command.removeprefix("folder ")
             where = "trash:///" if name == "trash" else str(Path.home() / {"movies": "Videos"}.get(name, FOLDERS[name]))
+            if name != "trash" and not os.path.isdir(where):
+                raise ActionFailed(f"There is no {name} folder here")
             subprocess.Popen(["xdg-open", where], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detached())
         elif command.startswith("settings"):
             page = command.removeprefix("settings ")

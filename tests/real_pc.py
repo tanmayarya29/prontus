@@ -105,7 +105,8 @@ def opening(backend) -> None:
     now = backend.glance()
     check(result.ok, f"knows {other!r} has arrived, as {now.app!r}: {result.message or 'done'}")
     backend.perform(Step("system", text="folder downloads"), None)
-    check(bool(wait(lambda: backend.glance().app == "File Explorer", 20)), "opens a folder in the file manager")
+    arrived = wait(lambda: backend.glance().app == "File Explorer", 20)
+    check(bool(arrived), "opens a folder in the file manager" if arrived else f"opens a folder: in front is {backend.glance().app!r}")
 
 
 def taking_over(backend) -> None:
