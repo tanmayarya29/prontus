@@ -20,7 +20,7 @@ function Install-Prontus([bool]$Remove) {
             ForEach-Object { Stop-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }
         Remove-ItemProperty -Path $run -Name Prontus -ErrorAction SilentlyContinue
         Remove-Item $menu -ErrorAction SilentlyContinue
-        if (Get-Command uv -ErrorAction SilentlyContinue) { uv tool uninstall prontus 2>$null | Out-Null }
+        if (Get-Command uv -ErrorAction SilentlyContinue) { cmd /c 'uv tool uninstall prontus >nul 2>&1' }
         if (Test-Path $mark) { Remove-Item -Recurse -Force $dir }
         Write-Host 'Prontus is removed.'
         if (Test-Path "$env:USERPROFILE\.prontus") { Write-Host 'Your settings are still in %USERPROFILE%\.prontus. Delete that folder to remove them too.' }
@@ -52,7 +52,7 @@ function Install-Prontus([bool]$Remove) {
 
     uv tool install --force --python 3.13 "$dir[desktop,voice,mcp,phone]"
     if ($LASTEXITCODE -ne 0) { throw 'uv could not install Prontus. The message above says why.' }
-    uv tool update-shell 2>$null | Out-Null
+    cmd /c 'uv tool update-shell >nul 2>&1'  # it says on the error stream that there is nothing to do, which must not stop this
     $bin = Join-Path (uv tool dir --bin) 'prontus.exe'
     $pythonw = Join-Path (uv tool dir) 'prontus\Scripts\pythonw.exe'
 

@@ -40,11 +40,15 @@ def wait(for_what, seconds: float = 30.0):
 
 
 def the_window(backend, out: Path) -> None:
-    command = (
-        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(HERE / "target.ps1"), str(out)]
-        if sys.platform == "win32"
-        else ["/usr/bin/python3", str(HERE / "target.py"), str(out)]
-    )
+    if sys.platform == "win32":
+        # A program of its own: anything PowerShell hosts counts as a terminal, where typing is asked about.
+        program = WORK / "target.exe"
+        script = f"Add-Type -Path '{HERE / 'target.cs'}' -ReferencedAssemblies System.Windows.Forms,System.Drawing " \
+                 f"-OutputAssembly '{program}' -OutputType WindowsApplication"
+        subprocess.run(["powershell", "-NoProfile", "-Command", script], check=True, timeout=120)
+        command = [str(program), str(out)]
+    else:
+        command = ["/usr/bin/python3", str(HERE / "target.py"), str(out)]
     target = subprocess.Popen(command)
     try:
         seen = wait(lambda: (s := backend.snapshot()).title == "Prontus Test" and len(s.elements) >= 3 and s, 60)

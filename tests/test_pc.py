@@ -262,12 +262,12 @@ def test_a_question_that_cannot_be_asked_is_a_no(monkeypatch, error):
     assert dialog.ask("Send it?") is False
 
 
-def test_a_key_is_kept_in_a_file_only_the_owner_reads(tmp_path, monkeypatch):
+def test_without_a_keyring_no_key_is_written_anywhere(tmp_path, monkeypatch):
     monkeypatch.setattr(secrets.sys, "platform", "linux")
     monkeypatch.setattr(secrets.shutil, "which", lambda name: None)
     monkeypatch.setattr(secrets.config, "HOME", tmp_path)
-    assert secrets.save_key("openai", "k-1") and secrets.read_key("openai") == "k-1"
-    assert (tmp_path / "keys" / "openai").stat().st_mode & 0o077 == 0 or __import__("os").name == "nt"
+    assert not secrets.save_key("openai", "k-1") and secrets.read_key("openai") is None
+    assert list(tmp_path.rglob("*")) == []
     with pytest.raises(ValueError):
         secrets.save_key("../x", "k")
 

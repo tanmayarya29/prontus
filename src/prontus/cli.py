@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import platform
 import subprocess
 import sys
@@ -682,7 +683,16 @@ def _ram_gb() -> float:
     return os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2**30
 
 
+def _in_utf8() -> int | None:
+    """Windows reads and writes files in an old code page unless told otherwise, which breaks Hindi. Start again in UTF-8."""
+    if sys.platform != "win32" or sys.flags.utf8_mode:
+        return None
+    return subprocess.call([sys.executable, "-X", "utf8", "-m", "prontus", *sys.argv[1:]], env={**os.environ, "PYTHONUTF8": "1"})
+
+
 def main(argv: list[str] | None = None) -> int:
+    if argv is None and (code := _in_utf8()) is not None:
+        return code
     parser = argparse.ArgumentParser(prog="prontus", description="Talk or type, and your Mac does it.")
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)

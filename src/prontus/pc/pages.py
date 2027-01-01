@@ -23,7 +23,9 @@ _WORDS = (("your Mac", "your computer"), ("This Mac", "This PC"), ("this Mac", "
 
 
 def _policy(nonce: str) -> str:
-    inline = f"style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'"
+    # pywebview builds the functions a page may call with `new Function`, so scripts need 'unsafe-eval' here. Only a
+    # script that already has the nonce can reach it, and the pages put nothing on screen except as text.
+    inline = f"style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}' 'unsafe-eval'"
     return f"default-src 'none'; img-src data:; {inline}; form-action 'none'; base-uri 'none'"
 
 
