@@ -4,20 +4,25 @@
 from __future__ import annotations
 
 import base64
+import contextlib
 import http.client
 import json
 import os
 import re
 import socket
+import threading
 import urllib.error
 import urllib.request
 from collections.abc import Iterator
+from urllib.parse import urlsplit
 
+from prontus import models
 from prontus.planners.base import SCHEMA, SYSTEM, Ask, End, PlannerError, StepStream, render
 from prontus.power import tight
 from prontus.types import Step
 
 _DESIGNS = re.compile(r"\b(?:draw|sketch|design|poster|logo|banner|layout|mock ?up|wireframe|diagram|flow ?chart|bana\w*)\b", re.I)
+_RETRY_ERRORS = (http.client.RemoteDisconnected, http.client.BadStatusLine, ConnectionResetError, BrokenPipeError)
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -31,27 +36,106 @@ class _Http:
 
     def __init__(self, model: str, base: str):
         self.model, self.base = model, base.rstrip("/")
+        at = urlsplit(self.base)
+        self._scheme, self._host = at.scheme, at.hostname or ""
+        self._port = at.port or (443 if at.scheme == "https" else 80)
+        self._base_path = at.path.rstrip("/")
         # No proxy for local servers: loopback traffic has to stay on this machine.
-        local = any(h in self.base for h in ("://127.", "://localhost", "://[::1]"))
+        local = models.is_loopback(self.base)
         handlers = [_NoRedirect()] + ([urllib.request.ProxyHandler({})] if local else [])
+        has_proxy = not local and any(os.environ.get(k) for k in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy", "ALL_PROXY", "all_proxy"))
+        self._use_pool = self._scheme in {"http", "https"} and bool(self._host) and not has_proxy
         self.patience = 90 if local else 20  # seconds without a word
-        self._reading: set = set()  # answers that are coming in
+        self._lock = threading.Lock()
+        self._pool: list[http.client.HTTPConnection] = []
+        self._active: set[http.client.HTTPConnection] = set()
+        self._reading: set = set()  # answers that are coming in (urllib fallback path)
         self._open = urllib.request.build_opener(*handlers).open
 
     def _headers(self) -> dict[str, str]:
         return {"content-type": "application/json"}
 
+    def _acquire(self, timeout: float) -> tuple[http.client.HTTPConnection, bool]:
+        with self._lock:
+            if self._pool:
+                conn = self._pool.pop()
+                conn.timeout = timeout
+                if conn.sock is not None:
+                    with contextlib.suppress(OSError):
+                        conn.sock.settimeout(timeout)
+                self._active.add(conn)
+                return conn, True
+        cls = http.client.HTTPSConnection if self._scheme == "https" else http.client.HTTPConnection
+        conn = cls(self._host, self._port, timeout=timeout)
+        with self._lock:
+            self._active.add(conn)
+        return conn, False
+
+    def _release(self, conn: http.client.HTTPConnection, reusable: bool) -> None:
+        with self._lock:
+            self._active.discard(conn)
+            keep = reusable and len(self._pool) < 4 and conn.sock is not None
+            if keep:
+                self._pool.append(conn)
+        if not keep:
+            with contextlib.suppress(OSError, http.client.HTTPException):
+                conn.close()
+
+    def _lines_pooled(self, path: str, body: dict, timeout: float) -> Iterator[str]:
+        payload = json.dumps(body).encode()
+        headers = {**self._headers(), "connection": "keep-alive"}
+        full_path = f"{self._base_path}{path}" or "/"
+        for attempt in range(2):
+            conn, reused = self._acquire(timeout)
+            reusable = False
+            yielded = False
+            res = None
+            try:
+                conn.request("POST", full_path, body=payload, headers=headers)
+                res = conn.getresponse()
+                if 300 <= res.status < 400:
+                    detail = res.read(500).decode("utf-8", "replace")
+                    raise PlannerError(self._explain(res.status, detail))
+                if res.status >= 400:
+                    detail = res.read(500).decode("utf-8", "replace")
+                    raise PlannerError(self._explain(res.status, detail))
+                while raw := res.readline():
+                    if line := raw.decode("utf-8", "replace").strip():
+                        yielded = True
+                        yield line
+                reusable = not res.will_close and (res.getheader("connection") or "").lower() != "close"
+                return
+            except PlannerError:
+                raise
+            except _RETRY_ERRORS as e:
+                if reused and not yielded and attempt == 0:
+                    continue
+                raise PlannerError(f"No answer from {self.base}. Is it running?") from e
+            except (TimeoutError, OSError, http.client.HTTPException, ValueError, AttributeError) as e:
+                raise PlannerError(f"No answer from {self.base}. Is it running?") from e
+            finally:
+                if res is not None:
+                    with contextlib.suppress(OSError, http.client.HTTPException):
+                        res.close()
+                self._release(conn, reusable)
+
     def _lines(self, path: str, body: dict, timeout: float = 0) -> Iterator[str]:
+        wait = timeout or self.patience
+        if self._use_pool:
+            yield from self._lines_pooled(path, body, wait)
+            return
         req = urllib.request.Request(self.base + path, json.dumps(body).encode(), self._headers())  # noqa: S310
         try:
-            with self._open(req, timeout=timeout or self.patience) as res:
-                self._reading.add(res)
+            with self._open(req, timeout=wait) as res:
+                with self._lock:
+                    self._reading.add(res)
                 try:
                     for raw in res:
                         if line := raw.decode("utf-8", "replace").strip():
                             yield line
                 finally:
-                    self._reading.discard(res)
+                    with self._lock:
+                        self._reading.discard(res)
         except urllib.error.HTTPError as e:
             detail = e.read(500).decode("utf-8", "replace")
             raise PlannerError(self._explain(e.code, detail)) from e
@@ -72,7 +156,15 @@ class _Http:
 
     def cancel(self) -> None:
         """Hang up. Closing the socket wakes whoever is waiting for the next line."""
-        for res in list(self._reading):
+        with self._lock:
+            conns = list(self._active)
+            resps = list(self._reading)
+        for conn in conns:
+            sock = conn.sock
+            if sock is not None:
+                with contextlib.suppress(OSError):
+                    sock.shutdown(socket.SHUT_RDWR)
+        for res in resps:
             try:
                 sock = getattr(getattr(res.fp, "raw", None), "_sock", None)
                 if sock is not None:
@@ -81,23 +173,32 @@ class _Http:
                 pass
 
     def warm(self) -> None: ...
-    def close(self) -> None: ...
+
+    def close(self) -> None:
+        with self._lock:
+            pooled, self._pool = self._pool, []
+        for conn in pooled:
+            with contextlib.suppress(OSError, http.client.HTTPException):
+                conn.close()
 
 
 class Ollama(_Http):
     name = "Ollama"
-    _blind: set[str] = {"qwen3.5:4b-mlx"}  # models that turned out not to take pictures
+    _blind: set[str] = set(models.BLIND_LOCAL)  # models that turned out not to take pictures
 
     @property
     def sees(self) -> bool:
-        return self.model not in self._blind and not self.model.startswith(("lfm3:", "gpt-oss"))
+        return self.model not in self._blind and not self.model.startswith(models.BLIND_PREFIXES)
 
     def _body(self, ask: Ask) -> dict:
+        big = bool(ask.page or _DESIGNS.search(ask.request) or len(ask.goal) > 6)
+        ctx = 8192 if big else 4096
+        predict = 1800 if _DESIGNS.search(ask.request) else (900 if big else 450)
         user: dict = {"role": "user", "content": render(ask, 60)}  # reading the prompt is the slow part on a laptop
         if ask.image:
             user["images"] = [base64.b64encode(ask.image).decode()]
         return {"model": self.model, "stream": True, "think": False, "keep_alive": "2m" if tight() else "30m", "format": SCHEMA,
-                "options": {"temperature": 0, "num_ctx": 8192, "num_predict": 1800 if re.search(r"\b(?:draw|sketch|bana)", ask.request, re.I) else 900},
+                "options": {"temperature": 0, "num_ctx": ctx, "num_predict": predict},
                 "messages": [{"role": "system", "content": SYSTEM + self.about}, user]}
 
     def _deltas(self, ask: Ask) -> Iterator[str]:
@@ -105,7 +206,8 @@ class Ollama(_Http):
             data = json.loads(line)
             if data.get("error"):
                 raise PlannerError(f"Ollama: {data['error']}")
-            yield (data.get("message") or {}).get("content") or ""
+            if content := (data.get("message") or {}).get("content"):
+                yield content
 
     def _explain(self, code: int, detail: str) -> str:
         if code == 404:
@@ -118,7 +220,7 @@ class Ollama(_Http):
     def warm(self) -> None:
         """Load the model and cache the system prompt, so the first real request does not pay for either."""
         body = {"model": self.model, "stream": False, "think": False, "keep_alive": "2m" if tight() else "30m",
-                "options": {"num_ctx": 8192, "num_predict": 1}, "messages": [{"role": "system", "content": SYSTEM + self.about}]}
+                "options": {"num_ctx": 4096, "num_predict": 1}, "messages": [{"role": "system", "content": SYSTEM + self.about}]}
         for _ in self._lines("/api/chat", body):
             pass
 
@@ -178,7 +280,8 @@ class OpenAICompatible(_Http):
             if not line.startswith("data:") or line.endswith("[DONE]"):
                 continue
             choices = json.loads(line[5:]).get("choices") or [{}]
-            yield (choices[0].get("delta") or {}).get("content") or ""
+            if content := (choices[0].get("delta") or {}).get("content"):
+                yield content
 
 
 class Anthropic(_Http):
@@ -203,7 +306,8 @@ class Anthropic(_Http):
                 data = json.loads(line[5:])
                 if data.get("type") == "error":
                     raise PlannerError(f"The Claude API: {data['error'].get('message', 'unknown error')}")
-                yield (data.get("delta") or {}).get("text") or ""
+                if text := (data.get("delta") or {}).get("text"):
+                    yield text
 
 
 def image_block(jpeg: bytes) -> dict:

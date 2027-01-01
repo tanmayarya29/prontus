@@ -229,3 +229,44 @@ def test_the_same_steps_are_not_repeated_for_ever():
 def test_recording_the_screen_needs_no_model():
     steps = Reflex([]).parse("Record the screen", Snapshot("Safari"))
     assert steps[0].kind == "system" and steps[0].text == "record on" and "record" in told("Record the screen", Result(True, "reflex", steps=steps)).lower()
+
+
+def test_goal_ledger_tracks_trail_observations_dead_actions_and_redacts_secrets(tmp_path):
+    from prontus.goal import Goal
+
+    g = Goal("book a flight to Goa")
+    g.visit("Chrome", "Search")
+    g.visit("Chrome", "Search")  # consecutive dup ignored
+    g.visit("Safari", "Flights")
+    g.observe("Error: invalid date password=hunter2 api_key=abc123 Bearer eyJhbGciOiJIUzI1NiJ9.xyz")
+    g.mark_dead("Click “Next”")
+    g.mark_dead("Click “Next”")
+    text = "\n".join(g.lines())
+    assert "where: Chrome: Search -> Safari: Flights" in text
+    assert "observations: Error: invalid date password=[redacted] api_key=[redacted] [redacted]" in text
+    assert "already tried (avoid repeating): Click “Next”" in text
+    assert "hunter2" not in text and "abc123" not in text and "eyJhbGciOi" not in text
+    summary = g.ledger()
+    assert "Working on: book a flight to Goa" in summary and "Safari: Flights" in summary
+
+    path = tmp_path / "goal.json"
+    goals = Goals()
+    goals.path, goals.now = path, g
+    goals.keep()
+    raw = path.read_text()
+    assert "hunter2" not in raw and (path.stat().st_mode & 0o777) == 0o600
+    loaded = Goals()
+    loaded.back(path)
+    assert loaded.now is not None
+    # Window titles, what was on the screen and what was tried stay in memory: none of it is written down.
+    assert "Flights" not in raw and "invalid date" not in raw and "Next" not in raw
+    assert loaded.now.trail == [] and loaded.now.notes == [] and loaded.now.dead == []
+
+    # Backward compatibility with old saved goal files missing new fields.
+    import json
+    import time
+
+    path.write_text(json.dumps({"at": time.time(), "text": "old task", "changes": [], "did": ["Open Notes"], "parts": [], "kept": [], "reply": "", "part": 0}))
+    legacy = Goals()
+    legacy.back(path)
+    assert legacy.now is not None and legacy.now.text == "old task" and legacy.now.trail == [] and legacy.now.notes == [] and legacy.now.dead == []

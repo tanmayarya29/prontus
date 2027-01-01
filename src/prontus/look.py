@@ -120,16 +120,16 @@ def symbol(name: str, words: str, size: float = 14):
 
 
 def button(view, title: str, tip: str, x: float, y: float, width: float, target, action: str, *, strong: bool = False,
-           sign: str = ""):
+           sign: str = "", height: float = 30, radius: float = 9, symbol_size: float = 14):
     """Drawn by us rather than by macOS, because its own buttons turn grey in a window that is not in front, and ours never is."""
     it = NSButton.buttonWithTitle_target_action_(title, target, action)
     it.setBordered_(False)
-    it.setFrame_(NSMakeRect(x, y, width, 30))
+    it.setFrame_(NSMakeRect(x, y, width, height))
     it.setToolTip_(tip)
     it.setWantsLayer_(True)
-    it.layer().setCornerRadius_(9)
+    it.layer().setCornerRadius_(radius)
     try:
-        picture = symbol(sign, title) if sign else None
+        picture = symbol(sign, title, symbol_size) if sign else None
     except (AttributeError, ValueError):  # an older macOS without this sign
         picture = None
     if picture is not None:
@@ -294,8 +294,15 @@ class Logo:
     stopped     a square that shakes its head once
     """
 
+    TIPS = {
+        "degraded": "Accessibility permission needed",
+        "live": "Live screen sharing active",
+        "quota": "A model hit a limit; using fallback",
+        "witness": "Watching the front window",
+    }
+
     def __init__(self, view, x: float, y: float, size: float, loud=lambda: 0.0):
-        self._loud, self._turn, self.mood, self._heard_at = loud, None, "", 0.0
+        self._loud, self._turn, self.mood, self._heard_at, self._badge = loud, None, "", 0.0, ""
         view.setWantsLayer_(True)
         self.home = Quartz.CALayer.layer()
         self.home.setBounds_(((0, 0), (SIDE, SIDE)))
@@ -343,7 +350,9 @@ class Logo:
         self._place(shape, {"idle": 3.9, "working": 6.4}.get(mood))
         if away:
             self._fly(home=False)
-        if not still():
+        if mood == "hearing":
+            self.hear()
+        elif not still():
             getattr(self, f"_{mood}", lambda: None)()
 
     def _fly(self, home: bool) -> None:
@@ -440,6 +449,24 @@ class Logo:
             bar.setBounds_(((0, 0), (4.6, 4.6)))
             bar.setOpacity_(0)
 
+    def badge(self, state: str, view=None, default_tip: str = "") -> None:
+        """Show ambient status on the logo's single dot instead of adding a second dot."""
+        self._badge = state
+        self.dot.removeAnimationForKey_("badge_beat")
+        if state == "live":
+            self.dot.setBackgroundColor_(color(LIGHT).CGColor())
+            if not still() and self.mood in {"idle", "listening", "thinking", "working"}:
+                self.dot.addAnimation_forKey_(_loop("opacity", 1.0, 0.4, 1.1, True), "badge_beat")
+        elif state in {"degraded", "quota"}:
+            self.dot.setBackgroundColor_(color(WARM).CGColor())
+            if not still() and self.mood in {"idle", "listening", "thinking", "working"}:
+                self.dot.addAnimation_forKey_(_loop("opacity", 1.0, 0.45, 0.9, True), "badge_beat")
+        else:
+            self.dot.setBackgroundColor_(color(WARM).CGColor())
+        tip = self.TIPS.get(state, default_tip)
+        if view is not None and tip and hasattr(view, "setToolTip_"):
+            view.setToolTip_(tip)
+
 
 def _to_display(panel, x: float, y: float) -> tuple[float, float]:
     """From the whole desktop to the screen this point is on. The sheet we draw on moves there first."""
@@ -460,7 +487,7 @@ class Pointer:
     It never moves the real mouse, never takes a click, and no step ever waits for it."""
 
     def __init__(self, panel):
-        self.panel, self._turn, self._at, self._shown = panel, None, None, False
+        self.panel, self._turn, self._act_turn, self._at, self._shown = panel, None, None, None, False
         panel.contentView().setWantsLayer_(True)
         root = panel.contentView().layer()
         # Fading copies of the arrow that follow it a moment later. Seen only while it flies.
@@ -500,6 +527,7 @@ class Pointer:
 
     def set(self, mood: str) -> None:
         self._turn = turn = object()
+        self._act_turn = object()  # cancel any delayed gesture from an earlier fly()
         self.figure.rest()
         if mood in {"idle", "listening"}:
             self._leave()
@@ -537,6 +565,7 @@ class Pointer:
     def _leave(self) -> None:
         """It shrinks into its tip."""
         self._at = None
+        self._act_turn = object()
         if not self._shown:
             return
         self._shown = False
@@ -569,8 +598,13 @@ class Pointer:
         """Sweep to (x, y), counted from the bottom left as AppKit does, and show what is done there."""
         if self._at is None:
             self.stay()
+        prev_frame = self.panel.frame()
         x, y = self._local(x, y)
-        ax, ay = self._at
+        now_frame = self.panel.frame()
+        if (float(prev_frame.origin.x), float(prev_frame.origin.y)) != (float(now_frame.origin.x), float(now_frame.origin.y)):
+            ax, ay = x, y  # switched displays; avoid flying from the old screen's local coords
+        else:
+            ax, ay = self._at
         self._at = (x, y)
         self._come()
         self._turn_into("arrow")
@@ -596,7 +630,8 @@ class Pointer:
             _keys(self.trail, "opacity", [0, 0.55, 0.4, 0], seconds + 0.12)
         lean = 0.5 if x >= ax else -0.5
         self.figure.keys("transform.rotation.z", [0, -lean * 0.7, -lean, lean * 0.28, 0], seconds + 0.16, name="lean")
-        AppHelper.callLater(seconds * 0.8, self._act, kind)
+        self._act_turn = turn = object()
+        AppHelper.callLater(seconds * 0.8, lambda: self._act(kind) if self._act_turn is turn and self._shown else None)
 
     def _act(self, kind: str) -> None:
         """The gesture of a step, at the place it happens."""
@@ -629,9 +664,9 @@ def _last(text: str, most: int) -> str:
 class Caption:
     """A small pane of glass beside the icon: what was heard, and under it what is being done. It is as wide as its words."""
 
-    WIDTH, ROOM = 380.0, 16.0
+    WIDTH, ROOM, CLOSE_W = 380.0, 16.0, 26.0
 
-    def __init__(self, panel):
+    def __init__(self, panel, target=None, action: str = ""):
         self.panel, self._turn, self._heard, self._doing = panel, None, "", ""
         self._glass = NSVisualEffectView.alloc().initWithFrame_(NSMakeRect(0, 0, self.WIDTH, 40))
         self._glass.setState_(1)
@@ -655,25 +690,31 @@ class Caption:
         self.top.setLineBreakMode_(0)  # a long request is shown on up to four lines
         self.top.setUsesSingleLineMode_(False)
         self.top.setMaximumNumberOfLines_(4)
+        self.close_btn = (
+            button(self._glass, "Close", "Dismiss", self.WIDTH - 26, 10, 20, target, action, sign="xmark", height=20, radius=10, symbol_size=9.5)
+            if target is not None and action
+            else None
+        )
 
-    def heard(self, text: str, beside) -> None:
+    def heard(self, text: str, beside, above: bool = False) -> None:
         self._heard, self._doing = text.strip(), ""
-        self._draw(beside, 4.0)
+        self._draw(beside, 4.0, above=above)
 
-    def doing(self, text: str, beside, seconds: float = 4.0) -> None:
+    def doing(self, text: str, beside, seconds: float = 4.0, above: bool = False) -> None:
         self._doing = text.strip()
-        self._draw(beside, seconds)
+        self._draw(beside, seconds, above=above)
 
-    def _draw(self, beside, seconds: float) -> None:
+    def _draw(self, beside, seconds: float, above: bool = False) -> None:
         lines = [(label, text) for label, text in ((self.top, self._heard), (self.low, self._doing)) if text]
         if not lines:
             return
         self.top.setHidden_(not self._heard)
         self.low.setHidden_(not self._doing)
+        right = self.ROOM + (self.CLOSE_W if self.close_btn is not None else 0.0)
         wide = 0.0
         for label, text in lines:
             label.setStringValue_(_last(text, 185) if label is self.top else text[:120])
-            wide = max(wide, min(float(label.cell().cellSize().width) + 4, self.WIDTH - 2 * self.ROOM))
+            wide = max(wide, min(float(label.cell().cellSize().width) + 4, self.WIDTH - self.ROOM - right))
         high = 9.0
         for label, _ in reversed(lines):
             room = NSMakeRect(0, 0, wide, 400)
@@ -681,12 +722,23 @@ class Caption:
             label.setFrame_(NSMakeRect(self.ROOM, high, wide, tall))
             high += tall + 3
         high += 6
-        width = wide + 2 * self.ROOM
+        width = wide + self.ROOM + right
+        if self.close_btn is not None:
+            cy = (high - 20) / 2 if len(lines) == 1 and high <= 42 else high - 26
+            self.close_btn.setFrame_(NSMakeRect(width - 26, cy, 20, 20))
         screen = NSScreen.mainScreen().visibleFrame()
-        x = float(beside.origin.x) - width - 10
-        if x < float(screen.origin.x) + 6:
-            x = float(beside.origin.x + beside.size.width) + 10
-        frame = NSMakeRect(x, float(beside.origin.y) + (float(beside.size.height) - high) / 2, width, high)
+        if above:
+            cx = float(beside.origin.x) + (float(beside.size.width) - width) / 2
+            x = max(float(screen.origin.x) + 8, min(cx, float(screen.origin.x + screen.size.width) - width - 8))
+            y = float(beside.origin.y + beside.size.height) + 8
+            if y + high > float(screen.origin.y + screen.size.height):
+                y = float(beside.origin.y) - high - 8
+            frame = NSMakeRect(x, y, width, high)
+        else:
+            x = float(beside.origin.x) - width - 10
+            if x < float(screen.origin.x) + 6:
+                x = float(beside.origin.x + beside.size.width) + 10
+            frame = NSMakeRect(x, float(beside.origin.y) + (float(beside.size.height) - high) / 2, width, high)
         fresh = not self.panel.isVisible() or float(self.panel.alphaValue()) < 0.1
         if fresh:
             self.panel.setAlphaValue_(0)
@@ -700,12 +752,18 @@ class Caption:
         self._turn = turn = object()
         AppHelper.callLater(seconds, lambda: self.hide() if self._turn is turn else None)
 
-    def hide(self) -> None:
+    def hide(self, now: bool = False) -> None:
         self._heard = self._doing = ""
+        self._turn = turn = object()
+        if now or still():
+            self.panel.setAlphaValue_(0)
+            self.panel.orderOut_(None)
+            return
         NSAnimationContext.beginGrouping()
-        NSAnimationContext.currentContext().setDuration_(0 if still() else 0.3)
+        NSAnimationContext.currentContext().setDuration_(0.25)
         self.panel.animator().setAlphaValue_(0)
         NSAnimationContext.endGrouping()
+        AppHelper.callLater(0.28, lambda: self.panel.orderOut_(None) if self._turn is turn else None)
 
 
 class Easel:

@@ -98,3 +98,28 @@ def test_a_design_is_looked_at_before_it_is_called_done(script):
     planner.sees = True
     result = Engine(mac, planner).run("design a login screen with a title")
     assert result.ok and len(planner.asks) == 3 and planner.asks[1].image and "how it looks now" in " ".join(planner.asks[1].done)
+
+
+def test_witness_skips_password_apps_and_stop_blocks_stale_write():
+    w = witness()
+    for at in range(4):
+        w.see((look(1, ["secret"]), "1Password", "Vault"), at * 5.0)
+    assert not w.moments
+
+    entered = __import__("threading").Event()
+    release = __import__("threading").Event()
+
+    def slow_read(frame, part):
+        entered.set()
+        release.wait(2.0)
+        return ["stale message"]
+
+    w2 = Witness(lambda: None, slow_read, lambda: False)
+    w2.see((look(0, ["first"]), "Notes", "Work"), 0.0)
+    t = __import__("threading").Thread(target=w2.see, args=((look(0, ["first"]), "Notes", "Work"), 5.0))
+    t.start()
+    assert entered.wait(1.0)
+    w2.stop()
+    release.set()
+    t.join(2.0)
+    assert not w2.moments and not w2._words

@@ -208,3 +208,33 @@ def test_words_that_come_too_late_are_left_for_the_next_request(mac):
     engine.run("write something nice to my team")
     engine.heard("and then play music")
     assert engine.left_over() == "and then play music" and engine.left_over() == ""
+
+
+def test_moved_over_and_watcher_restart_and_ocr_error():
+    from prontus.sight import moved_over
+
+    a = picture().grid
+    b = picture((0, 0, 10, 1, 200)).grid
+    assert not moved_over(a, a, 0)
+    assert moved_over(a, b, 2)
+    assert not moved_over(a, b, 10)
+
+    w = Watcher(lambda: picture(), lambda frame, part: (_ for _ in ()).throw(RuntimeError("ocr boom")), every=0.01)
+    w.start()
+    time.sleep(0.03)
+    assert w.alive
+    w.stop()
+    assert not w.alive
+    w.start()
+    time.sleep(0.03)
+    assert w.alive
+    w.stop()
+
+    now = 10.0
+    w = watcher(lambda frame, part: (_ for _ in ()).throw(RuntimeError("ocr boom")))
+    w.see(picture((0, 0, 90, 5, 80)), now)
+    w.mark()
+    toast = picture((0, 0, 90, 5, 80), (60, 50, 20, 4, 220))
+    for n, frame in enumerate([toast, toast, toast, toast, picture((0, 0, 90, 5, 80)), *[picture((0, 0, 90, 5, 80))] * 4]):
+        w.see(Frame(frame.grid, BOX, frame.image), now + 0.1 * (n + 1))
+    assert w.flashed(lambda words: False) == []

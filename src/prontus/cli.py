@@ -33,7 +33,7 @@ def _engine(cfg: config.Config, ask, planner: bool = True, show: bool = False):
                   memory=Memory(cfg.home / "memory.md"), terminal=cfg.terminal and planner, machine=machine,
                   guide=Guide(cfg.home / "apps"), lessons=Lessons(cfg.home / "lessons.json"),
                   history=History(cfg.home / "history.jsonl", cfg.history and planner), me=Me.load(cfg.home / "me.json"),
-                  pace=config.PACE[cfg.pace] if show else 0.0)
+                  pace=config.PACE[cfg.pace] if show else 0.0, offline=cfg.offline)
 
 
 def _watch(engine, cfg) -> None:

@@ -34,7 +34,23 @@ def spots(a: bytes, b: bytes) -> set[int]:
         return set()
     if len(a) != len(b):
         return set(range(len(b)))
-    return {n for n, (x, y) in enumerate(zip(a, b, strict=True)) if x - y > STEP or y - x > STEP}
+    step = STEP
+    return {n for n, (x, y) in enumerate(zip(a, b, strict=True)) if x - y > step or y - x > step}
+
+
+def moved_over(a: bytes, b: bytes, limit: int) -> bool:
+    """True if more than `limit` spots differ between `a` and `b`. Stops early for battery savings."""
+    if a == b:
+        return False
+    if len(a) != len(b):
+        return len(b) > limit
+    step, count = STEP, 0
+    for x, y in zip(a, b, strict=True):
+        if x - y > step or y - x > step:
+            count += 1
+            if count > limit:
+                return True
+    return False
 
 
 def around(cells: set[int]) -> tuple[float, float, float, float]:
@@ -69,16 +85,29 @@ class Watcher:
         self._first: Frame | None = None     # how it looked when the steps began
         self._stills: list[Frame] = []       # how it looked each time it came to rest after that
         self.alive = False
+        self._thread: threading.Thread | None = None
         self.looks, self.spent = 0, 0.0      # how often it looked, and how long that took altogether
 
     def start(self) -> Watcher:
-        self.alive = True
-        threading.Thread(target=self._run, daemon=True, name="sight").start()
+        with self._lock:
+            if self._thread is not None and self._thread.is_alive():
+                return self
+            self._over.clear()
+            self.alive = True
+            self._thread = threading.Thread(target=self._run, daemon=True, name="sight")
+            thread = self._thread
+        thread.start()
         return self
 
     def stop(self) -> None:
         self._over.set()
-        self.alive, self._last, self._first, self._stills = False, None, None, []
+        with self._lock:
+            self.alive = False
+            self._thread = None
+            self._last = self._first = None
+            self._stills = []
+            self._heat.clear()
+            self._changed = self._calm_since = 0.0
 
     def _run(self) -> None:
         failed = 0
@@ -100,17 +129,24 @@ class Watcher:
 
     def see(self, frame: Frame, now: float) -> None:
         with self._lock:
+            if self._over.is_set():
+                return
             frame.at, before, self._last = now, self._last, frame
             if before is None or before.window != frame.window:
                 self._heat, self._changed = {}, now
                 return
             new = spots(before.grid, frame.grid)
-            self._heat = {n: min(self._heat.get(n, 0) + 1, 3 * MOVING) if n in new else self._heat[n] - 1
-                          for n in new | self._heat.keys() if n in new or self._heat[n] > 1}
-            if {n for n in new if self._heat[n] < MOVING}:
+            if not new and not self._heat:
+                if self._changed and now - self._changed >= 0.2 and (not self._stills or self._stills[-1].at < self._changed):
+                    self._stills = [*self._stills[-5:], frame]
+                return
+            heat = self._heat
+            self._heat = {n: min(heat.get(n, 0) + 1, 3 * MOVING) if n in new else heat[n] - 1
+                          for n in (new | heat.keys() if new else heat) if n in new or heat[n] > 1}
+            if any(self._heat[n] < MOVING for n in new):
                 self._changed = now
             elif self._changed and now - self._changed >= 0.2 and (not self._stills or self._stills[-1].at < self._changed):
-                self._stills = [*self._stills, frame][-6:]  # it has come to rest
+                self._stills = [*self._stills[-5:], frame]  # it has come to rest
 
     def mark(self) -> None:
         """Steps are about to be carried out."""
@@ -140,7 +176,11 @@ class Watcher:
             gone = spots(still.grid, last.grid) & spots(still.grid, first.grid)
             if still.window != last.window or not 12 <= len(gone) <= WIDE * HIGH // 4:
                 continue  # nothing, or a whole other page
-            for words in self._read(still, around(gone)):
+            try:
+                found = self._read(still, around(gone))
+            except Exception:
+                found = ()
+            for words in found:
                 if len(words) > 3 and words not in out and not known(words):
                     out.append(words)
         return out[:4]

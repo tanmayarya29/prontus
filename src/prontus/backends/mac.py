@@ -10,6 +10,7 @@ import ctypes
 import os
 import plistlib
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,7 @@ from prontus import artist, eyes
 from prontus.backends.base import ActionFailed
 from prontus.personal import Diary
 from prontus.power import on_battery
+from prontus.reflex import BROWSERS
 from prontus.safety import DRAWN, FORBIDDEN_APPS
 from prontus.sight import HIGH, WIDE, WIDEST, Frame, View, Watcher
 from prontus.system import FOLDERS, PAGES, SERIOUS
@@ -40,6 +42,11 @@ CANNOT_COMPLETE = -25204  # the app was too busy to answer; the action may well 
 
 ATTRS = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXValue", "AXPosition", "AXSize", "AXEnabled",
          "AXFocused", "AXPlaceholderValue", "AXHelp", "AXChildren"]
+WINDOW_ATTRS = ["AXTitle", "AXSubrole", "AXModal", "AXChildren", "AXPosition", "AXSize", "AXDefaultButton"]
+VIRTUAL_KEYS = {36: "return", 48: "tab", 49: "space", 51: "delete", 53: "escape", 76: "return", 115: "home", 116: "pageup",
+                117: "forwarddelete", 119: "end", 121: "pagedown", 123: "left", 124: "right", 125: "down", 126: "up",
+                96: "f5", 97: "f6", 98: "f7", 99: "f3", 100: "f8", 101: "f9", 103: "f11", 109: "f10", 111: "f12",
+                118: "f4", 120: "f2", 122: "f1"}
 ROLES = {
     "AXButton": "button", "AXDisclosureTriangle": "button", "AXLink": "link", "AXCheckBox": "checkbox",
     "AXSwitch": "checkbox", "AXTextField": "field", "AXTextArea": "field", "AXComboBox": "field",
@@ -92,11 +99,11 @@ def _get(node: Any, name: str) -> Any:
     return _plain(value) if error == 0 else None
 
 
-def _read(node: Any) -> dict[str, Any]:
-    error, values = AS.AXUIElementCopyMultipleAttributeValues(node, ATTRS, 0, None)
+def _read(node: Any, attrs: list[str] = ATTRS) -> dict[str, Any]:
+    error, values = AS.AXUIElementCopyMultipleAttributeValues(node, attrs, 0, None)
     if error != 0 or values is None:
         return {}
-    return {name: _plain(v) for name, v in zip(ATTRS, values, strict=False)}
+    return {name: _plain(v) for name, v in zip(attrs, values, strict=False)}
 
 
 def locked() -> bool:
@@ -147,6 +154,11 @@ def _element(node: Any, a: dict[str, Any], number: int) -> Element | None:
     elif role == "field":
         label = label or _text(a.get("AXPlaceholderValue"))
     label = label or _text(a.get("AXHelp"))
+    if not label and role in {"field", "checkbox", "radio", "popup", "slider"}:
+        # Native macOS forms often associate a separate label node via AXTitleUIElement.
+        title_el = _get(node, "AXTitleUIElement")
+        if title_el is not None:
+            label = _text(_get(title_el, "AXValue")) or _text(_get(title_el, "AXTitle"))
     if not label and sub.endswith("Button") and role == "button":
         label = sub[2:-6]  # AXCloseButton -> Close
     if isinstance(value, bool | int | float) and role in {"checkbox", "radio", "tab"}:
@@ -166,6 +178,7 @@ class MacBackend:
         self._film: subprocess.Popen | None = None
         self._read: tuple[bytes, list[Element]] = (b"", [])
         self._quick_shot = True
+        self._capture_bin = _capture_tool()
         self._kinds: dict[str, str] = {}
         self._menus: dict[int, tuple[float, list[Element]]] = {}
         self._source = Quartz.CGEventSourceCreate(Quartz.kCGEventSourceStatePrivate)
@@ -344,11 +357,18 @@ class MacBackend:
                 return self._menu_items(item, 80, time.monotonic() + 0.2)
         return []
 
+    def _in_browser(self) -> bool:
+        return self.glance().app.lower() in BROWSERS
+
+    def _still_in_browser(self) -> None:
+        if not self._in_browser():
+            raise ActionFailed("The window changed, so I did not type the address there")
+
     def glance(self) -> Snapshot:
         pid, app = self._front()
         self._wake(pid, app)
         window, focus = _get(app, "AXFocusedWindow") or _get(app, "AXMainWindow"), _get(app, "AXFocusedUIElement")
-        elements = []
+        elements, selected = [], ""
         if focus is not None:
             a = _read(focus)
             e = _element(focus, a, 0) if a else None
@@ -357,19 +377,25 @@ class MacBackend:
             if e:
                 e.focused = True
                 elements.append(e)
-        title = _text(_get(window, "AXTitle")) if window is not None else ""
-        dialog, default = self._dialog(window) if window is not None else (False, "")
-        return Snapshot(self._name(pid), title, elements, self._screen(), dialog=dialog, default=default,
-                        window=_box(window) if window is not None else None,
+                if not e.secure:
+                    chosen = _get(focus, "AXSelectedText")
+                    selected = chosen[:3000].strip() if isinstance(chosen, str) else ""
+        wa = _read(window, WINDOW_ATTRS) if window is not None else {}
+        title = _text(wa.get("AXTitle"))
+        dialog, default = self._dialog(window, wa) if window is not None else (False, "")
+        return Snapshot(self._name(pid), title, elements, self._screen(), selection=selected, dialog=dialog, default=default,
+                        window=_rect(wa) if window is not None else None,
                         secure_input=_secure_input())
 
     @staticmethod
-    def _dialog(window: Any) -> tuple[bool, str]:
-        sheet = next((c for c in _get(window, "AXChildren") or [] if _get(c, "AXRole") == "AXSheet"), None)
-        front = window if sheet is None else sheet
-        if sheet is None and _get(window, "AXSubrole") not in {"AXDialog", "AXSystemDialog"} and not _get(window, "AXModal"):
+    def _dialog(window: Any, wa: dict[str, Any] | None = None) -> tuple[bool, str]:
+        children = (wa.get("AXChildren") if wa is not None else _get(window, "AXChildren")) or []
+        sheet = next((c for c in children if _get(c, "AXRole") == "AXSheet"), None)
+        subrole = wa.get("AXSubrole") if wa is not None else _get(window, "AXSubrole")
+        modal = wa.get("AXModal") if wa is not None else _get(window, "AXModal")
+        if sheet is None and subrole not in {"AXDialog", "AXSystemDialog"} and not modal:
             return False, ""
-        button = _get(front, "AXDefaultButton")
+        button = (wa.get("AXDefaultButton") if (wa is not None and sheet is None) else _get(window if sheet is None else sheet, "AXDefaultButton"))
         return True, _text(_get(button, "AXTitle")) if button is not None else ""
 
     def menu(self) -> list[Element]:
@@ -406,7 +432,9 @@ class MacBackend:
 
     def page_text(self, most: int = 7000) -> str:
         """The words of the web page, mail or document in the front window, from top to bottom, whether or not they are in view."""
-        _, app = self._front()
+        pid, app = self._front()
+        if self._name(pid).lower() in FORBIDDEN_APPS:
+            return ""
         window = _get(app, "AXFocusedWindow") or _get(app, "AXMainWindow")
         if window is None:
             return ""
@@ -447,8 +475,25 @@ class MacBackend:
         except Exception:  # reading along is a help, never a reason to fail
             return []
 
+    def _capture_file(self, *, window_id: int | None = None, display_id: int | None = None,
+                      path: str, fmt: str = "png", max_width: int = 0) -> bool:
+        """Capture one window or display via the optional Swift ScreenCaptureKit helper."""
+        tool = self._capture_bin
+        if tool is None or (window_id is None) == (display_id is None):
+            return False
+        cmd = [str(tool), "--window" if window_id is not None else "--display",
+               str(window_id if window_id is not None else display_id),
+               "--out", path, "--format", fmt]
+        if max_width > 0:
+            cmd += ["--max-width", str(max_width)]
+        try:
+            done = subprocess.run(cmd, capture_output=True, timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return done.returncode == 0 and Path(path).exists() and Path(path).stat().st_size > 0
+
     def _shot(self) -> tuple[Any, Rect]:
-        """The front window as a picture in memory. The quick way is old and may be gone one day; then Apple's tool writes a file."""
+        """The front window as a picture in memory. The quick way is old and may be gone one day; then ScreenCaptureKit or Apple's tool writes a file."""
         number, box = self._front_window()
         if self._quick_shot:
             image = None
@@ -462,7 +507,8 @@ class MacBackend:
             self._quick_shot = False
         with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
             path = f"{folder}/window.png"
-            _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", "png", path], "I could not take a picture of the window")
+            if not self._capture_file(window_id=number, path=path, fmt="png"):
+                _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", "png", path], "I could not take a picture of the window")
             image = eyes.load(path)
         if image is None:
             raise ActionFailed("I could not take a picture of the window")
@@ -541,14 +587,15 @@ class MacBackend:
         path, dock = self._paths.get(name), NSRunningApplication.runningApplicationsWithBundleIdentifier_("com.apple.dock")
         if not dock:
             return None
-        width, height = self._screen()
+        bounds = _all_screens()
         app = AS.AXUIElementCreateApplication(dock[0].processIdentifier())
         AS.AXUIElementSetMessagingTimeout(app, 0.2)
         for shelf in _get(app, "AXChildren") or []:
             for tile in _get(shelf, "AXChildren") or []:
                 if _get(tile, "AXTitle") in {name, path and path.stem}:
                     box = _box(tile)
-                    return box if box and box.w > 4 and 0 <= box.center[0] <= width and 0 <= box.center[1] <= height else None
+                    if box and box.w > 4 and any(b.x <= box.center[0] <= b.x + b.w and b.y <= box.center[1] <= b.y + b.h for b in bounds):
+                        return box
         return None
 
     @staticmethod
@@ -572,28 +619,48 @@ class MacBackend:
                                "Security > Screen & System Audio Recording")
         with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
             path = f"{folder}/window.jpg"
-            box = self._picture(path, "jpg")
-            width = int(min(max_width, box.w))
-            _run_tool(["/usr/bin/sips", "--resampleWidth", str(width), path], "I could not take a picture of the window")
-            return Path(path).read_bytes(), box.w / width, (box.x, box.y)
+            number, box = self._front_window()
+            width = max(1, int(min(max_width, box.w)))
+            if not self._capture_file(window_id=number, path=path, fmt="jpeg", max_width=width):
+                _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", "jpg", path], "I could not take a picture of the window")
+                _run_tool(["/usr/bin/sips", "--resampleWidth", str(width), path], "I could not take a picture of the window")
+            data = Path(path).read_bytes()
+            actual_w = _image_width(data) or width
+            return data, box.w / actual_w, (box.x, box.y)
 
     def seen(self) -> tuple[Frame, str, str]:
         """One quiet look at the window in front, for witness.py. Raises for apps that hold passwords."""
-        number, _ = self._front_window()
+        pid = self._front()[0]
+        number, _ = self._front_window(pid)
         frame = self.window_frame(number)
         if frame is None:
             raise ActionFailed("There is no window")
-        return frame, self._name(self._front()[0]), self._titled(number)
+        return frame, self._name(pid), self._titled(number)
 
     def front_number(self) -> tuple[int, str]:
-        return self._front_window()[0], self._name(self._front()[0])
+        pid = self._front()[0]
+        return self._front_window(pid)[0], self._name(pid)
 
     def window_frame(self, number: int) -> Frame | None:
-        """This window, also when others lie over it. None when it is closed or put away."""
+        """This window, also when others lie over it. None when it is closed, forbidden, or put away."""
         for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionIncludingWindow, number) or []:
+            if str(w.get("kCGWindowOwnerName") or "").lower() in FORBIDDEN_APPS:
+                return None
             box = w.get("kCGWindowBounds") or {}
-            image = Quartz.CGWindowListCreateImage(Quartz.CGRectNull, Quartz.kCGWindowListOptionIncludingWindow, number,
-                                                   Quartz.kCGWindowImageBoundsIgnoreFraming | Quartz.kCGWindowImageNominalResolution)
+            image = None
+            if self._quick_shot:
+                try:
+                    image = Quartz.CGWindowListCreateImage(Quartz.CGRectNull, Quartz.kCGWindowListOptionIncludingWindow, number,
+                                                           Quartz.kCGWindowImageBoundsIgnoreFraming | Quartz.kCGWindowImageNominalResolution)
+                except (AttributeError, ValueError, TypeError):
+                    pass
+                if image is None:
+                    self._quick_shot = False
+            if image is None and self._capture_bin is not None:
+                with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
+                    path = f"{folder}/window.png"
+                    if self._capture_file(window_id=number, path=path, fmt="png"):
+                        image = eyes.load(path)
             if image is None or Quartz.CGImageGetWidth(image) < 40:
                 return None
             return Frame(eyes.grey(image, WIDE, HIGH), Rect(float(box["X"]), float(box["Y"]), float(box["Width"]), float(box["Height"])), image)
@@ -607,6 +674,8 @@ class MacBackend:
         """The words on and right beside this spot. None if it could not be read."""
         try:
             image, box = self._shot()
+            if not (box.x <= x <= box.x + box.w and box.y <= y <= box.y + box.h):
+                return ""
             left, top = max(0.0, (x - 70 - box.x) / box.w), max(0.0, (y - 16 - box.y) / box.h)
             part = (left, top, min(1 - left, 140 / box.w), min(1 - top, 32 / box.h))
             return " ".join(e.label for e in eyes.read(image, box, part=part))[:120] if part[2] > 0 and part[3] > 0 else ""
@@ -617,24 +686,41 @@ class MacBackend:
     def words_in(frame: Frame, part: tuple | None = None) -> list[str]:
         return [e.label for e in eyes.read(frame.image, frame.window, part=part)]
 
-    def _whole(self) -> tuple[Any, Rect] | None:
-        """The main display, unless a password app shows on it."""
+    def _whole(self, display_id: int | None = None) -> tuple[Any, Rect] | None:
+        """One display (the main one by default), unless a password app shows on screen."""
         options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
         for w in Quartz.CGWindowListCopyWindowInfo(options, Quartz.kCGNullWindowID) or []:
             if str(w.get("kCGWindowOwnerName") or "").lower() in FORBIDDEN_APPS and w.get("kCGWindowLayer") == 0:
                 return None
-        size = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
-        image = Quartz.CGWindowListCreateImage(size, options, Quartz.kCGNullWindowID, Quartz.kCGWindowImageNominalResolution)
-        return (image, Rect(size.origin.x, size.origin.y, size.size.width, size.size.height)) if image is not None and Quartz.CGImageGetWidth(image) > 40 else None
+        target = int(Quartz.CGMainDisplayID() if display_id is None else display_id)
+        size = Quartz.CGDisplayBounds(target)
+        box = Rect(size.origin.x, size.origin.y, size.size.width, size.size.height)
+        if self._quick_shot:
+            image = None
+            try:
+                image = Quartz.CGWindowListCreateImage(size, options, Quartz.kCGNullWindowID, Quartz.kCGWindowImageNominalResolution)
+            except (AttributeError, ValueError, TypeError):
+                pass
+            if image is not None and Quartz.CGImageGetWidth(image) > 40:
+                return image, box
+            self._quick_shot = False
+        with tempfile.TemporaryDirectory(prefix="prontus-") as folder:
+            path = f"{folder}/screen.png"
+            if not self._capture_file(display_id=target, path=path, fmt="png"):
+                _run_tool(["/usr/sbin/screencapture", "-x", "-t", "png", path], "I could not take a picture of the screen")
+            image = eyes.load(path)
+        return (image, box) if image is not None and Quartz.CGImageGetWidth(image) > 40 else None
 
     def view(self, whole: bool = False) -> View | None:
         """The front window for somebody who looks on all the time. Raises when it holds passwords or cannot be seen."""
         if locked() or not can_see_screen():
             return None
+        pid = self._front()[0]
+        app_name = self._name(pid)
         try:
-            self._front_window()  # raises when what is in front holds passwords
+            self._front_window(pid)  # raises when what is in front holds passwords
         except ActionFailed:
-            if self._name(self._front()[0]).lower() in FORBIDDEN_APPS:
+            if app_name.lower() in FORBIDDEN_APPS:
                 raise
             whole = True  # no window is open there, so show what can be seen instead of nothing
         seen = self._whole() if whole else None
@@ -642,16 +728,18 @@ class MacBackend:
         wide, high = Quartz.CGImageGetWidth(image), Quartz.CGImageGetHeight(image)
         small = min(1.0, WIDEST / max(wide, high))
         size = (max(1, round(wide * small)), max(1, round(high * small)))
-        return View(eyes.jpeg(image, *size), box.w / size[0], (box.x, box.y), size, eyes.grey(image, 96, 60), self._name(self._front()[0]))
+        return View(eyes.jpeg(image, *size), box.w / size[0], (box.x, box.y), size, eyes.grey(image, 96, 60), app_name)
 
     def _picture(self, path: str, kind: str) -> Rect:
         """The front window as a file, and where it is on the screen."""
         number, box = self._front_window()
-        _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", kind, path], "I could not take a picture of the window")
+        fmt = "jpeg" if kind in {"jpg", "jpeg"} else kind
+        if not self._capture_file(window_id=number, path=path, fmt=fmt):
+            _run_tool(["/usr/sbin/screencapture", "-x", "-o", "-l", str(number), "-t", kind, path], "I could not take a picture of the window")
         return box
 
-    def _front_window(self) -> tuple[int, Rect]:
-        pid = self._front()[0]
+    def _front_window(self, pid: int | None = None) -> tuple[int, Rect]:
+        pid = self._front()[0] if pid is None else pid
         if self._name(pid).lower() in FORBIDDEN_APPS:
             raise ActionFailed(f"{self._name(pid)} holds passwords, so I did not take a picture")
         options = Quartz.kCGWindowListOptionOnScreenOnly | Quartz.kCGWindowListExcludeDesktopElements
@@ -672,6 +760,13 @@ class MacBackend:
             case "open":
                 path = self._paths.get(step.text)
                 self._open([str(path)] if path else ["-a", step.text], step.text)
+            case "url" if step.keys == "same_tab" and self._in_browser():
+                self._press("cmd+l")
+                time.sleep(0.05)
+                self._still_in_browser()
+                self._paste(step.text)
+                self._still_in_browser()
+                self._press("return")
             case "url":
                 self._open([step.text], step.text)
             case "type" if step.keys == "paste":
@@ -978,13 +1073,15 @@ class MacBackend:
                 board.setData_forType_(NSData.dataWithBytes_length_(data, len(data)), kind)
         board.setString_forType_("", "org.nspasteboard.TransientType")  # clipboard managers leave this one out
         ours = board.changeCount()
-        self._press("cmd+v")
-        time.sleep(0.35 if len(what) == 1 and "public.png" not in what else 1.0)
-        if board.changeCount() == ours:
-            board.clearContents()
-            for kind, data in kept:
-                if data is not None:
-                    board.setData_forType_(data, kind)
+        try:
+            self._press("cmd+v")
+            time.sleep(0.35 if len(what) == 1 and "public.png" not in what else 1.0)
+        finally:
+            if board.changeCount() == ours:
+                board.clearContents()
+                for kind, data in kept:
+                    if data is not None:
+                        board.setData_forType_(data, kind)
 
     def _type(self, text: str) -> None:
         home = self._front()[0]
@@ -1006,25 +1103,66 @@ class MacBackend:
     def _scroll(self, direction: str, amount: int) -> None:
         _, app = self._front()
         window = _get(app, "AXFocusedWindow")
-        box = _rect(_read(window)) if window is not None else None
+        box = _rect(_read(window, ["AXPosition", "AXSize"])) if window is not None else None
+        focus = _get(app, "AXFocusedUIElement")
+        target = _rect(_read(focus, ["AXPosition", "AXSize"])) if focus is not None else None
+        spot = (target.center if target and box and _overlap(target, box) else box.center) if box else None
         dy = {"up": 1, "down": -1}.get(direction, 0)
         dx = {"left": 1, "right": -1}.get(direction, 0)
         for _ in range(amount):
             event = Quartz.CGEventCreateScrollWheelEvent(self._source, Quartz.kCGScrollEventUnitLine, 2, dy * 3, dx * 3)
-            if box:
-                Quartz.CGEventSetLocation(event, box.center)
+            if spot:
+                Quartz.CGEventSetLocation(event, spot)
             self._post(event)
             time.sleep(0.008)
 
 
 def _shortcut(item: Any) -> str:
     key = _get(item, "AXMenuItemCmdChar")
-    if not isinstance(key, str) or len(key.strip()) != 1 or not key.isprintable():
+    if isinstance(key, str) and len(key.strip()) == 1 and key.isprintable():
+        name = key.lower()
+    else:
+        vkey = _get(item, "AXMenuItemCmdVirtualKey")
+        name = VIRTUAL_KEYS.get(vkey, "") if isinstance(vkey, int) else ""
+    if not name:
         return ""
     held = _get(item, "AXMenuItemCmdModifiers")
     held = held if isinstance(held, int) else 0
     mods = [m for m, on in (("cmd", not held & 8), ("ctrl", held & 4), ("alt", held & 2), ("shift", held & 1)) if on]
-    return "+".join([*mods, key.lower()])
+    return "+".join([*mods, name])
+
+
+def _all_screens() -> list[Rect]:
+    """Bounds of all active displays in Quartz top-left coordinates."""
+    err, ids, count = Quartz.CGGetActiveDisplayList(16, None, None)
+    if err != 0 or not count:
+        size = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID())
+        return [Rect(float(size.origin.x), float(size.origin.y), float(size.size.width), float(size.size.height))]
+    out = []
+    for did in ids[:count]:
+        b = Quartz.CGDisplayBounds(did)
+        out.append(Rect(float(b.origin.x), float(b.origin.y), float(b.size.width), float(b.size.height)))
+    return out
+
+
+def _image_width(data: bytes) -> int:
+    """Actual encoded pixel width from image headers without full pixel decode."""
+    src = Quartz.CGImageSourceCreateWithData(NSData.dataWithBytes_length_(data, len(data)), None)
+    if src is None:
+        return 0
+    props = Quartz.CGImageSourceCopyPropertiesAtIndex(src, 0, None)
+    if not props:
+        return 0
+    return int(props.get(Quartz.kCGImagePropertyPixelWidth) or 0)
+
+
+def _capture_tool() -> Path | None:
+    """Path to the optional Swift ScreenCaptureKit helper, if compiled and executable."""
+    local = Path.home() / ".prontus" / "bin" / "prontus-capture"
+    if local.is_file() and os.access(local, os.X_OK):
+        return local
+    found = shutil.which("prontus-capture")
+    return Path(found) if found else None
 
 
 def _run_tool(command: list[str], failed: str) -> None:
@@ -1077,7 +1215,7 @@ def _find_apps() -> dict[str, Path]:
 
 def _chord(keys: str) -> tuple[int, int]:
     """'ctrl+alt+n' as macOS reports it: which modifiers are held, and the key's number."""
-    *mods, last = keys.split("+")
+    *mods, last = keys.split("+") if not keys.endswith("++") else [*keys[:-2].split("+"), "="]
     flags = 0
     for m in mods:
         flags |= FLAGS[m]

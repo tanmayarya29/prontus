@@ -1,0 +1,12 @@
+name = "Terminal"
+about = "Open tabs and clear the view in Terminal"
+app = "Terminal"
+tips = "cmd+t opens a new tab, cmd+k clears the scrollback, ctrl+c stops a running command. Return runs typed commands (risky)."
+
+[[command]]
+say = ["new terminal tab", "open a new terminal tab"]
+steps = [["open", "Terminal"], ["press", "cmd+t"]]
+
+[[command]]
+say = ["clear terminal", "clear the terminal screen"]
+steps = [["open", "Terminal"], ["press", "cmd+k"]]

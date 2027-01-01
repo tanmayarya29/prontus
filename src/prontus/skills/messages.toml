@@ -1,0 +1,8 @@
+name = "Messages"
+about = "Draft a text message. Leaves sending to you"
+app = "Messages"
+tips = "cmd+n starts a new message: type a name, return, then tab to the text. return sends (risky)."
+
+[[command]]
+say = ["text {person} saying {text}", "draft a text to {person} saying {text}"]
+steps = [["open", "Messages"], ["press", "cmd+n"], ["wait", "0.4"], ["type", "{person}"], ["wait", "0.8"], ["pick", "return"], ["press", "tab"], ["type", "{text}"]]

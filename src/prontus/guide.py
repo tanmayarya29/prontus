@@ -13,6 +13,8 @@ from pathlib import Path
 
 from rapidfuzz import fuzz
 
+from prontus.memory import _atomic_write
+
 # One line each, because every extra word slows a small model down.
 APPS = {
     "Safari": "cmd+l address bar, cmd+t new tab, cmd+w close tab, cmd+shift+t reopen tab, cmd+r reload, cmd+f find on page, cmd+d bookmark, cmd+shift+n private window, cmd+[ back.",
@@ -124,32 +126,39 @@ class Guide:
 
     def learn(self, app: str, rows: list[tuple[str, str, str]]) -> None:
         rows = [(a[:80], b[:40], c) for a, b, c in rows if a][:400]
-        # Menus such as History, Bookmarks and Open Recent hold what the owner has been doing. Leave those out.
-        rows = [r for r in rows if not re.search(r"history|bookmark|recent|window|people|profile|tab", r[1], re.I)]
+        # Menus such as History, Bookmarks, Open Recent and People hold personal activity. Leave those out,
+        # while keeping structural menus (like Window/Tab tiling and Pin Tab).
+        rows = [r for r in rows if not re.search(r"history|bookmark|recent|people|profile", r[1], re.I)]
         if not rows:
             return
         with self._lock:
             self._menus[app] = rows
         if self._folder:
             try:
-                self._folder.mkdir(parents=True, exist_ok=True)
-                self._file(app).write_text(json.dumps(rows, ensure_ascii=False), encoding="utf-8")
+                _atomic_write(self._file(app), json.dumps(rows, ensure_ascii=False))
             except OSError:
                 pass
 
     def about(self, app: str, request: str, tips: str = "") -> str:
         """What is worth telling the model for this request in this app."""
         parts = [t for t in (APPS.get(app, ""), tips) if t]
-        words = {w for w in re.findall(r"[a-z]{3,}", request.lower()) if w not in _COMMON}
+        words = {w for w in re.findall(r"[a-z]{2,}", request.lower()) if w not in _COMMON}
         scored = []
         for name, menu, keys in self.commands(app):
-            have = set(re.findall(r"[a-z]{3,}", f"{name} {menu}".lower()))
+            have = set(re.findall(r"[a-z]{2,}", f"{name} {menu}".lower()))
             score = 40 * len(words & have) + (fuzz.partial_ratio(name.lower(), request.lower()) if len(name) > 4 else 0)
             if score >= 75:
                 scored.append((score, f"{name} ({menu}{', ' + keys if keys else ''})"))
         if scored:
             parts.append("Matching menu commands, which you can click by label: " + "; ".join(t for _, t in sorted(scored, reverse=True)[:10]) + ".")
-        parts += [f"On a Mac: {fact}" for keys, fact in HOW if len(words & set(keys.split())) >= (1 if len(keys.split()) < 4 else 1)][:3]
+        specific = words - _GENERIC
+        how_hits = []
+        for keys, fact in HOW:
+            key_set = set(keys.split())
+            overlap = specific & key_set
+            if overlap:
+                how_hits.append((len(overlap), fact))
+        parts += [f"On a Mac: {fact}" for _, fact in sorted(how_hits, key=lambda x: -x[0])[:3]]
         return " ".join(parts)
 
     def shortcut(self, app: str, command: str) -> str:
@@ -159,3 +168,4 @@ class Guide:
 
 _COMMON = {"the", "and", "this", "that", "with", "for", "from", "into", "open", "please", "you", "can", "how", "what", "make", "all",
            "karo", "kar", "hai", "mein", "aur", "left", "right", "show", "file", "find", "turn", "off"}
+_GENERIC = {"app", "window", "screen", "text", "size", "space", "language", "access", "move", "search", "change", "full"}
