@@ -49,13 +49,20 @@ fast = ""
 # When another online helper is slow or has run out, Claude Code answers instead, if it is installed. Empty: never.
 backup = "claude-code"
 
-# Who sees and hears while you share your screen. Needs a Gemini key and offline = false.
+# Who sees and hears while you share your screen.
+#   "auto"    Gemini Live when online with a key, otherwise local Ollama live mode
+#   "gemini"  Gemini Live (needs a Gemini key and offline = false)
+#   "ollama"  local Ollama on this Mac (private, works offline)
+live_provider = "auto"
+# Gemini Live model when using Gemini.
 live_model = "gemini-live-1"
+# Ollama model for local live mode. Empty picks the best installed vision-capable model, or falls back to model.
+live_ollama_model = ""
 # What it sees then: "window" is only the one in front, "screen" is everything on the main display.
 live_view = "window"
 # true: once you have agreed to share your screen it stays on whenever Prontus runs, until you say "stop sharing". Silence is not sent.
 # false: only when you ask, and it ends after four quiet minutes.
-live_always = true
+live_always = false
 
 # A phrase that the two ears on this Mac cannot make out: may Gemini listen to it? "ask" asks you once, then it is "on" or "off".
 online_ear = "ask"
@@ -123,9 +130,11 @@ class Config:
     backup: str = "claude-code"
     careful_ear: bool = True
     think_ahead: bool = True
+    live_provider: str = "auto"
     live_model: str = "gemini-live-1"
+    live_ollama_model: str = ""
     live_view: str = "window"
-    live_always: bool = True
+    live_always: bool = False
     online_ear: str = "ask"
     watch: bool = True
     own_voice: bool = True
@@ -159,8 +168,12 @@ class Config:
             raise ValueError(f"unknown helper {self.helper!r} in config.toml")
         if bad := [n for n in self.fast.replace(" ", "").split(",") if n and n not in {"groq", "openrouter", "gemini"}]:
             raise ValueError(f"unknown model in fast: {bad[0]!r}")
+        if self.live_provider not in {"auto", "gemini", "ollama"}:
+            raise ValueError('live_provider must be "auto", "gemini" or "ollama"')
         if self.live_view not in {"window", "screen"}:
             raise ValueError('live_view must be "window" or "screen"')
+        if self.offline and self.live_ollama_model.strip().endswith(("-cloud", ":cloud")):
+            raise ValueError("offline = true, but live_ollama_model sends data off this Mac. Use a local model or set offline = false.")
         if self.online_ear not in {"ask", "on", "off"}:
             raise ValueError('online_ear must be "ask", "on" or "off"')
         if self.pace not in {"fast", "normal", "slow"}:

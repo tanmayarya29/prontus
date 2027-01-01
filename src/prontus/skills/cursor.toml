@@ -1,0 +1,16 @@
+name = "Cursor"
+about = "Open files, AI chat and project search in Cursor"
+app = "Cursor"
+tips = "cmd+p opens a file by name. cmd+shift+p runs any command. cmd+l opens AI chat. cmd+k edits selection with AI. cmd+shift+f searches the project."
+
+[[command]]
+say = ["open file {name} in cursor", "open {name} in cursor"]
+steps = [["open", "Cursor"], ["press", "cmd+p"], ["type", "{name}"], ["wait", "0.6"], ["press", "return"]]
+
+[[command]]
+say = ["cursor ai chat", "open ai chat in cursor"]
+steps = [["open", "Cursor"], ["press", "cmd+l"]]
+
+[[command]]
+say = ["search cursor for {text}"]
+steps = [["open", "Cursor"], ["press", "cmd+shift+f"], ["wait", "0.3"], ["type", "{text}"], ["press", "return"]]

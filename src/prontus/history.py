@@ -4,16 +4,16 @@ from __future__ import annotations
 
 import json
 import os
-import re
 import threading
 import time
 from collections import Counter
 from pathlib import Path
 
+from prontus.memory import _SECRET, _atomic_write
 from prontus.types import Result
 
 MOST = 500
-_PRIVATE = re.compile(r"password|passcode|otp|cvv|\bpin\b|(?:\d[ -]?){11,}|पासवर्ड|ओटीपी", re.I)
+_PRIVATE = _SECRET
 
 
 class History:
@@ -32,8 +32,10 @@ class History:
     def add(self, said: str, result: Result, by: str = "", app: str = "") -> None:
         if not self.on or _PRIVATE.search(said):
             return
-        row = {"at": int(time.time()), "said": said[:500], "ok": result.ok, "reply": result.message[:500], "tier": result.tier, "by": by, "app": app,
-               "ms": round(result.ms_total), "steps": [s.describe()[:120] for s in result.steps[:20]]}
+        hide = result.private and not result.ok or result.message and _PRIVATE.search(result.message)
+        reply = "[redacted]" if hide else result.message[:500]
+        row = {"at": int(time.time()), "said": said[:500], "ok": result.ok, "reply": reply, "tier": result.tier, "by": by, "app": app,
+               "ms": round(result.ms_total), "steps": [s.kind if result.private else s.describe()[:120] for s in result.steps[:20]]}
         with self._lock:
             self.rows = [*self.rows, row][-MOST:]
             if not self.path:
@@ -48,8 +50,7 @@ class History:
                 pass
 
     def _rewrite(self) -> None:
-        with os.fdopen(os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
-            f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in self.rows)
+        _atomic_write(self.path, "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in self.rows))
 
     def rate(self, said: str, good: bool) -> None:
         with self._lock:

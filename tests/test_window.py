@@ -156,3 +156,45 @@ def test_setup_and_the_guide_get_this_mac_and_the_shortcuts(window):
     state = window.call("state", {})
     assert {k["does"] for k in state["keys"]} >= {"show", "talk", "stop"} and isinstance(state["mac"]["facts"], list)
     assert {"mic", "mine"} <= {r["id"] for r in state["ready"]}
+    assert {"ok", "missing", "offline", "live", "live_local", "witness", "lookouts", "live_provider"} <= set(state["status"])
+
+
+def test_window_theme_has_no_stale_violet_and_has_mood_parity():
+    page = files("prontus").joinpath("window.html").read_text()
+    assert "#17151c" not in page and "#fbfafd" not in page
+    assert "#121716" in page and "#fafcfb" in page
+    assert '"hearing"' in page and "this.bars" in page and "b.x = along([18, 41, 48], u)" in page
+    assert "live_provider" in page and "live_ollama_model" in page
+    spec = (files("prontus").joinpath("..", "..", ".claude", "agents", "ui-ux-designer.md")).read_text()
+    assert "Violet" not in spec and "Teal" in spec and "#ffa62b" in spec
+
+
+def test_live_settings_gracefully_handle_config_support(window):
+    settings = window.call("settings", {})
+    assert "live_options" in settings and "status" in settings
+    if not settings["live_options"]["provider"]:
+        assert "error" in window.call("set", {"name": "live_provider", "value": "ollama"})
+    else:
+        assert window.call("set", {"name": "live_provider", "value": "ollama"})["values"]["live_provider"] == "ollama"
+        assert "error" in window.call("set", {"name": "live_provider", "value": "nope"})
+    if not settings["live_options"]["model"]:
+        assert "error" in window.call("set", {"name": "live_ollama_model", "value": "qwen3.5:4b-mlx"})
+    else:
+        assert window.call("set", {"name": "live_ollama_model", "value": "qwen3.5:4b-mlx"})["values"]["live_ollama_model"] == "qwen3.5:4b-mlx"
+        assert "error" in window.call("set", {"name": "live_ollama_model", "value": "bad model; rm -rf"})
+
+
+def test_models_page_lists_live_talking_ollama_models(window, monkeypatch):
+    from prontus import models
+
+    monkeypatch.setattr(models, "installed", lambda endpoint="": {"qwen2.5vl:3b", "qwen3.5:4b-mlx"})
+    monkeypatch.setattr(models, "free_disk_gb", lambda: 12.0)
+    monkeypatch.setattr(desk, "_ram", lambda: 32.0)  # what fits depends on the machine, and CI's has little memory
+    data = window.call("models", {})
+    by_tag = {m["tag"]: m for m in data["live_models"]}
+    assert {"minicpm-v4.6:1b", "qwen3.5:2b-mlx", "qwen2.5vl:3b", "qwen2.5vl:7b", "qwen3.5:4b-mlx"} <= set(by_tag)
+    assert by_tag["qwen2.5vl:3b"]["vision"] is True and by_tag["qwen3.5:4b-mlx"]["vision"] is False
+    assert by_tag["qwen2.5vl:7b"]["fit"] == "fits" and by_tag["gemma4:e4b"]["fit"] == "not enough free disk space"
+    switched = window.call("live_use", {"tag": "qwen2.5vl:3b"})
+    assert switched["live_provider"] == "ollama" and switched["live_ollama_model"] == "qwen2.5vl:3b"
+    assert "error" in window.call("live_use", {"tag": "not-downloaded:1b"})

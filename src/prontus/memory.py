@@ -5,20 +5,39 @@ from __future__ import annotations
 import json
 import os
 import re
+import tempfile
 from pathlib import Path
 
 from rapidfuzz import fuzz
+
+from prontus import match
 
 LIMIT = 200
 _ADD = re.compile(r"(?:please )?(?:remember|note for later)(?: that)?[: ]+(?!to )(.+)|(?:ye |yeh )?yaad rakh(?:na|o|iye|iyo)?(?: ki)? (.+)|"
                   r"(?:यह |ये )?याद (?:रखना|रखो|रखिए|रख)(?: कि| की)? (.+)", re.I | re.S)
 # "In Mail, always sign with Best, Asha": told once, and only used in that app.
-_IN_APP = re.compile(r"(?:[Pp]lease )?(?:[Rr]emember|[Nn]ote)(?: that)?[: ]+(?:[Ii]n|[Oo]n|[Ff]or) ([A-Z][\w.&+-]*(?: [A-Z0-9][\w.&+-]*){0,3})[,:]? (.{4,})|(?:[Ii]n|[Oo]n) ([A-Z][\w.&+-]*(?: [A-Z0-9][\w.&+-]*){0,3}),? ((?:always|never|hamesha|kabhi) .{4,})", re.S)
+_IN_APP = re.compile(r"(?:[Pp]lease )?(?:[Rr]emember|[Nn]ote)(?: that)?[: ]+(?:[Ii]n|[Oo]n|[Ff]or) ([A-Za-z][\w.&+-]*(?: [A-Z0-9][\w.&+-]*){0,3})[,:]? (.{4,})|(?:[Ii]n|[Oo]n) ([A-Z][\w.&+-]*(?: [A-Z0-9][\w.&+-]*){0,3}),? ((?:always|never|hamesha|kabhi) .{4,})", re.S)
 _NOTE = re.compile(r"In ([^:]{2,40}): ")
 _DROP = re.compile(r"(?:please )?forget(?: that| about)? (.+)|(.+?) (?:bhool jao|bhul jao)|(.+?) भूल जाओ", re.I | re.S)
 _LIST = re.compile(r"what do you (?:remember|know)(?: about me)?|(?:tumhe |aapko )?kya (?:kya )?yaad hai", re.I)
 _SECRET = re.compile(r"\b(passwords?|passwd|pwd|passcodes?|pins?|otps?|cvv|card numbers?|secret keys?|api keys?|tokens?|aadhaa?r|pan (?:number|card)|"
-                     r"account number|ssn|passport number)\b|पासवर्ड|पिन|ओटीपी|आधार|(?:\d[ -]?){11,19}\d|\b(?:sk|ghp|gsk|AKIA)[-_]?\w{12,}", re.I)
+                     r"account number|ssn|passport number|bearer\s+\S{12,})\b|पासवर्ड|पिन|ओटीपी|आधार|(?:\d[ -]?){11,19}\d|"
+                     r"\b(?:sk|ghp|gsk|xox[abprs]|AKIA)[-_]?\w{12,}|\bAIza[0-9A-Za-z_-]{20,}|-----BEGIN ", re.I)
+
+
+def _atomic_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
+    try:
+        os.chmod(tmp, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except Exception:
+        Path(tmp).unlink(missing_ok=True)
+        raise
 
 
 class Memory:
@@ -34,9 +53,7 @@ class Memory:
     def _save(self) -> None:
         if not self.path:
             return
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with os.fdopen(os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
-            f.write("# What Prontus remembers. Edit or delete any line.\n" + "".join(f"- {x}\n" for x in self.facts))
+        _atomic_write(self.path, "# What Prontus remembers. Edit or delete any line.\n" + "".join(f"- {x}\n" for x in self.facts))
 
     def command(self, request: str) -> str | None:
         """Handle "remember that ...", "forget ..." and "what do you remember". None if it is something else."""
@@ -74,7 +91,7 @@ class Memory:
     def about(self, request: str, most: int = 10, app: str = "") -> list[str]:
         """The facts that matter for this request. Few, because every extra line slows the first step. A note for one app is for that app only."""
         here = f"{app} {request}".lower()
-        notes = [x for x in self.facts if (m := _NOTE.match(x)) and m[1].lower() in here]
+        notes = [x for x in self.facts if (m := _NOTE.match(x)) and re.search(rf"\b{re.escape(m[1].lower())}\b", here)]
         facts = [x for x in self.facts if not _NOTE.match(x)]
         if len(facts) <= most:
             return [*notes, *facts]
@@ -119,15 +136,15 @@ class Lessons:
 
     def _save(self) -> None:
         if self.path:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            with os.fdopen(os.open(self.path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
-                json.dump({"taught": self.taught, "fixed": self.fixed, "wrong": self.wrong}, f, ensure_ascii=False, indent=1)
+            _atomic_write(self.path, json.dumps({"taught": self.taught, "fixed": self.fixed, "wrong": self.wrong}, ensure_ascii=False, indent=1))
 
     def teach(self, said: str, means: str) -> str:
         key = self._key(said)
         if len(key) < 2 or not means.strip() or key == self._key(means):
             return "Tell me both parts, like: when I say good night, lock the screen."
         self.taught[key] = means.strip()[:500]
+        if len(self.taught) > LIMIT:
+            self.taught = dict(list(self.taught.items())[-LIMIT:])
         self._save()
         return f"Learned. “{said.strip()}” now means: {means.strip()}"
 
@@ -174,4 +191,4 @@ class Lessons:
     def went_wrong(self, request: str) -> bool:
         """This request, or one much like it, was marked wrong before."""
         key = self._key(request)
-        return any(fuzz.token_sort_ratio(key, w) >= 85 for w in self.wrong)
+        return any(not match.opposed(key, w) and fuzz.token_sort_ratio(key, w) >= 85 for w in self.wrong)

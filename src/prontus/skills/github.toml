@@ -1,0 +1,23 @@
+name = "GitHub"
+about = "Jump to pull requests, issues, notifications, new repos and search"
+app = "Google Chrome"
+
+[[command]]
+say = ["my pull requests on github", "github pull requests", "open github prs"]
+steps = [["url", "https://github.com/pulls"]]
+
+[[command]]
+say = ["my issues on github", "github issues"]
+steps = [["url", "https://github.com/issues"]]
+
+[[command]]
+say = ["github notifications", "open github notifications"]
+steps = [["url", "https://github.com/notifications"]]
+
+[[command]]
+say = ["new github repo", "create a github repo", "new repository on github"]
+steps = [["url", "https://github.com/new"]]
+
+[[command]]
+say = ["open github repo {repo}"]
+steps = [["url", "https://github.com/search?q={repo}&type=repositories"]]

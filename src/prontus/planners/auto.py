@@ -22,11 +22,14 @@ _HARD = re.compile(
     r"\b(write|draft|compose|rewrite|rephrase|reword|improve|summari[sz]e|summary|compare|explain|analy[sz]e|plan|organi[sz]e|research|"
     r"translate|debug|fix|review|reply|respond|answer|suggest|recommend|why|difference|figure out|each|every|all the|one by one|"
     r"likh ke|likhkar|samjha\w*|jawab|summary|tulna|kyun|kyu|kaise)\b|समझा|जवाब|क्यों|कैसे", re.I)
+_RESET_RE = re.compile(r"resets? (?:at )?([\d:]+ ?[ap]m)")
+_PERM_FAIL = re.compile(r"limit|no key|refused|not installed|signed in|not downloaded")
+_HINDI_SCRIPT = re.compile(r"[\u0900-\u097f]")
 
 
 # Measured on a 16 GB Mac: reading a busy window took the local model 4 to 6 seconds, and Claude about 2.
 BUSY = 45
-PATIENCE = 1.8  # seconds a model gets to begin before another one is asked as well
+PATIENCE = 0.9  # seconds a model gets to begin before another one is asked as well
 
 
 class Auto:
@@ -44,6 +47,9 @@ class Auto:
         self._out: dict[str, tuple[str, float]] = {}
         self._cancelled = 0
         self._resting = {}    # planners that just failed, and how many requests they sit out
+        self._calls: dict[str, int] = {}
+        self._wins: dict[str, int] = {}
+        self._errors: dict[str, int] = {}
 
     @property
     def name(self) -> str:
@@ -53,8 +59,35 @@ class Auto:
         """The models that cannot answer at the moment, and why, for the page about models."""
         return {n: w for n, (w, at) in self._out.items() if w and time.monotonic() - at < 3600}
 
+    def usage(self) -> dict:
+        """Session call counts, latency, and active resting cooldowns for the quota HUD."""
+        now = time.monotonic()
+        resting = {
+            n: {"why": w, "remaining_s": max(0, int(3600 - (now - at)))}
+            for n, (w, at) in self._out.items()
+            if w and now - at < 3600
+        }
+        all_planners = [self.quick, *self.fast, self.strong]
+        by_name: dict[str, Planner] = {}
+        for p in all_planners:
+            by_name.setdefault(p.name, p)
+        rows = []
+        for name, planner in by_name.items():
+            rest = resting.get(name)
+            rows.append({
+                "name": name,
+                "calls": self._calls.get(name, 0),
+                "wins": self._wins.get(name, 0),
+                "errors": self._errors.get(name, 0),
+                "avg_ms": int(self._wait[id(planner)] * 1000),
+                "state": "resting" if rest else "ready",
+                "why": rest["why"] if rest else "",
+                "remaining_s": rest["remaining_s"] if rest else 0,
+            })
+        return {"used": self.used, "degraded": bool(resting), "resting": resting, "models": rows}
+
     def _why(self, what: str) -> str:
-        until = re.search(r"resets? (?:at )?([\d:]+ ?[ap]m)", what)
+        until = _RESET_RE.search(what)
         return f"used up until {until[1]}" if until else "the key is refused" if "refused" in what else "used up for now" if "limit" in what else ""
 
     def left(self) -> str:
@@ -64,9 +97,10 @@ class Auto:
         why = []
         for t in dict.fromkeys(self.trouble):
             who, _, what = t.partition(": ")
-            until = re.search(r"resets? (?:at )?([\d:]+ ?[ap]m)", what)
-            why.append(f"{who} is used up until {until[1]}" if until else f"{who}'s key is refused" if "refused" in what else f"{who} is used up for now" if "limit" in what else "")
-        return ", ".join(dict.fromkeys(w for w in why if w))
+            reason = self._why(what)
+            if reason:
+                why.append(f"{who}'s key is refused" if reason == "the key is refused" else f"{who} is {reason}")
+        return ", ".join(dict.fromkeys(why))
 
     @property
     def sees(self) -> bool:
@@ -88,12 +122,13 @@ class Auto:
             ask.hard or len(words) > 18 or sum(bool(e.label) for e in ask.snap.elements) > BUSY or _HARD.search(ask.request) or any(d.startswith("FAILED") for d in ask.done) or len(ask.done) > 5
             or ask.image or (ask.snap.selection and len(ask.snap.selection) > 200)
             # Small models are weakest in Hindi, so only short Hinglish stays with them.
-            or re.search(r"[\u0900-\u097f]", ask.request) or (len(words) > 7 and is_hindi(ask.request)))
+            or _HINDI_SCRIPT.search(ask.request) or (len(words) > 7 and is_hindi(ask.request)))
 
-    def order(self, ask: Ask) -> list[Planner]:
+    def order(self, ask: Ask, slow: bool | None = None) -> list[Planner]:
         if self.hard(ask):
             return [self.strong, *sorted(self.fast, key=lambda p: p.name != "Claude Code"), self.quick]
-        slow = self._battery()  # on battery, or with the memory full, the model on this Mac takes ten seconds and more
+        if slow is None:
+            slow = self._battery()  # on battery, or with the memory full, the model on this Mac takes ten seconds and more
         return sorted([self.quick, *self.fast, self.strong], key=lambda p: self._wait[id(p)] + (30 if slow and p is self.quick else 0))
 
     def _took(self, planner: Planner, seconds: float) -> None:
@@ -102,7 +137,8 @@ class Auto:
     def plan(self, ask: Ask) -> Iterator[Step | End]:
         """Asks the first model, and when it has not begun to answer after PATIENCE seconds, the next one as well. Whoever begins
         first is listened to and the others are dropped, so a slow or broken service costs seconds, not minutes."""
-        order = self.order(ask)
+        slow = self._battery()
+        order = self.order(ask, slow=slow)
         order.sort(key=lambda p: self._resting.get(id(p), 0) > 0)
         self._resting = {k: n - 1 for k, n in self._resting.items() if n > 1}
         order = [p for p in order if not (ask.image and not getattr(p, "sees", True))] or order[:1]
@@ -111,8 +147,9 @@ class Auto:
         self.trouble = []
 
         def run(planner: Planner) -> None:
-            items = planner.plan(own[id(planner)])
+            items = None
             try:
+                items = planner.plan(own[id(planner)])
                 for item in items:
                     if over.is_set() and winner[0] is not planner:
                         return
@@ -121,14 +158,16 @@ class Auto:
             except Exception as e:  # told to whoever is reading
                 box.put((planner, e if isinstance(e, PlannerError) else PlannerError(f"{planner.name}: {type(e).__name__}: {e}")))
             finally:
-                getattr(items, "close", lambda: None)()
+                if items is not None:
+                    getattr(items, "close", lambda: None)()
 
         def start() -> None:
             planner = waiting.pop(0)
             asked[id(planner)] = time.monotonic()
+            self._calls[planner.name] = self._calls.get(planner.name, 0) + 1
             self.used = planner.name
             self.on_switch(planner.name)
-            threading.Thread(target=run, args=(planner,), daemon=True).start()
+            threading.Thread(target=run, args=(planner,), daemon=True, name=f"plan-{planner.name}").start()
 
         winner: list[Planner | None] = [None]
         own = {id(p): replace(ask, parts=[]) for p in order}  # each writes its plan into its own copy
@@ -137,7 +176,7 @@ class Auto:
         try:
             while going:
                 # The model on this Mac is only asked beside another one when there is power for it.
-                more = bool(waiting) and not (waiting[0] is self.quick and self._battery())
+                more = bool(waiting) and not (waiting[0] is self.quick and slow)
                 try:
                     planner, item = box.get(timeout=PATIENCE if more and winner[0] is None else 120)
                 except queue.Empty:
@@ -152,12 +191,13 @@ class Auto:
                     continue
                 if isinstance(item, PlannerError):
                     going.discard(id(planner))
+                    self._errors[planner.name] = self._errors.get(planner.name, 0) + 1
                     self.trouble.append(f"{planner.name}: {item}"[:200])
                     self._out[planner.name] = self._why(str(item)), time.monotonic()
                     if winner[0] is planner:
                         raise item
                     problem = problem or item
-                    self._resting[id(planner)] = 400 if "refused" in str(item) else 40 if re.search(r"limit|no key|refused|not installed|signed in|not downloaded", str(item)) and planner is not self.strong else 5
+                    self._resting[id(planner)] = 400 if "refused" in str(item) else 40 if _PERM_FAIL.search(str(item)) and planner is not self.strong else 5
                 elif item is None:
                     if winner[0] is planner:
                         return
@@ -171,6 +211,7 @@ class Auto:
                             going.discard(id(planner))
                         else:
                             winner[0], self.used = planner, planner.name
+                            self._wins[planner.name] = self._wins.get(planner.name, 0) + 1
                             self._out.pop(planner.name, None)
                             over.set()
                             for other in order:
@@ -181,7 +222,7 @@ class Auto:
                         ask.parts[:] = own[id(planner)].parts
                         yield item
                         continue
-                if winner[0] is None and waiting and (not going or not (waiting[0] is self.quick and self._battery())):
+                if winner[0] is None and waiting and (not going or not (waiting[0] is self.quick and slow)):
                     going.add(id(waiting[0]))
                     start()
             raise problem or PlannerError("No model had an answer to that.")
@@ -194,14 +235,27 @@ class Auto:
             getattr(planner, "cancel", lambda: None)()
 
     def warm(self) -> None:
-        problems = []
         ready = [self.strong, *([] if self._battery() else [self.quick])]
-        for planner in ready:
+        if len(ready) <= 1:
+            for planner in ready:
+                planner.warm()
+            return
+        problems: list[PlannerError] = []
+        lock = threading.Lock()
+
+        def one(planner: Planner) -> None:
             try:
                 planner.warm()
             except PlannerError as e:
-                problems.append(e)
-        if len(problems) == len(ready):
+                with lock:
+                    problems.append(e)
+
+        threads = [threading.Thread(target=one, args=(p,), daemon=True, name=f"warm-{p.name}") for p in ready]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=15)
+        if problems and len(problems) == len(ready):
             raise problems[0]
 
     def close(self) -> None:

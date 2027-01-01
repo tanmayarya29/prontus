@@ -121,3 +121,72 @@ def test_play_is_play_when_youtube_follows():
     from prontus.careful import mended
 
     assert mended("haille tum mile on youtube") == "Play tum mile on youtube" and mended("Lay the table") == "Lay the table"
+
+
+def test_memory_and_lessons_hardening(tmp_path):
+    import stat
+
+    from prontus.memory import LIMIT, Lessons, Memory
+
+    mem = Memory(tmp_path / "memory.md")
+    assert mem.command("remember in mail always sign with Asha").startswith("In mail I will")
+    assert mem.about("open inbox", app="Gmail") == []
+    assert mem.about("reply", app="Mail") == ["In mail: always sign with Asha"]
+    assert "do not keep" in mem.add("my key is AIzaSyD1234567890abcdefghij")
+    assert "do not keep" in mem.add("token xoxb-123456789012-abcdefghijkl")
+    assert stat.S_IMODE((tmp_path / "memory.md").stat().st_mode) == 0o600
+
+    lessons = Lessons(tmp_path / "lessons.json")
+    lessons.rate("open chrome", False)
+    assert lessons.went_wrong("open chrome")
+    assert not lessons.went_wrong("close chrome")
+    for i in range(LIMIT + 10):
+        lessons.teach(f"phrase {i}", f"open Notes {i}")
+    assert len(lessons.taught) == LIMIT
+    assert stat.S_IMODE((tmp_path / "lessons.json").stat().st_mode) == 0o600
+
+
+def test_history_redacts_secrets_in_requests_and_replies(tmp_path):
+    from prontus.history import History
+    from prontus.types import Result
+
+    h = History(tmp_path / "history.jsonl")
+    h.add("use key AIzaSyD1234567890abcdefghij", Result(True, "answer", "ok"))
+    assert h.rows == []
+    h.add("show config", Result(True, "answer", "token is sk-1234567890abcdef"))
+    assert len(h.rows) == 1 and h.rows[0]["reply"] == "[redacted]"
+
+
+def test_guide_keeps_window_menus_and_filters_generic_how(tmp_path):
+    import stat
+
+    from prontus.guide import Guide
+
+    g = Guide(tmp_path)
+    g.learn("Safari", [("Tile Window to Left", "Window", ""), ("secret.com", "History", ""), ("Recent Item", "Open Recent", "")])
+    names = [n for n, _, _ in g.commands("Safari")]
+    assert "Tile Window to Left" in names and "secret.com" not in names and "Recent Item" not in names
+    saved = list(tmp_path.iterdir())[0]
+    assert stat.S_IMODE(saved.stat().st_mode) == 0o600
+    assert "cmd+shift+5" in g.about("Notes", "how do I record my screen")
+    assert "On a Mac:" not in g.about("Notes", "move this window")
+
+
+def test_match_blocks_riskier_suffix_buttons():
+    from prontus.match import find
+    from prontus.types import Element
+
+    assert find("save", [Element(0, "button", "Save As")])[0] is None
+    assert find("delete", [Element(0, "button", "Delete Permanently")])[0] is None
+    assert find("send", [Element(0, "button", "Send Later")])[0] is None
+
+
+def test_mac_chord_supports_plus_key():
+    import sys
+
+    if sys.platform != "darwin":
+        return
+    from prontus.backends.mac import _chord
+
+    flags, code = _chord("ctrl+alt++")
+    assert flags != 0 and code == 24

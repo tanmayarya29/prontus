@@ -31,6 +31,38 @@ SITES = {
     "spotify": "https://open.spotify.com", "notion": "https://www.notion.so", "gemini": "https://gemini.google.com",
     "perplexity": "https://www.perplexity.ai", "google photos": "https://photos.google.com", "google meet": "https://meet.google.com",
     "hotstar": "https://www.hotstar.com", "irctc": "https://www.irctc.co.in", "swiggy": "https://www.swiggy.com", "zomato": "https://www.zomato.com", "amazon": "https://www.amazon.in", "whatsapp web": "https://web.whatsapp.com",
+    "youtube studio": "https://studio.youtube.com", "creator studio": "https://studio.youtube.com", "yt studio": "https://studio.youtube.com",
+    "youtube subscriptions": "https://www.youtube.com/feed/subscriptions", "youtube history": "https://www.youtube.com/feed/history",
+    "watch later": "https://www.youtube.com/playlist?list=WL",
+    "github pulls": "https://github.com/pulls", "pull requests": "https://github.com/pulls", "my prs": "https://github.com/pulls",
+    "github issues": "https://github.com/issues", "my issues": "https://github.com/issues",
+    "github notifications": "https://github.com/notifications",
+    "gmail inbox": "https://mail.google.com/mail/u/0/#inbox", "gmail drafts": "https://mail.google.com/mail/u/0/#drafts",
+    "gmail sent": "https://mail.google.com/mail/u/0/#sent",
+}
+CONTEXT_PAGES = {
+    "youtube": {
+        "studio": "https://studio.youtube.com",
+        "my channel": "https://studio.youtube.com",
+        "channel": "https://studio.youtube.com",
+        "analytics": "https://studio.youtube.com",
+        "upload video": "https://studio.youtube.com",
+        "subscriptions": "https://www.youtube.com/feed/subscriptions",
+        "history": "https://www.youtube.com/feed/history",
+        "watch history": "https://www.youtube.com/feed/history",
+        "library": "https://www.youtube.com/feed/library",
+    },
+    "github": {
+        "issues": "https://github.com/issues",
+        "notifications": "https://github.com/notifications",
+        "pulls": "https://github.com/pulls",
+    },
+    "gmail": {
+        "inbox": "https://mail.google.com/mail/u/0/#inbox",
+        "drafts": "https://mail.google.com/mail/u/0/#drafts",
+        "sent": "https://mail.google.com/mail/u/0/#sent",
+        "sent mail": "https://mail.google.com/mail/u/0/#sent",
+    },
 }
 SEARCH = {
     "google": "https://www.google.com/search?q=", "youtube": "https://www.youtube.com/results?search_query=",
@@ -269,6 +301,12 @@ class Reflex:
             # An exact app name wins, then a well-known site, then a close app name: "google" is not Google Chrome.
             if low_name in SITES and low_name not in self._apps and verb != "run":
                 return [Step("url", text=SITES[low_name])]
+            if browser and not later and verb != "run":
+                site = _here(snap)
+                if not site and "gmail" in snap.title.lower():
+                    site = "gmail"
+                if site and (sub_url := CONTEXT_PAGES.get(site, {}).get(low_name)):
+                    return [Step("url", text=sub_url)]
             app = self.app_named(name) if verb not in {"show me", "show", "get me"} else None
             if app and browser and verb == "go to" and not later:
                 # On a web page, "go to contacts" more likely means its Contacts link. Look at the page first.

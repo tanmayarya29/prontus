@@ -19,11 +19,12 @@ _BACK = re.compile(r"\b(?:yesterday|earlier|before|last (?:time|night|week)|prev
 _EMPTY = frozenset("""the a an and or of to in on at for with from by is are was be it this that my me i you your please can could do does did now then
 open go click show find search tell what which how when where who one all some new make give get put take want need karo kar do de ka ki ke ko se mein me hai ho par pe
 aur ek wala wali yeh woh kya""".split())  # noqa: SIM905
+_WORD = re.compile(r"[^\W_]+")
 RECENT = 300.0  # younger than this the engine still has it word for word
 
 
 def words(text: str) -> set[str]:
-    found = re.findall(r"[^\W_]+", text.casefold())
+    found = _WORD.findall(text.casefold())
     plain = {str(WORDS.get(w, w)).lower() for w in found} | set(found)
     out = {w for p in plain for w in p.split() if len(w) > 2 and w not in _EMPTY}
     return out | {w[:-1] for w in out if len(w) > 4 and w.endswith("s")}
@@ -59,12 +60,16 @@ def related(rows: list[dict], request: str, app: str = "", most: int = 3, now: f
         if same < (0.2 if back else 0.45) and not (back and not wanted & set(common) and n >= len(old) - 3):
             continue
         fresh = 1 / (1 + (now - row["at"]) / 604800)
-        scored.append((same + 0.25 * (bool(app) and row.get("app") == app) + 0.2 * fresh + 0.15 * (row.get("good") is True), n, row))
+        scored.append((same + 0.25 * (bool(app) and row.get("app") == app) + 0.2 * fresh + 0.15 * (row.get("good") is True), n, row, bag))
     out: list[dict] = []
-    for _, _, row in sorted(scored, key=lambda s: (-s[0], -s[1])):
-        if all(words(row["said"]) != words(o["said"]) for o in out):  # the same request many times is one thing
+    seen_bags: list[set[str]] = []
+    for _, _, row, bag in sorted(scored, key=lambda s: (-s[0], -s[1])):
+        if all(bag != prev for prev in seen_bags):  # the same request many times is one thing
             out.append(row)
-    return out[:most]
+            seen_bags.append(bag)
+            if len(out) >= most:
+                break
+    return out
 
 
 def lines(rows: list[dict], request: str, app: str = "", now: float | None = None) -> list[str]:

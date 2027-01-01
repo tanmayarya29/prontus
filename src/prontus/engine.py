@@ -16,10 +16,11 @@ from urllib.parse import quote_plus, urlsplit
 
 from rapidfuzz import fuzz
 
-from prontus import cards, experts, match, past, personal, safety, shell, weather
+from prontus import cards, experts, match, past, personal, safety, selection, shell, weather
 from prontus.ahead import Ahead
 from prontus.answers import Answers
 from prontus.backends.base import ActionFailed, Backend
+from prontus.context import ContextGraph, asks_open_tasks, should_use_same_tab
 from prontus.correct import Corrector
 from prontus.eager import gentle
 from prontus.goal import (
@@ -56,11 +57,13 @@ from prontus.sight import Watcher
 from prontus.skills import Skills
 from prontus.told import searched
 from prontus.types import TARGETED, Element, Rect, Result, Snapshot, Step
+from prontus.witness import BACK as _WITNESS_BACK
 from prontus.witness import asked_when
 
 APPEAR = 3.0     # how long a control named in advance may take to show up
 GRACE = 1.0      # after a question, the owner's hand is still on the mouse
 LONGEST = 300.0  # seconds one request may work for
+IMPLICIT_WINDOW = 10.0  # seconds after a recalled plan where cancel/undo counts as a miss
 ALONE = 80.0     # and when only the small model on this Mac is left, which gets lost in long tasks
 LONG_TASK = 3600.0, 150  # and one with a plan: seconds, and looks at the screen
 RETRY_AFTER = 1.0, 5.0, 15.0  # seconds to wait when a model fails in the middle of a task, before it is asked again
@@ -121,7 +124,8 @@ class Engine:
                  name: str = "Prontus", skills: Skills | None = None,
                  memory: Memory | None = None, terminal: bool = False, machine: Machine | None = None,
                  guide: Guide | None = None, pace: float = 0.0,
-                 lessons: Lessons | None = None, history: History | None = None, me: Me | None = None):
+                 lessons: Lessons | None = None, history: History | None = None, me: Me | None = None,
+                 offline: bool = False):
         self.backend, self.planner, self.recall = backend, planner, recall
         self.confirm = confirm or (lambda reason, step: False)  # no way to ask means no
         self.emit = on_event or (lambda kind, text: None)
@@ -136,8 +140,12 @@ class Engine:
         self.also: tuple[str, list[str]] = ("", [])  # a spoken request, and what else it may have been
         self.witness = None  # what was on the screen before, if the owner lets it be watched
         self.memory, self.terminal = memory or Memory(), terminal
+        self.offline = offline
+        self._last_auto: tuple[float, str, str, str] | None = None  # (at, tier, request, app) for implicit feedback
         self._talk: deque[tuple[float, str, str]] = deque(maxlen=5)
         self.goals = Goals()  # what the owner is after, until it is reached
+        self.contexts = ContextGraph()  # parallel task branches keyed by app/site family
+        self._app_title = ""
         self._output = ""
         self._called = _called(name)
         self._names = backend.apps()
@@ -153,6 +161,7 @@ class Engine:
         self.reader = Reader()
         self.ask_words = ask_words  # puts a question to the owner and waits for the answer: words, or None for none
         self._looked_for = (-1e9, "")  # the last thing searched, for "on YouTube" said a moment later
+        self._looked_private = False
         self._missing: tuple[float, str] | None = None  # "play ... on YouTube", with the name still to come
         self._added: list[str] = []  # what the owner said while a task was running
         self.reflex = Reflex(self._names, self.machine.meant)
@@ -163,6 +172,7 @@ class Engine:
         self._agreed: set[tuple] = set()
         self._asking, self._asked_at, self._planning = False, 0.0, False
         self._lesson = False  # teaching: the owner is meant to use the mouse
+        self._private = False
         self._hearing, self._rest, self._whole = False, "", ""  # still being said; what came after; and all of it together
         self._eyes: Watcher | None = None  # looks at the window all the time while a task runs
         self._ahead: Ahead | None = None  # what was read and thought while they were still speaking
@@ -180,6 +190,16 @@ class Engine:
         self._stop.set()
         if self._planning and hasattr(self.planner, "cancel"):
             self.planner.cancel()  # or it goes on thinking about something nobody wants any more
+
+    def note_cancel(self) -> bool:
+        """Record an implicit miss when the owner cancels shortly after a recalled action."""
+        auto, self._last_auto = self._last_auto, None
+        if auto is None or not self._trusted:
+            return False
+        at, tier, req, app = auto
+        if tier == "recall" and self.recall is not None and time.monotonic() - at <= IMPLICIT_WINDOW:
+            return self.recall.implicit_miss(req, app)
+        return False
 
     @property
     def asking(self) -> bool:
@@ -226,7 +246,9 @@ class Engine:
         if self._rest and not self._hearing:
             request, self._rest = f"{request} {self._rest}", ""  # they had finished before it began
         self._whole = asked = request
+        self._private = False
         result = self._answer(request, use_planner, trusted)
+        result.private = result.private or self._private
         if trusted:
             self.history.add(self._whole or asked, result, self.by if result.model_calls else "", self._app or "")
         return result
@@ -284,7 +306,9 @@ class Engine:
             finally:
                 self._drop_ahead()
             if trusted:
-                self.goals.note(result.steps, result.message, result.ok, result.message == "Stopped.")
+                if not self._private:  # its steps and its "Cancelled: ..." carry the selected text
+                    self.goals.note(result.steps, result.message, result.ok, result.message == "Stopped.")
+                self.contexts.record(result.steps, result.message, self._app, self._app_title)
                 self._talk.append((time.monotonic(), request, result.message or "; ".join(s.describe()[:100] for s in result.steps[-4:])))
             return self._finish(request, result)
 
@@ -396,14 +420,62 @@ class Engine:
         """Small things that touch no window, such as the volume or a timer, done while a long task goes on. "" if it is not one."""
         plain = self.understand(request)
         steps = None if negated(request) else self.reflex.parse(plain, Snapshot(""))
-        if not steps or not all(s.kind == "remind" or s.kind == "system" and re.match(r"volume|mute|unmute|brightness|timer|play$|next|previous", s.text) for s in steps):
+        if not steps or not all(s.kind == "remind" or s.kind == "system" and _ASIDE_SYS.match(s.text) for s in steps):
             return ""
+        if self.confirm_all:
+            return ""
+        empty = Snapshot("")
+        checked: list[Step] = []
+        for step in steps:
+            if safety.judge(step, None, empty, plain, False).verdict is not safety.Verdict.ALLOW:
+                return ""
+            try:
+                gated, _, _ = self._gate(step, None, empty, plain, False)
+            except (Declined, ActionFailed):
+                return ""
+            checked.append(gated)
         try:
-            for step in steps:
+            for step in checked:
                 self.backend.perform(step, None)
         except ActionFailed as e:
             return str(e)
-        return "; ".join(s.describe() for s in steps)
+        return "; ".join(s.describe() for s in checked)
+
+    def chat_aside(self, request: str) -> str:
+        """Non-blocking quick answer or harmless Mac control while a long task runs.
+
+        Never acquires `_busy`, never interrupts `_stop`, and routes every Mac action through `_gate` via `aside()`.
+        Returns "" when the request is not a quick side question or harmless side command.
+        """
+        said = " ".join(request.split()).strip()
+        if not said:
+            return ""
+        clean = said.strip(" .!?।,")
+        hindi = is_hindi(said)
+        if asks_open_tasks(clean):
+            return self.contexts.overview()
+        goal = self.goals.now
+        if _STATUS_Q.fullmatch(clean):
+            if goal is not None and (self._planning or (not goal.reached and not goal.stopped and goal.has_context)):
+                return goal.ledger()
+            return "Abhi kuch nahi chal raha." if hindi else "Nothing is running right now."
+        if _ERROR_Q.fullmatch(clean) or (self.witness is not None and _WITNESS_BACK.search(clean)):
+            bits: list[str] = []
+            if goal is not None and goal.notes:
+                err_notes = [n for n in goal.notes if _TROUBLE.search(n)]
+                if err_notes:
+                    bits.append(err_notes[-1])
+            if self.witness is not None and self._trusted:
+                seen = self.witness.recent(clean, self._app, "")
+                if seen:
+                    bits.append(seen[0])
+            if bits:
+                return " | ".join(bits)[:400]
+            if _ERROR_Q.fullmatch(clean):
+                return "Koi recent error nahi mila." if hindi else "No recent error was recorded."
+        if reply := self.answers.reply(said):
+            return reply
+        return self.aside(said)
 
     def meet(self) -> str:
         """The owner switched to another app: read its menus now, so its commands are known before anyone asks."""
@@ -448,6 +520,7 @@ class Engine:
         self.history.rate(said, good)
         if good:
             return "Good to know."
+        self._last_auto = None
         if self.recall:
             self.recall.forget(said)
         return "Sorry. Tell me what you meant, like: no, I meant open Notes. I will remember it."
@@ -477,8 +550,7 @@ class Engine:
     # ---- tiers
 
     def _run(self, request: str, use_planner: bool, trusted: bool) -> Result:
-        if use_planner and self.painter is not None and _MAKES.search(request) and not negated(request) and not self._designing(self.backend.glance()) and not re.search(
-                r"\b(?:pencil|pen|brush|trace|svg|code|html|canvas|diagram|chart|graph|flow ?chart|design|figma|canva|excalidraw|draw\.?io)\b", request, re.I):
+        if use_planner and self.painter is not None and _MAKES.search(request) and not negated(request) and not self._designing(self.backend.glance()) and not _NON_PAINT.search(request):
             try:
                 return self._paint(request)
             except ValueError as e:  # no model for it: the usual way may still manage something simple
@@ -487,16 +559,27 @@ class Engine:
             self._after(self._recent[1])  # the first half of what was said is only just opening
         glance = self.backend.glance()
         plain = self.understand(request)
-        self._app, said, self._output = glance.app, f"{request} {plain}" if trusted else "", ""
+        if trusted and _UNDO.fullmatch(plain.strip(" .!?।")):
+            self.note_cancel()
+        elif trusted and self._last_auto is not None:
+            _prev_at, prev_tier, prev_req, prev_app = self._last_auto
+            self._last_auto = None
+            if prev_tier == "recall" and self.recall is not None:
+                self.recall.reset_misses(prev_req, prev_app)
+        self._app, self._app_title, said, self._output = glance.app, glance.title, f"{request} {plain}" if trusted else "", ""
         if self.terminal and (m := _RUN.fullmatch(plain.strip())):
             done: list[Step] = []
-            self._carry_out(iter([Step("run", text=m[1] or m[2])]), None, said, not trusted, done)
+            self._carry_out(iter([Step("run", text=m[1] or m[2])]), None, said, not trusted, done, glance=glance)
             return Result(True, "terminal", self._output, done)
         if saved := self.recall and self.recall.get(request, glance.app):
             steps: list[Step] = []
             try:
-                self._carry_out(iter(saved), None, said, True, steps)
-                self.recall.worked(request, glance.app)
+                self._carry_out(iter(saved), None, said, True, steps, glance=glance)
+                if trusted and not _PASSWORD.search(request):
+                    self.recall.used(request, glance.app)
+                    self._last_auto = (time.monotonic(), "recall", request, glance.app)
+                else:
+                    self.recall.worked(request, glance.app)
                 return Result(True, "recall", "", steps)
             except ActionFailed:
                 # The app changed. Fall through to a fresh plan only if nothing has been done yet.
@@ -507,7 +590,7 @@ class Engine:
         if meeting := personal.event(plain):
             done = []
             step = Step("event", text=meeting[0], keys=meeting[1].strftime("%Y-%m-%d %H:%M"), amount=60)
-            self._carry_out(iter([step]), None, said, not trusted, done)
+            self._carry_out(iter([step]), None, said, not trusted, done, glance=glance)
             return Result(True, "reflex", f"In your calendar: {meeting[0]}, {personal.spoken(meeting[1])}.", done, card=cards.event(meeting[0], personal.spoken(meeting[1])))
         if (nth := which_video(request)) is not None and glance.app.lower() in BROWSERS and "youtube" in glance.title.lower():
             snap = self.backend.snapshot()
@@ -532,13 +615,16 @@ class Engine:
         snap = None
         if steps is None:
             snap = self._ahead and self._ahead.view(glance) or self.backend.snapshot()
+            if (glance.selection and not snap.selection and snap.app == glance.app
+                    and not (glance.focused and glance.focused.secure) and not glance.secure_input):
+                snap.selection = glance.selection
         if steps is None and not no:
             steps = self.reflex.parse(plain, snap)
             if steps is None and len(plain.split()) <= 12:
                 steps = self.reflex.parse(plain, snap, self.backend.menu())
         if steps is not None:
             done: list[Step] = []
-            self._carry_out(iter(steps), snap, said, not trusted, done)
+            self._carry_out(iter(steps), snap, said, not trusted, done, glance=glance if snap is None else None)
             return Result(True, "reflex", _told(done), done, card=_card_for(done))
 
         # Nothing made sense of it, so look for a slip in the command words before paying for a model.
@@ -565,6 +651,20 @@ class Engine:
     def _at_once(self, request: str, plain: str, glance: Snapshot) -> Result | None:
         """Things people say all day that need a look at the window but no model."""
         text = plain.strip(" .!?")
+        if (glance.selection and not negated(request)
+                and not (glance.focused and glance.focused.secure)
+                and not glance.secure_input
+                and glance.app.lower() not in safety.FORBIDDEN_APPS):
+            hit = selection.parse(request, glance.selection, hindi=is_hindi(request))
+            if hit is not None:
+                if self.offline and any(s.kind == "url" for s in hit.steps):
+                    return Result(False, "answer", "Offline mode is on, so I cannot open online search or translation.")
+                if not hit.steps:
+                    return Result(True, hit.tier, hit.message)
+                self._private = True  # the steps carry the selected text, which is never written down
+                done_sel: list[Step] = []
+                self._carry_out(iter(hit.steps), None, f"{request} {plain}", False, done_sel, glance=glance)
+                return Result(True, hit.tier, hit.message, done_sel)
         if _PLAY_WHAT.fullmatch(text) or _PLAY_WHAT.fullmatch(request.strip(" .!?")):
             self._missing = (time.monotonic(), "play {} on youtube")
             return Result(False, "reflex", "Kya chalaun?" if is_hindi(request) else "What should I play?")
@@ -583,15 +683,19 @@ class Engine:
                 done = []
                 self._carry_out(iter([Step("click", label=buttons[0].label, role="button", id=buttons[0].id)]), snap, request, False, done)
                 return Result(True, "reflex", "Bhej diya." if is_hindi(request) else "Sent.", done)
-        if (wanted := weather.asked(request) or weather.asked(plain)) and getattr(self.backend, "live", True):
-            try:
-                found = next(self._pull(weather.read(fetch_raw(a, 2.5)[0]) for a in [weather.address(wanted[0])]))
-                said, card = weather.say(found, *wanted, is_hindi(request))
-                return Result(True, "answer", said, card=card)
-            except (PlannerError, StopIteration):
-                pass  # then the usual way, through the browser
+        if wanted := weather.asked(request) or weather.asked(plain):
+            if self.offline:
+                return Result(False, "answer", "Offline mode is on, so I cannot check live weather.")
+            if getattr(self.backend, "live", True):
+                try:
+                    found = next(self._pull(weather.read(fetch_raw(a, 2.5)[0]) for a in [weather.address(wanted[0])]))
+                    said, card = weather.say(found, *wanted, is_hindi(request))
+                    return Result(True, "answer", said, card=card)
+                except (PlannerError, StopIteration):
+                    pass  # then the usual way, through the browser
         if (m := _ON_SITE.fullmatch(text)) and time.monotonic() - self._looked_for[0] < 180:
             done = []
+            self._private = self._private or self._looked_private
             self._carry_out(iter([Step("url", text=SEARCH[m[1].lower()] + quote_plus(self._looked_for[1]))]), None, request, False, done)
             return Result(True, "reflex", "", done)
         if _SPEED.fullmatch(text):
@@ -755,6 +859,7 @@ class Engine:
         dropped = 0           # times in a row that the model failed in the middle of the work
         dead = 0              # clicks and addresses on the web that led nowhere
         self._pressed = set()  # buttons that showed nothing: pressing one again could undo it, or do it twice
+        goal.visit(snap.app, snap.title)
         if self._offer:
             notes.append(self._offer)
             self._offer = ""
@@ -811,11 +916,13 @@ class Engine:
                 muddled, clean_run, wrong = muddled + 1, False, str(e).removesuffix(", so I stopped.").rstrip(".")
                 everything += done
                 notes += [*(_note(s) for s in done), f"Your last reply could not be used: {wrong}. Go on from what is on screen now, with only the steps you were given"]
+                goal.observe(f"Bad reply: {wrong[:100]}")
                 self._asked_models.append(f"{self.by}: {wrong}")
                 if done:
                     self._after(done[-1])
                     self._app = self.backend.glance().app
                 snap, image = self._same_app(), None
+                goal.visit(snap.app, snap.title)
                 continue
             except PlannerError as err:
                 # A slow or lost connection must not throw away a task that is half done. Before anything was done, say what is wrong at once.
@@ -824,6 +931,7 @@ class Engine:
                 clean_run = False
                 everything += done
                 notes += [_note(s) for s in done]
+                goal.observe(f"Model error: {str(err)[:100]}")
                 self._asked_models.append(f"{self.by}: {str(err)[:160]}")
                 if dropped >= len(RETRY_AFTER):
                     return Result(False, "planner", f"{err} {_carry_on(goal)}", everything, model_calls=rounds)
@@ -834,6 +942,7 @@ class Engine:
                     self._after(done[-1])
                     self._app = self.backend.glance().app
                 snap, image = self._same_app(), None
+                goal.visit(snap.app, snap.title)
                 if blind(snap):
                     image, scale, origin = self._photo(notes)
                 continue
@@ -846,12 +955,18 @@ class Engine:
                     self._after(done[-1])
                     self._app = self.backend.glance().app
                 snap, image = self._same_app(), None
+                goal.visit(snap.app, snap.title)
                 continue
             except ActionFailed as e:
                 clean_run = False
                 notes += [_note(s) for s in done] + [f"FAILED: {e}"]
+                goal.observe(f"Failed: {e}")
                 everything += done
+                if done:
+                    self._after(done[-1])
+                    self._app = self.backend.glance().app
                 snap, image = self._same_app(), None
+                goal.visit(snap.app, snap.title)
                 if blind(snap):
                     image, scale, origin = self._photo(notes)
                 continue
@@ -881,11 +996,16 @@ class Engine:
                     self.emit("plan", "\n".join([str(goal.at), *goal.parts]))
             if end.keep and end.keep not in goal.kept:
                 goal.kept = [*goal.kept, end.keep][-8:]
+                if goal.parts:
+                    self.goals.keep()
             if self.reader.busy:
                 self.emit("step", goal.progress() + "Reading")
                 back = self.reader.collect(self._check)
                 self._asked_models.append(f"read {sum(b.startswith('Read ') for b in back)} of {len(back)}")
                 notes += back
+                for entry in back:
+                    if entry.startswith("Could not read"):
+                        goal.observe(entry)
                 if end.status == "done":
                     end = End("continue", end.say)  # what the pages say has not been seen yet
             if pointed and not done and not nudged and end.status != "ask":
@@ -919,6 +1039,7 @@ class Engine:
             looked = snap.signature()
             if done and [s.describe() + s.text for s in done] == last and looked == seen and done[-1].kind != "read":
                 # The same steps again will not do better. Let the stronger model look once, then say so instead of going round.
+                goal.mark_dead("; ".join(s.describe() for s in done[:3]))
                 if hard:
                     return Result(False, "planner", "I tried the same thing a few times and it did not get further. Tell me the next step, or say it another way.",
                                   everything, model_calls=rounds)
@@ -952,10 +1073,12 @@ class Engine:
             if end.status == "ask":
                 return Result(False, "planner", end.say or "I need more detail.", everything, model_calls=rounds)
             # On a website: act, look at what came of it, and go another way if that was nothing.
-            stuck = self._led_nowhere(done, snap) if end.status in {"done", "continue"} and not explain else ""
+            stuck, fresh_snap = self._led_nowhere(done, snap, with_snap=True) if end.status in {"done", "continue"} and not explain else ("", None)
             if stuck:
                 dead, clean_run = dead + 1, False
                 notes.append(stuck)
+                goal.mark_dead(done[-1].describe())
+                goal.observe(stuck)
                 hard = hard or dead >= 2
                 if end.status == "done" and dead <= 2 and rounds < most:
                     checked, end = True, End("continue", end.say)
@@ -983,9 +1106,11 @@ class Engine:
                 continue
             if end.status == "done" and doubted < 2 and (wrong := self._went_wrong(done, snap)):
                 doubted, clean_run = doubted + 1, False
+                goal.observe(f"Error on screen: {wrong}")
                 notes.append(f"You called it done, but this came up on the screen: {wrong}. Put it right, or tell the owner what is in the way")
                 self._app = self.backend.glance().app
                 snap, image = self._same_app(), None
+                goal.visit(snap.app, snap.title)
                 continue
             if end.status == "done" and goal.parts and not proved and not explain and getattr(self.backend, "live", True):
                 # Saying "done" proves nothing. Once for a long task, each part has to be found on the screen.
@@ -1017,7 +1142,13 @@ class Engine:
             elif not done and not end.keep:
                 break  # "continue" with nothing done would loop forever
             old = snap
-            snap, image = self._same_app(), None
+            if fresh_snap is not None and (self._apart or fresh_snap.app == self._app) and fresh_snap.app.lower() not in safety.FORBIDDEN_APPS:
+                if self._apart:
+                    self._app = fresh_snap.app
+                snap, image = fresh_snap, None
+            else:
+                snap, image = self._same_app(), None
+            goal.visit(snap.app, snap.title)
             if stuck and image is None and getattr(self.planner, "sees", False):
                 image, scale, origin = self._photo(notes)  # the list did not tell it, so let it see
             if any(s.kind not in {"read", "wait", "point", "draw"} for s in done):
@@ -1039,37 +1170,40 @@ class Engine:
         label = element.label if element is not None else step.label
         return label if safety.sends(label) and getattr(self.backend, "live", True) else ""
 
-    def _led_nowhere(self, done: list[Step], before: Snapshot) -> str:
+    def _led_nowhere(self, done: list[Step], before: Snapshot, *, with_snap: bool = False):
         """What to tell the model when the last thing it did on a web page changed nothing, or the address is not there."""
         if not done or before.app.lower() not in BROWSERS or not getattr(self.backend, "live", True):
-            return ""
+            return ("", None) if with_snap else ""
         last = done[-1]
         pressed = last.kind == "click" and last.role in {"link", "button", "tab", "menuitem"}
         if not (pressed or last.kind == "url"):
-            return ""
+            return ("", None) if with_snap else ""
         self._after(last, last=True)
         try:
             now = self.backend.snapshot()
         except ActionFailed:
-            return ""
+            return ("", None) if with_snap else ""
         another = "Try another way: a control with a similar name, the site's menu, its search box, scrolling, cmd+f, or a url step straight to the page"
         if last.kind == "url":
             words = [now.title, *(e.label for e in now.elements if e.role == "heading" and len(e.label) < 80)]
-            return f"That address led to a page that is not there. {another}" if any(_LOST.search(w) for w in words) else ""
+            msg = f"That address led to a page that is not there. {another}" if any(_LOST.search(w) for w in words) else ""
+            return (msg, now) if with_snap else msg
 
         def shows(view: Snapshot) -> tuple:
             return view.app, view.title, tuple((e.role, e.label, e.value[:80]) for e in view.elements)
 
         if shows(now) != shows(before) or self._eyes is not None and self._eyes.flashed(lambda words: False):
-            return ""
+            return ("", now) if with_snap else ""
         if last.role in {"link", "tab"}:
-            return f"Clicking “{last.label}” opened nothing. {another}"
+            msg = f"Clicking “{last.label}” opened nothing. {another}"
+            return (msg, now) if with_snap else msg
         # A button can work without a word on the screen changing: a like, a cart, a payment. Never a second press.
         self._pressed.add(last.label)
         if safety.sends(last.label):
-            return ""
-        return (f"Clicking “{last.label}” changed nothing that can be read. It may well have worked: check what you can see and say so. "
-                "Do not press it, or another button that does the same, again.")
+            return ("", now) if with_snap else ""
+        msg = (f"Clicking “{last.label}” changed nothing that can be read. It may well have worked: check what you can see and say so. "
+               "Do not press it, or another button that does the same, again.")
+        return (msg, now) if with_snap else msg
 
     def _went_wrong(self, done: list[Step], before: Snapshot) -> str:
         """An error message that the last click brought up. "Saved" is only true if the screen does not say otherwise."""
@@ -1083,7 +1217,7 @@ class Engine:
         had = {e.label for e in before.elements}
         there = " ".join(e.label for e in now.elements).lower()
         came = self._eyes.flashed(lambda words: words.lower() in there) if self._eyes is not None else []
-        new = [e.label for e in now.elements if e.role in {"text", "heading"} and e.label and e.label not in had and len(e.label) < 200]
+        new = [e.label for e in now.elements if e.role in {"text", "heading", "status", "alert"} and e.label and e.label not in had and len(e.label) < 200]
         if len(new) > 0.5 * max(4, len(now.elements)):
             return ""  # another page, where the word "error" may be about anything
         return " | ".join([t for t in (*new, *came) if _TROUBLE.search(t)][:3])
@@ -1171,7 +1305,9 @@ class Engine:
                                     experts.advice(snap.app, snap.title, f"{start} {request}")) if t)
         return Ask(request, snap, notes, about, earlier, [*self.me.lines(), *self.memory.about(request, app=f"{snap.app} {snap.title}")], terminal=self.terminal,
                    around=getattr(self.backend, "open_apps", list)(), image=image, origin=origin, image_scale=scale, hard=hard,
-                   page=self._page(snap, request), goal=_so_far(goal), kind=getattr(self.backend, "kind", lambda name: "")(snap.app),
+                   page=self._page(snap, request),
+                   goal=[*self.contexts.context_lines(request, snap.app, snap.title), *_so_far(goal)],
+                   kind=getattr(self.backend, "kind", lambda name: "")(snap.app),
                    past=past.lines(self.history.rows, request, snap.app) if self.history.on else [],
                    was=self._was(request, snap), also=self.also[1] if self.also[0] and self.also[0].strip(" .") in request else [])
 
@@ -1216,13 +1352,14 @@ class Engine:
     # ---- doing
 
     def _carry_out(self, steps: Iterator[Step], snap: Snapshot | None, request: str, from_model: bool,
-                   done: list[Step]) -> None:
+                   done: list[Step], *, glance: Snapshot | None = None) -> None:
         """Run steps as they arrive. `snap` is the screen the step numbers refer to. Every step after the first must
         still be in the app where our own last step left things; the owner may have moved on."""
         if not self._trusted:
             request, from_model = "", True  # the words of a program or an agent vouch for nothing
         fresh = snap is not None
         previous: Step | None = None
+        last_view: Snapshot | None = glance
         for step in _split_typing(steps):
             self._check()
             if (self._added or self._rest) and from_model and self._planning:
@@ -1230,11 +1367,15 @@ class Engine:
             if previous is not None:
                 self._after(previous)
                 if previous.kind not in {"type", "scroll", "point", "draw", "wait", "run", "system", "remind", "event", "read"}:
-                    self._app = self.backend.glance().app
+                    last_view = self.backend.glance()
+                    self._app = last_view.app
+                else:
+                    last_view = None
             element = None
             if step.kind == "wait":
                 self._sleep(step.seconds)
                 previous = step
+                last_view = None
                 continue
             if step.x is not None and step.kind in {"click", "double_click", "right_click"}:
                 if previous is None and fresh and _moved(snap, self.backend.glance()):
@@ -1243,7 +1384,8 @@ class Engine:
             if step.kind in TARGETED and step.x is None:
                 element, view = self._resolve(step, snap, fresh)
             else:
-                view = self.backend.glance()
+                view = last_view if last_view is not None else self.backend.glance()
+            last_view = None
             if element is not None:
                 step = _clicks(step, element, view, request)
             if from_model and step.kind == "click" and element is not None and element.role in {"button", "menuitem"} and element.label in self._pressed:
@@ -1261,7 +1403,14 @@ class Engine:
                 if self._rest and self._planning:
                     raise _Added
             self._wipes = from_model and safety.wipes(step, self._all_selected, request, view)
+            if step.kind == "url":  # which tab is decided here and now, never by a saved plan or a model
+                step = step.with_(keys="")
+                closed = any(s.keys == "cmd+w" for s in done)  # the tab in front is now one nobody looked at
+                if not closed and (previous is None or previous.kind != "open") and should_use_same_tab(request, view.app, view.title, step.text):
+                    step = step.with_(keys="same_tab")
             step, element, view = self._gate(step, element, view, request, from_model)
+            if step.keys == "same_tab" and step.kind == "url" and self.backend.glance().app.lower() not in BROWSERS:
+                step = step.with_(keys="")  # something else came to the front while the owner was asked
             self.emit("step", (self.goals.now.progress() if self._planning and self.goals.now else "") + step.describe())
             self.on_target(step, _place(step, element, view, getattr(self.backend, "icon", lambda name: None)))
             if self.pace and done and step.kind not in {"point", "draw", "run"}:
@@ -1290,7 +1439,7 @@ class Engine:
             done.append(step)
             self._recent = (time.monotonic(), step)
             if step.kind == "url" and (words := searched(step.text)):
-                self._looked_for = (time.monotonic(), words)
+                self._looked_for, self._looked_private = (time.monotonic(), words), self._private
             fresh = fresh and step.kind in {"point", "draw"}
             previous = step
         if previous is not None and previous.kind == "open" and not from_model:
@@ -1325,7 +1474,7 @@ class Engine:
             decision = safety.bold(decision, step.with_(label=element.label, role=element.role) if element else step, view, request)
             if request and view.focused is not None and view.focused.role == "field" and view.focused.label and len(view.focused.value) < 1500:
                 self._wipes = False  # filling in one box of a form anew is no loss
-        if self._wipes and decision.verdict is not safety.Verdict.REFUSE:
+        if from_model and self._wipes and decision.verdict is not safety.Verdict.REFUSE:
             decision = safety.Decision(safety.Verdict.CONFIRM, "everything here is selected, so this would replace all of it")
         if self._chosen and element is not None and element.role == "link" and element.label == self._chosen:
             decision = safety.ALLOW  # a song called "Leave Me Alone" is not a request to leave
@@ -1557,7 +1706,7 @@ class Engine:
 def _card_for(steps: list[Step]) -> dict | None:
     """A timer is worth watching, and so is a reminder worth checking."""
     for s in steps:
-        if s.kind == "system" and (m := re.fullmatch(r"timer (\d+)", s.text)):
+        if s.kind == "system" and (m := _TIMER_TEXT.fullmatch(s.text)):
             return cards.timer(int(m[1]))
         if s.kind in {"remind", "event"}:
             moment = datetime.fromisoformat(s.keys) if s.keys else None
@@ -1614,6 +1763,19 @@ _TEACH = re.compile(r"\b(?:teach me|show me how|guide me|walk me through|step by
 _FEEDBACK = re.compile(r"(?:(that(?:'s| is| was)? (?:right|correct|perfect|good)|correct|perfect|exactly|sahi hai|bilkul sahi|yes,? that(?:'s| is) it)|"
                        r"(?:no,? )?(?:that(?:'s| is| was)? (?:wrong|not right|not it|not what i (?:meant|asked|wanted|said))|wrong|not that|galat(?: hai)?|yeh galat hai|ye nahi|aisa nahi))", re.I)
 _AGAIN = re.compile(r"(?:do (?:it|that) |try )?again|repeat(?: that| it)?|once more|one more time|(?:phir|fir|dobara|wapas)(?: se)? kar\w*(?: do)?|dobara", re.I)
+_UNDO = re.compile(r"(?:undo(?: (?:that|this|it))?|press (?:cmd|command)\+z)", re.I)
+_ASIDE_SYS = re.compile(r"volume|mute|unmute|brightness|timer|play$|next|previous")
+_NON_PAINT = re.compile(r"\b(?:pencil|pen|brush|trace|svg|code|html|canvas|diagram|chart|graph|flow ?chart|design|figma|canva|excalidraw|draw\.?io)\b", re.I)
+_STATUS_Q = re.compile(r"(?:what(?:'s| is) (?:the |your )?(?:status|progress|update)|status|progress|update|what are you doing(?: right now| now)?|what(?:'s| is) happening|"
+                       r"what(?:'s| is) going on|how far(?: along)?(?: are you)?|how(?:'s| is) it going|are you done(?: yet)?|where are you|what step are you on|"
+                       r"how many steps left|give me an update|"
+                       r"kya kar rahe ho|kya chal raha hai|kitna hua|kitna time|ho gaya kya|kahan pahunche|kya hua)", re.I)
+_ERROR_Q = re.compile(r"(?:what did (?:that|the) error say|what was (?:that|the) error|what went wrong|last error|any errors?|why did it fail|"
+                      r"kya error aaya|error kya tha|kya galat hua)", re.I)
+_TIMER_TEXT = re.compile(r"timer (\d+)")
+_SHELL_META = re.compile(r"[;|&$<>`]")
+_TYPE_CTRL = re.compile(r"[\n\t]")
+_TYPE_SPLIT = re.compile(r"([\n\t])")
 
 
 def _entered(steps: list[Step]) -> int:
@@ -1633,7 +1795,7 @@ def _more(snap: Snapshot) -> str:
 
 
 def _so_far(goal: Goal) -> list[str]:
-    return goal.lines() if goal.did or goal.changes or goal.parts or goal.kept else []
+    return goal.lines() if goal.has_context else []
 
 
 def _place(step: Step, element: Element | None, view: Snapshot, icon: Callable[[str], Rect | None] = lambda name: None) -> Rect | None:
@@ -1679,7 +1841,7 @@ def _alike_key(step: Step, view: Snapshot) -> tuple:
     if step.kind == "url":
         return () if urlsplit(step.text).query else ("url", step.text)
     if step.kind == "run":
-        return () if re.search(r"[;|&$<>`]", step.text) else ("run", step.text)
+        return () if _SHELL_META.search(step.text) else ("run", step.text)
     return (step.kind, view.app, step.label) if step.label and step.kind in TARGETED and not safety.goes_out(step.label) else ()
 
 
@@ -1687,7 +1849,7 @@ def _split_typing(steps: Iterable[Step]) -> Iterator[Step]:
     """Return and Tab inside text are key presses: one can send a message, the other can move into a password field.
     As steps of their own they are judged on their own."""
     for step in steps:
-        if step.kind != "type" or not re.search(r"[\n\t]", step.text):
+        if step.kind != "type" or not _TYPE_CTRL.search(step.text):
             yield step
             continue
         if len([line for line in step.text.split("\n") if line.strip()]) > 1:
@@ -1697,7 +1859,7 @@ def _split_typing(steps: Iterable[Step]) -> Iterator[Step]:
             if whole != step.text:
                 yield Step("press", keys="return", risky=step.risky)
             continue
-        for piece in re.split(r"([\n\t])", step.text):
+        for piece in _TYPE_SPLIT.split(step.text):
             if piece in {"\n", "\t"}:
                 yield Step("press", keys="return" if piece == "\n" else "tab", risky=step.risky)
             elif piece:

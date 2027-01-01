@@ -1,0 +1,12 @@
+name = "Notion"
+about = "Create and find pages in Notion"
+app = "Notion"
+tips = "cmd+p searches or jumps to a page. cmd+n creates a new page. / inserts a block."
+
+[[command]]
+say = ["new notion page", "create a notion page"]
+steps = [["open", "Notion"], ["press", "cmd+n"]]
+
+[[command]]
+say = ["search notion for {query}", "find {query} in notion"]
+steps = [["open", "Notion"], ["press", "cmd+p"], ["wait", "0.3"], ["type", "{query}"]]

@@ -28,9 +28,25 @@ def brief(steps):
     ("translate this page to hindi", None),
     ("message Priya on slack saying hi and then open mail", None),
     ("remind me to call the bank", [("open", "Reminders"), ("press", "cmd+n"), ("wait", 0.4), ("type", "call the bank")]),
+    ("my pull requests on github", [("url", "https://github.com/pulls")]),
+    ("search gmail for invoice", [("url", "https://mail.google.com/mail/u/0/#search/invoice")]),
+    ("calendar week view", [("open", "Calendar"), ("press", "cmd+2")]),
+    ("text Asha saying on my way", [("open", "Messages"), ("press", "cmd+n"), ("wait", 0.4), ("type", "Asha"),
+                                    ("wait", 0.8), ("press", "return"), ("press", "tab"), ("type", "on my way")]),
+    ("cursor ai chat", [("open", "Cursor"), ("press", "cmd+l")]),
+    ("new notion page", [("open", "Notion"), ("press", "cmd+n")]),
+    ("pause spotify", [("open", "Spotify"), ("press", "space")]),
+    ("new terminal tab", [("open", "Terminal"), ("press", "cmd+t")]),
 ])
 def test_built_in_skills(said, steps):
     assert brief(Skills().match(said)) == steps
+
+
+def test_all_built_in_skills_parse_cleanly():
+    book = Skills()
+    assert not book.problems
+    names = {s.name for s in book.all}
+    assert {"GitHub", "Gmail", "Calendar", "Messages", "Cursor", "Notion", "Spotify", "Terminal"} <= names
 
 
 def test_your_own_skill_runs_wins_and_gives_tips(mac, script, done, tmp_path):
