@@ -56,6 +56,7 @@ from prontus.reflex import BROWSERS, SEARCH, Reflex
 from prontus.sight import Watcher
 from prontus.skills import Skills
 from prontus.told import searched
+from prontus.turn import once
 from prontus.types import TARGETED, Element, Rect, Result, Snapshot, Step
 from prontus.witness import BACK as _WITNESS_BACK
 from prontus.witness import asked_when
@@ -486,7 +487,7 @@ class Engine:
 
     def understand(self, request: str) -> str:
         """Hindi and Hinglish commands as plain English. Everything else unchanged."""
-        request = right_names(request, self._installed)
+        request = right_names(once(request), self._installed)
         return to_english(request, self._names) or request
 
     def _earlier(self) -> list[tuple[str, str]]:

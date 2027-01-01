@@ -12,6 +12,7 @@ from prontus.painter import Painter
 from prontus.planners.auto import Auto
 from prontus.planners.base import Ask, End
 from prontus.reflex import Reflex
+from prontus.turn import once
 from prontus.types import Snapshot
 
 
@@ -173,3 +174,10 @@ def test_number_words_to_be_sent_or_typed_stay_as_said(said, meant):
 @pytest.mark.parametrize("said", ["type a message for you is waiting", "type a note to self", "type a reply to all is not needed"])
 def test_literal_dictation_is_still_typed(said):
     assert Reflex([]).parse(said, Snapshot(""))[0].kind == "type"
+
+
+@pytest.mark.parametrize(("heard", "meant"), [("open google chrome open google chrome", "open google chrome"), ("Open Chrome. Open Chrome.", "Open Chrome"),
+                                             ("youtube kholo youtube kholo", "youtube kholo"), ("scroll down scroll down", "scroll down scroll down"),
+                                             ("type hello hello", "type hello hello"), ("press tab, press tab", "press tab, press tab")])
+def test_a_command_said_again_is_done_once(heard, meant):
+    assert once(heard) == meant

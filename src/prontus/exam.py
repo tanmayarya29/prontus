@@ -137,6 +137,7 @@ CASES: list[Case] = [
         ("open claude", did("open Claude")), ("open crome", did("open Google Chrome")), ("hey prontus, open calculator", did("open Calculator")),
         ("open my email", did("open Mail")), ("open code editor", did("open Visual Studio Code")), ("start whatsapp please", did("open WhatsApp")),
         ("open notes and calendar", did("open Notes", "open Calendar")),
+        ("open google chrome open google chrome", did("open Google Chrome")), ("Open Chrome. Open Chrome.", did("open Google Chrome")),
     ]),
     *_i("Web", [
         ("open youtube", did("url .*youtube")), ("go to github.com", did("url https://github.com")),
