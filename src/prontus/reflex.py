@@ -13,6 +13,7 @@ from urllib.parse import quote_plus
 from rapidfuzz import fuzz, process
 
 from prontus import match, scene, system
+from prontus.pc.keys import native
 from prontus.types import Element, Snapshot, Step
 
 BROWSERS = {"safari", "google chrome", "arc", "firefox", "brave browser", "microsoft edge", "chromium", "opera",
@@ -119,7 +120,7 @@ def parse_keys(spoken: str) -> str | None:
     if last not in NAMED_KEYS and len(last) != 1:
         return None
     # One spelling per shortcut, so the safety gate cannot be passed by saying "shift command d".
-    return "+".join([*(m for m in ("cmd", "ctrl", "alt", "shift", "fn") if m in mods), last])
+    return native("+".join([*(m for m in ("cmd", "ctrl", "alt", "shift", "fn") if m in mods), last]))
 
 
 def _here(snap: Snapshot) -> str:

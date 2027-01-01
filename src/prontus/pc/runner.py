@@ -123,6 +123,13 @@ class Runner:
 
     # ---- voice
 
+    def forget_voice(self) -> None:
+        """Another language was chosen, so the next switch-on loads the right speech model."""
+        if self._listener is not None and self._listener.toggle():
+            self._listener.toggle()
+        self._listener = None
+        self.show({"status": "Microphone off", "mic": False})
+
     def toggle_mic(self) -> None:
         if self._loading:
             return

@@ -81,9 +81,9 @@ def judge(step: Step, element: Element | None, snap: Snapshot, said: str, from_m
     elif step.kind in {"click", "double_click", "right_click"}:
         found = _judge_click(step, element, snap)
     elif step.kind == "sketch":  # a hand that moves over files or into a shell does something else than draw
-        found = Decision(Verdict.REFUSE, f"{snap.app} is no place to draw") if app in {"finder", "terminal", "iterm2", "iterm", "warp", "system settings", "passwords"} else ALLOW
+        found = Decision(Verdict.REFUSE, f"{snap.app} is no place to draw") if app in {"finder", "file explorer", "terminal", "iterm2", "iterm", "warp", "system settings", "settings", "passwords"} else ALLOW
     elif step.kind == "drag":
-        found = Decision(Verdict.CONFIRM, "this can move or throw away files") if app == "finder" or re.search(r"\b(?:trash|bin|delete|remove)\b", step.label, re.I) else ALLOW
+        found = Decision(Verdict.CONFIRM, "this can move or throw away files") if app in {"finder", "file explorer"} or re.search(r"\b(?:trash|bin|delete|remove)\b", step.label, re.I) else ALLOW
     else:
         found = ALLOW
     if found.verdict is Verdict.ALLOW and step.risky:

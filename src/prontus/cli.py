@@ -37,6 +37,11 @@ def _engine(cfg: config.Config, ask, planner: bool = True, show: bool = False):
 
 def _watch(engine, cfg) -> None:
     """Let the owner stop a run with the mouse or Esc Esc. Say so if macOS does not allow it."""
+    if sys.platform != "darwin":
+        from prontus.pc.cli import _watch as watch_pc
+
+        watch_pc(engine, cfg)
+        return
     from prontus.backends.mac import InputWatch
 
     watch = InputWatch(running=lambda: engine.interruptible, on_stop=engine.stop, pause_on_mouse=cfg.pause_on_mouse)
@@ -536,6 +541,8 @@ def init(args, cfg) -> int:
         print(f"Keeping your settings in {path}")
         return 0
     model = args.model if args.model is not None else (config.recommend(_ram_gb()) if args.planner == "ollama" else "")
+    if sys.platform != "darwin" and args.model is None:
+        model = model.removesuffix("-mlx")  # those builds are for Apple chips
     offline = args.planner in {"ollama", "none"}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(config.TEMPLATE.format(name=args.name, planner=args.planner, model=model, offline=str(offline).lower(), language=args.language,
@@ -657,7 +664,17 @@ def bench(args, cfg) -> int:
     return run()
 
 
+def _windows_ram_gb() -> float:
+    import ctypes
+
+    kilobytes = ctypes.c_ulonglong()
+    ok = ctypes.windll.kernel32.GetPhysicallyInstalledSystemMemory(ctypes.byref(kilobytes))
+    return kilobytes.value / 2**20 if ok else 8.0
+
+
 def _ram_gb() -> float:
+    if sys.platform == "win32":
+        return _windows_ram_gb()
     if sys.platform == "darwin":
         return int(subprocess.check_output(["/usr/sbin/sysctl", "-n", "hw.memsize"])) / 2**30
     import os
@@ -758,7 +775,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         cfg = config.Config(planner="none") if args.command in {"bench", "init"} else config.load()
-        return args.run(args, cfg)
+        run = args.run
+        if sys.platform != "darwin":
+            from prontus.pc import cli as pc
+            from prontus.pc import desk as pc_desk
+
+            pc_desk.setup()
+            run = {do: pc.do, up: pc.up, app: pc.app, doctor: pc.doctor}.get(run, run)
+        return run(args, cfg)
     except (ValueError, OSError) as e:
         print(f"prontus: {e}", file=sys.stderr)
         return 2

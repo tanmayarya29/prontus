@@ -17,6 +17,11 @@ window.webkit = {messageHandlers: {desk: {postMessage(text) {
 """
 
 
+# What the shared page calls the computer, said for a PC.
+_WORDS = (("your Mac", "your computer"), ("This Mac", "This PC"), ("this Mac", "this PC"), ("Apple Shortcuts, Siri and", "other"),
+          ("Shortcuts, Siri and scripts", "scripts"), ("macOS and local", "the system and local"))
+
+
 def _policy(nonce: str) -> str:
     inline = f"style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'"
     return f"default-src 'none'; img-src data:; {inline}; form-action 'none'; base-uri 'none'"
@@ -33,6 +38,8 @@ def window_page(name: str, logo: object) -> str:
         .replace("{{name}}", name)
         .replace("{{glass}}", "false")
     )
+    for mac, pc in _WORDS:
+        html = html.replace(mac, pc)
     return html.replace("<script", _SHIM % nonce + "<script", 1)
 
 

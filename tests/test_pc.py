@@ -1,8 +1,10 @@
 """The Windows and Linux parts that can run anywhere: everything here is a stand-in, nothing touches the computer."""
 
 import json
+import os
 import queue
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -316,3 +318,35 @@ def test_only_a_click_can_say_yes_to_the_question_on_screen(mac):
     runner.ask("yes")
     assert "answer the question" in events.get(timeout=5)["status"]
     assert mac.log == []
+
+
+# ---- reaching the running app on Windows, here over the same library's sockets
+
+
+def test_only_someone_who_can_read_the_secret_is_heard(tmp_path):
+    from multiprocessing.connection import Client
+
+    from prontus.pc import pipe
+
+    with tempfile.TemporaryDirectory(dir="/tmp" if os.name != "nt" else None) as short:  # a socket path must be short
+        home, asked = Path(short), []
+        server = pipe.serve(home, lambda line: asked.append(line) or {"ok": True})
+        try:
+            assert pipe.call(home, {"do": "show"}, 5) == {"ok": True}
+            with pytest.raises(Exception):  # noqa: B017
+                Client(pipe.address(home), authkey=b"wrong")
+            assert len(asked) == 1
+        finally:
+            server.close()
+
+
+def test_a_pc_shortcut_that_switches_tabs_does_not_become_an_app_switch():
+    assert keys.to_pc(keys.canonical("ctrl+tab")) == (["ctrl"], "tab")
+    assert keys.to_pc(keys.canonical("ctrl+left")) == (["ctrl"], "left")
+    assert keys.to_pc(keys.canonical("ctrl+shift+home")) == (["ctrl", "shift"], "home")
+    assert keys.canonical("alt+left") == "alt+left"
+
+
+def test_the_window_speaks_of_a_pc():
+    page = pages.window_page("Prontus", None)
+    assert "your Mac" not in page and "this Mac" not in page

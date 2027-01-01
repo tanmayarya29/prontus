@@ -6,6 +6,8 @@ after it, when the keys are really pressed. Nothing here imports a platform libr
 
 from __future__ import annotations
 
+import sys
+
 MODS = ("cmd", "ctrl", "alt", "shift", "fn")
 # What a Mac shortcut is on a PC, where swapping cmd for ctrl is not enough.
 SPECIAL = {
@@ -33,6 +35,8 @@ SPECIAL = {
     "cmd+shift+z": "ctrl+y",
 }
 _BACK = {"alt+f4": "cmd+q", "ctrl+y": "cmd+shift+z"}
+_CTRL_STAYS = {"tab", "pageup", "pagedown"}  # the same on both: changing these would switch apps instead
+_CTRL_IS_ALT = {"left", "right", "delete"}  # by the word
 
 
 def split(keys: str) -> tuple[list[str], str]:
@@ -45,13 +49,25 @@ def join(mods: set[str] | list[str], last: str) -> str:
 
 
 def canonical(keys: str) -> str:
-    """As a PC user or a model on a PC may write it -> the one spelling the safety gate knows."""
+    """A shortcut written the PC way -> the one spelling the safety gate knows. Mac spellings come through unchanged."""
     if not keys:
         return keys
     mods, last = split(keys)
-    held = {"cmd" if m == "ctrl" else m for m in mods}
     written = join(mods, last)
-    return _BACK.get(written) or join(held, last)
+    if written in _BACK:
+        return _BACK[written]
+    if "ctrl" not in mods or "cmd" in mods or last in _CTRL_STAYS:
+        return written
+    if last in _CTRL_IS_ALT:
+        return join({"alt" if m == "ctrl" else m for m in mods}, last)
+    if last in {"home", "end"}:
+        return join({"cmd" if m == "ctrl" else m for m in mods}, "up" if last == "home" else "down")
+    return join({"cmd" if m == "ctrl" else m for m in mods}, last)
+
+
+def native(keys: str) -> str:
+    """For keys that were just said or written by a model. On a Mac they are already right."""
+    return keys if sys.platform == "darwin" else canonical(keys)
 
 
 def to_pc(keys: str, terminal: bool = False) -> tuple[list[str], str]:

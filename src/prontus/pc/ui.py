@@ -8,8 +8,7 @@ import threading
 
 import webview
 
-from prontus.desk import Desk
-from prontus.pc import pages
+from prontus.pc import desk, pages
 from prontus.pc.runner import Runner
 from prontus.shapes import for_window
 
@@ -52,7 +51,8 @@ class _Api:
 class UI:
     def __init__(self, runner: Runner, name: str) -> None:
         self.runner, self.name = runner, name
-        self.desk = Desk(runner, tell=lambda event: self.send_window(event))
+        desk.setup()
+        self.desk = desk.PcDesk(runner, tell=lambda event: self.send_window(event))
         self._api = _Api(self)
         self._window = None
         self._ready = False
