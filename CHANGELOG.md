@@ -2,6 +2,10 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
+## Unreleased
+
+- Windows and Linux: the same engine, safety rules, commands and main window, with a bar of its own. New and only tested on GitHub's machines.
+
 ## 0.3.1
 
 - Remove it with one line: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash -s -- --uninstall`. Settings are kept.

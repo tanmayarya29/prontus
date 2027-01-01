@@ -17,6 +17,9 @@ wide bar, offline voice with whispers, Mac app, phone remote, MCP server, a wide
 - Watching the screen as video, as Skydive does. Too heavy for a 16 GB Mac today; pictures of one window are used instead.
 **Gate:** plain commands start in under 150 ms on a real Mac (median), and the task set passes 85%.
 
+## Windows and Linux
+First version done. Next: a run on real PCs, calendar, text in pictures, screen sharing, and terminal commands on Windows.
+
 ## Phones
 Done in 0.1: use the Mac from Android or iPhone (`prontus phone`).
 
@@ -26,6 +29,16 @@ the thinking. Google Play
 [prohibits](https://support.google.com/googleplay/android-developer/answer/10964491) apps that use that service to plan and act on
 their own, so it would be installed directly as an APK. First version: a Kotlin backend with the same six methods, plain commands
 only, on a spare phone. Never in banking or payment apps.
+
+Read in January 2027, and worth checking again before starting:
+- Phones with Google's services are beginning to block apps from developers who have not verified their identity: in Brazil,
+  Indonesia, Singapore and Thailand already, and elsewhere during 2027. Registering, or installing with ADB or the "advanced
+  flow", gets past it
+  ([report](https://www.heise.de/en/news/Starting-January-2027-Google-expands-Android-developer-verification-worldwide-11534186.html)).
+- Phones with Advanced Protection on block accessibility services in apps that are not accessibility tools. Prontus must not
+  claim to be one ([report](https://www.heise.de/en/news/Android-17-Google-cracks-down-on-Accessibility-API-abuse-11210703.html)).
+- A directly installed app needs "Allow restricted settings" before its accessibility service can be switched on
+  ([Google's help](https://support.google.com/android/answer/12623953)).
 
 **iPhone, controlling the phone itself: not possible for any app outside Apple's own.** iOS keeps apps apart. What can be built is
 Siri and Shortcuts actions that send a request to the Mac, and actions in the few apps that offer them.

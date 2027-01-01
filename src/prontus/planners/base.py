@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 import time
 import unicodedata
 from collections.abc import Iterator
@@ -146,6 +147,19 @@ Request: open my last download    App: Finder
 {"steps":[{"do":"press","keys":"cmd+alt+l"},{"do":"wait","seconds":1}],"status":"continue","say":""}
 """
 
+def for_system(prompt: str, platform: str) -> str:
+    """The same instructions, said for a PC. The Mac's are the ones written above."""
+    if platform == "darwin":
+        return prompt
+    name = "a Windows PC" if platform == "win32" else "a Linux computer"
+    said = prompt.replace("You operate a Mac", f"You operate {name}", 1).replace("in Finder,", "in the file manager,")
+    return said + (
+        f"\nThis is {name}, not a Mac. There is no Finder, Safari or Spotlight: use only the apps listed below. In shortcuts write\n"
+        "cmd for the Ctrl key (cmd+s saves, cmd+c copies) and cmd+q to close an app. There is no Windows or Super key.\n"
+        "Reminders, calendar events, draw and sketch do not work here: never give those steps.\n"
+        + ("Terminal commands do not work here either: never give run.\n" if platform == "win32" else ""))
+
+
 SCHEMA = {
     "type": "object",
     "properties": {
@@ -189,6 +203,8 @@ SCHEMA = {
 
 ACTIONABLE = {"button", "link", "tab", "checkbox", "field", "menuitem", "menu", "radio", "popup", "row", "cell", "slider"}
 
+
+SYSTEM = for_system(SYSTEM, sys.platform)
 
 class PlannerError(Exception):
     """Shown to the user as is, so it must say what to do."""
@@ -507,9 +523,10 @@ def to_step(raw: object, ask: Ask) -> Step:
         return Step("file", label=name, text=text[:60000])
     keys = ""
     if kind == "press":
+        from prontus.pc.keys import native
         from prontus.reflex import parse_keys
 
-        keys = parse_keys(str(raw.get("keys") or "")) or ""
+        keys = native(parse_keys(str(raw.get("keys") or "")) or "")
         if not keys:
             raise BadReply(f"The model asked for keys I do not know ({raw.get('keys')!r}), so I stopped.")
     if kind in {"remind", "event"}:

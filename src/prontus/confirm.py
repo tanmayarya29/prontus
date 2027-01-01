@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import subprocess
+import sys
 
 from prontus.app import APP
 from prontus.types import Step
@@ -19,6 +20,10 @@ end run"""
 
 
 def dialog(reason: str, step: Step, name: str = "Prontus") -> bool:
+    if sys.platform != "darwin":
+        from prontus.pc import dialog as pc
+
+        return pc.dialog(reason, step, name)
     question = f"{step.describe()}?\n\nI am asking because {reason}."
     try:
         return subprocess.run(["/usr/bin/osascript", "-e", _SCRIPT, question[:1200], name,

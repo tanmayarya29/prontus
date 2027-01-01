@@ -1,5 +1,7 @@
 """A goal is kept until it is reached: "play" ends with something playing, a question ends with an answer."""
 
+import os
+
 import pytest
 
 from prontus.backends.sim import SimApp, SimBackend
@@ -254,7 +256,8 @@ def test_goal_ledger_tracks_trail_observations_dead_actions_and_redacts_secrets(
     goals.path, goals.now = path, g
     goals.keep()
     raw = path.read_text()
-    assert "hunter2" not in raw and (path.stat().st_mode & 0o777) == 0o600
+    assert "hunter2" not in raw
+    assert os.name == "nt" or (path.stat().st_mode & 0o777) == 0o600  # Windows has no mode bits
     loaded = Goals()
     loaded.back(path)
     assert loaded.now is not None

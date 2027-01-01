@@ -7,6 +7,7 @@ import re
 import select
 import signal
 import subprocess
+import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -14,11 +15,13 @@ from pathlib import Path
 SECONDS, MOST = 90, 4000
 # Whole commands that only look, with nothing that could chain, redirect or substitute.
 LOOKS = re.compile(r"pwd|date|uptime|whoami|sw_vers|df -h|ls(?: -[a-zA-Z]{1,6})?(?: [\w./~-]+)?|ollama list|brew list")
-NEVER = re.compile(r"(?:^|[;&|(\s])(?:sudo|su|doas)\b")
+NEVER = re.compile(r"(?:^|[;&|(\s])(?:sudo|su|doas|pkexec|runas|gsudo)\b")
 
 
 def run(command: str, stopped: Callable[[], bool]) -> tuple[bool, str]:
     """No typing into it, no terminal, a time limit, and the whole process group ends on Stop."""
+    if sys.platform == "win32":
+        return False, "Terminal commands are not on Windows yet."
     env = {k: v for k, v in os.environ.items() if not re.search(r"KEY|TOKEN|SECRET|PASSWORD", k)}
     env["PATH"] = os.pathsep.join([env.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin", str(Path.home() / ".local/bin")])
     shell = "/bin/zsh" if os.path.exists("/bin/zsh") else "/bin/sh"

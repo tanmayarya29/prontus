@@ -13,6 +13,7 @@ from importlib.resources import files
 from pathlib import Path
 from urllib.parse import quote_plus
 
+from prontus.pc.keys import native
 from prontus.reflex import _SECOND_REQUEST, clean, parse_keys
 from prontus.safety import PICK
 from prontus.types import Step
@@ -91,7 +92,7 @@ def _fill(kind: str, value: str, slots: dict[str, str]) -> Step:
     put = quote_plus if kind == "url" else str
     text = SLOT.sub(lambda m: put(slots[m[1]]), value)
     if kind in {"press", "pick"}:
-        return Step("press", keys=parse_keys(text) or "", label=PICK if kind == "pick" else "")
+        return Step("press", keys=native(parse_keys(text) or ""), label=PICK if kind == "pick" else "")
     if kind == "wait":
         return Step("wait", seconds=min(float(text), 5))
     if kind == "scroll":

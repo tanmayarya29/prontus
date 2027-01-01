@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import socket
+import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -22,6 +23,10 @@ def path(home: Path) -> Path:
 
 def call(home: Path, message: dict, timeout: float = 150) -> dict | None:
     """The app's answer, or None if it is not running."""
+    if sys.platform == "win32":
+        from prontus.pc import pipe
+
+        return pipe.call(home, message, timeout)
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(timeout)
         try:
@@ -39,7 +44,21 @@ def call(home: Path, message: dict, timeout: float = 150) -> dict | None:
         return {"ok": False, "message": "The app closed before it answered."}
 
 
-def serve(home: Path, handle: Callable[[dict], dict]) -> socket.socket:
+def _answer(line: bytes, handle: Callable[[dict], dict]) -> dict:
+    try:
+        message = json.loads(line) if len(line) <= LIMIT else None
+        return handle(message) if isinstance(message, dict) else {"ok": False, "message": "Bad request."}
+    except (ValueError, OSError):
+        return {"ok": False, "message": "Bad request."}
+    except Exception as e:  # one bad request must not close the door for the next
+        return {"ok": False, "message": f"{type(e).__name__}: {e}"}
+
+
+def serve(home: Path, handle: Callable[[dict], dict]):
+    if sys.platform == "win32":
+        from prontus.pc import pipe
+
+        return pipe.serve(home, lambda line: _answer(line, handle))
     home.mkdir(parents=True, exist_ok=True)
     where = path(home)
     where.unlink(missing_ok=True)
@@ -55,13 +74,9 @@ def serve(home: Path, handle: Callable[[dict], dict]) -> socket.socket:
         with client:
             client.settimeout(5)
             try:
-                line = client.makefile("rb").readline(LIMIT + 1)
-                message = json.loads(line) if len(line) <= LIMIT else None
-                answer = handle(message) if isinstance(message, dict) else {"ok": False, "message": "Bad request."}
-            except (ValueError, OSError):
+                answer = _answer(client.makefile("rb").readline(LIMIT + 1), handle)
+            except OSError:
                 answer = {"ok": False, "message": "Bad request."}
-            except Exception as e:  # one bad request must not close the door for the next
-                answer = {"ok": False, "message": f"{type(e).__name__}: {e}"}
             try:
                 client.sendall(json.dumps(answer).encode() + b"\n")
             except OSError:

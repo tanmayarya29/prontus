@@ -13,6 +13,7 @@ from urllib.parse import quote_plus
 from rapidfuzz import fuzz, process
 
 from prontus import match, scene, system
+from prontus.pc.keys import native
 from prontus.types import Element, Snapshot, Step
 
 BROWSERS = {"safari", "google chrome", "arc", "firefox", "brave browser", "microsoft edge", "chromium", "opera",
@@ -243,7 +244,7 @@ class Reflex:
             keys = parse_keys(tail[2])
             if not keys:
                 break
-            rest, after = tail[1].rstrip(" ,"), [Step("press", keys=keys), *after]
+            rest, after = tail[1].rstrip(" ,"), [Step("press", keys=native(keys)), *after]
         if _SECOND_REQUEST.search(rest):
             return None
         return [*steps, Step("type", text=_unmask(rest, quotes)), *after]
@@ -260,18 +261,18 @@ class Reflex:
             return [Step("system", text=command)]
         for pattern, keys in HOTKEYS.items():
             if re.fullmatch(pattern, low):
-                return [Step("press", keys=keys)]
+                return [Step("press", keys=native(keys))]
         if browser:
             for pattern, keys in BROWSER_HOTKEYS.items():
                 if re.fullmatch(pattern, low):
-                    return [Step("press", keys=keys)]
+                    return [Step("press", keys=native(keys))]
 
         if (m := re.fullmatch(r"(?:press|hit|push)(?: the)? (.+?)(?: (once|twice|\w+) times?| (twice))?", low)) and (
             keys := parse_keys(m[1])
         ):
             count = m[2] or m[3] or "once"
             times = int(count) if count.isdigit() else NUMBERS.get(count, 0)
-            return [Step("press", keys=keys)] * times if 1 <= times <= 30 else None
+            return [Step("press", keys=native(keys))] * times if 1 <= times <= 30 else None
 
         if m := re.fullmatch(r"(?:keep )?scroll(?:ing)?(?: (up|down|left|right))?(?: (?:to )?(?:the )?(top|bottom))?"
                              r"(?: (a (?:little|bit)(?: more| bit)?|a lot|more|again|slightly|\d+))?", low):

@@ -13,6 +13,7 @@ import os
 import queue
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -28,7 +29,9 @@ TIMEOUT = 60.0
 def _find() -> str | None:
     """An app opened from Finder does not get the terminal's PATH, so look in the usual places too."""
     usual = [os.path.expanduser("~/.local/bin"), os.path.expanduser("~/.claude/local"), "/opt/homebrew/bin", "/usr/local/bin"]
-    return shutil.which("claude", path=os.pathsep.join([os.environ.get("PATH", ""), *usual]))
+    # On Windows only the real program: a .cmd shim hands its arguments to cmd.exe, which would read the prompt as commands.
+    name = "claude.exe" if sys.platform == "win32" else "claude"
+    return shutil.which(name, path=os.pathsep.join([os.environ.get("PATH", ""), *usual]))
 
 
 class ClaudeCode:

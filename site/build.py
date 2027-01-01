@@ -119,7 +119,8 @@ def build() -> None:
     OUT.mkdir(parents=True)
     for f in (ROOT / "site" / "style.css", ROOT / "docs" / "icon.png", ROOT / "docs" / "window.png"):
         shutil.copy(f, OUT / f.name)
-    shutil.copy(ROOT / "site" / "get.sh", OUT / "get.sh")  # the one line installer the pages point to
+    for script in ("get.sh", "get.ps1"):  # the one line installers the pages point to
+        shutil.copy(ROOT / "site" / script, OUT / script)
     shutil.copytree(ROOT / "docs" / "shots", OUT / "shots", ignore=shutil.ignore_patterns("frames"))
 
     cards = "".join(f'<div class="card">{icon(p)}<h3>{t}</h3><p>{d}</p></div>' for p, t, d in FEATURES)
