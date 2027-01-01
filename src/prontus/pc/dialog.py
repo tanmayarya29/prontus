@@ -61,7 +61,8 @@ def _linux(question: str, name: str) -> bool:
 def _tk(question: str, name: str) -> bool:
     """In a process of its own, because Tk wants the main thread."""
     code = (
-        "import sys,tkinter as tk,tkinter.messagebox as m;r=tk.Tk();r.title(sys.argv[1]);r.withdraw();r.attributes('-topmost',True);"
+        "import sys,tkinter as tk,tkinter.messagebox as m;r=tk.Tk();r.title(sys.argv[1]);"
+        "r.withdraw();r.attributes('-topmost',True);"
         f"r.after({SECONDS * 1000},lambda:sys.exit(1));"
         "sys.exit(0 if m.askyesno(sys.argv[1],sys.argv[2],default='no',icon='warning') else 1)"
     )
