@@ -1,0 +1,26 @@
+# Benchmark
+
+Every run is on made-up screens: nothing on the Mac is opened, clicked or sent. Speech is not part of it.
+
+```
+prontus test              # easy and complex requests, each reported apart
+prontus test --long       # 25 longer jobs, judged by what is there at the end
+prontus test --voice      # hearing, with the Mac's own voices
+```
+
+## 2 January 2027
+
+MacBook Pro M1 Pro, 16 GB, load average 2 to 8, about 7 GB of swap in use. Models: qwen3.5:4b-mlx on the Mac, Gemini and Claude Code
+(its sign-in had expired, so Gemini did most of the work). One run, so expect a few requests to differ next time.
+
+| Set | Right | Typical | 9 in 10 under | Slowest |
+|---|---|---|---|---|
+| Easy, no model | 130 of 130 | under 1 ms | 1 ms | 0.5 s |
+| Complex, with a model | 48 of 52 | 2.2 s | 8.1 s | 34 s |
+| Longer jobs | 14 of 25 | 2 to 86 s | | |
+
+Missed complex requests: lunch time into the calendar, "the app where we write code", "show me what this costs" (Gemini refused the picture),
+and the follow-up "and the red ones".
+
+Missed longer jobs: sign up, bill into notes, three contacts, deep in the settings, train seats, reply and calendar, carry a number over,
+match the bank, a time for both, three conditions, a stubborn form.

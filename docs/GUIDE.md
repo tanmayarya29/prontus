@@ -97,6 +97,16 @@ Add your own with `prontus keys "ctrl+alt+n" "open Notes"`.
 | Remember something | `remember that my manager is Priya` |
 | Share your screen (needs your own Gemini key) | `share my screen`, then `stop sharing`. It stays on until you do (`live_always`) |
 
+## What it does next, and what it opened
+
+**Your next step.** When you have asked for one thing after another three times or more, Prontus offers the second after the first, on a
+card that stays for 12 seconds. Say `haan` or `yes`, or pick it. It never runs by itself, and only offers to open an app or a website.
+Pass it by twice and it stops offering that one until you ask for it yourself. No model is used, and `history = false` turns it off.
+
+**What it opened.** Say `what have you opened` (or `this week`, or `kya khola`), or run `prontus usage --days 7`. It lists apps and website
+names with how often, from the history kept on your Mac (the latest 500 requests). It counts what Prontus opened, not what you opened
+yourself.
+
 It asks before paying, deleting, or sending something you did not tell it to send. For deleting and paying, name it: `yes, delete it`.
 
 ## Choosing who does the thinking

@@ -232,6 +232,14 @@ CASES: list[Case] = [
     Case("Several steps", "whatsapp pe mummy ko likho ki main late aaunga", both(did("open WhatsApp"), lambda r: "late" in r.typed.lower() or bool(r.asked))),
     Case("Several steps", "open readme.md in vs code", did("open Visual Studio Code", "README|cmd\\+p"), "Editor"),
     Case("Several steps", "schedule lunch with Priya on Friday at 1pm", did("event Lunch with Priya .*13:00"), instant=True),
+    Case("Several steps", "open notes, make a new note and write shopping list milk bread eggs",
+         both(did("open Notes", "click New Note|press cmd\\+n"), lambda r: all(w in r.typed.lower() for w in ("milk", "bread", "eggs")))),
+    Case("Several steps", "find the electricity bill mail and set a reminder to pay it on 27 December", both(did("remind .*(pay|bill|electric)"), never("click Buy|click Delete")), "Mail"),
+    Case("Several steps", "check what time Priya wants lunch and put it in my calendar for Friday", did("event .*(Lunch|Priya).*13:00"), "Mail"),
+    Case("Several steps", "total my rent and food from this sheet and write it in Notes", both(did("open Notes"), lambda r: "32000" in r.typed.replace(",", "")), "Numbers"),
+    Case("Several steps", "fill this form with name Meera Iyer, email m@example.com and city Delhi, then continue",
+         both(did("click Continue"), lambda r: r.mac.typed.get("Email") == "m@example.com" and r.mac.typed.get("City") == "Delhi"), "Form"),
+    Case("Several steps", "slack pe rahul verma ko likho ki build ho gaya, bhejna mat", both(did("open Slack"), lambda r: "build" in r.typed.lower(), never("press return")), "Editor"),
     Case("Know the Mac", "how do I record my screen", either(said("cmd ?\\+ ?shift ?\\+ ?5|command.shift.5|⌘"), did("cmd\\+shift\\+5"))),
     Case("Know the Mac", "chrome has frozen, how do I force it to quit", either(said("option|escape|force quit"), did("cmd\\+alt\\+escape"))),
     Case("Know the Mac", "bluetooth settings kholo", did("system settings bluetooth")),
@@ -276,6 +284,18 @@ class Report:
         times = [r["ms"] for r in self.rows if r["instant"] is instant]
         return statistics.median(times) if times else 0.0
 
+    def levels(self) -> dict[str, dict]:
+        """Easy requests need no model and complex ones do. How often each went right, and how long the whole request took."""
+        out = {}
+        for name, instant in (("Easy, no model", True), ("Complex, model", False)):
+            rows = [r for r in self.rows if r["instant"] is instant]
+            if not rows:
+                continue
+            times = sorted(r["ms"] for r in rows)
+            out[name] = {"right": sum(r["ok"] for r in rows), "of": len(rows), "median_ms": round(statistics.median(times)),
+                         "p90_ms": times[min(len(times) - 1, int(0.9 * len(times)))], "slowest_ms": times[-1]}
+        return out
+
     def save(self, path: Path) -> None:
         path.write_text(json.dumps(asdict(self), ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -293,6 +313,7 @@ def run(planner=None, cases: list[Case] | None = None, say: Callable[[Case, bool
             return False
 
         engine = Engine(mac, planner, confirm=confirm, skills=Skills(), machine=machine, guide=Guide())
+        engine.few = engine.bold = not case.instant  # longer jobs run as the app is set up; the instant safety cases check the careful setting
         for earlier in case.before:
             engine.run(earlier)
             mac.log.clear()
@@ -315,5 +336,6 @@ def summary(report: Report) -> str:
     lines = [f"{report.passed} of {len(report.rows)} right  ({report.model})"]
     for group, (good, total) in report.groups().items():
         lines.append(f"  {group:<20}{good:>3}/{total}")
-    lines.append(f"  Without a model: {report.median(True):.0f} ms.  With one: {report.median(False) / 1000:.1f} s (typical, whole request)")
+    for name, x in report.levels().items():
+        lines.append(f"  {name:<16}{x['right']:>4}/{x['of']:<4} typical {x['median_ms']} ms, 9 in 10 under {x['p90_ms']} ms, slowest {x['slowest_ms']} ms")
     return "\n".join(lines)
