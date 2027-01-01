@@ -58,6 +58,11 @@ def bare(text: str) -> str:
     return re.sub(r"\s{2,}", " ", _FILLERS.sub("", text.strip())).strip(" ,")
 
 
+def asks(text: str) -> bool:
+    """Whether it is a question."""
+    return bool(_QUESTION.match(bare(text)))
+
+
 def trails_off(text: str) -> bool:
     """They stopped to think: "open the umm", "bhejo Ravi ko aur woh"."""
     return bool(text.strip()) and bool(_TRAILS.search(text.strip()))

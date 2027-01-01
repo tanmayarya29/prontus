@@ -58,6 +58,7 @@ def run(home: Path, language: str, silence: float, is_quick, names: list[str], s
     begins: list[float] = []  # when the words were known, and a model could begin
     ear.on_pause = lambda text: begins.append(time.monotonic()) if text else None
     ear._on.set()
+    ear._deaf = lambda: ""  # the sound is put in by hand, so no microphone can have gone quiet
     threading.Thread(target=ear._listen, daemon=True).start()
     with tempfile.TemporaryDirectory() as folder:
         for name, text, want in PHRASES:

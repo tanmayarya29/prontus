@@ -128,6 +128,12 @@ _DICTATION = re.compile(r"(?:^|(?:,|;|\band\b|\bthen\b)\s+(?:then\s+)?)(type|dic
 _CLICKS = {"button", "link", "tab", "checkbox", "menuitem", "radio", "popup", "row", "cell", "image"}
 
 
+# "type an apology to Ravi" asks for one to be written. The words themselves are not the apology.
+_TO_WRITE = re.compile(r"^an? (?:[\w'-]+ ){0,3}?(?:e-?mail|mail|apology|reply|letter|poem|story|essay|note|message|paragraph|caption|joke) (?:to (?!self\b|all\b)|about|saying|asking|telling)\b", re.I)
+# Something of theirs, or on this Mac: not a song to look up.
+_NOT_A_SONG = re.compile(r"(?:my|a|an)\b|the (?:recording|voice|memo|audio|file|game)\b", re.I)
+
+
 def clean(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip().strip(".!").strip()
     previous = None
@@ -239,6 +245,8 @@ class Reflex:
             if tail and (after := self.parse(_unmask(tail, quotes), snap, menu)) is None:
                 return None
             return [*steps, Step("type", text=_unquote(quotes[int(quoted[1])])), *after]
+        if _TO_WRITE.match(rest):
+            return None
         ends_in_key = re.compile(r"^(.+?)(?:,|\s)\s*(?:and then|then|and)?\s*(?:press|hit) ((?:the )?[\w +-]+?)\.?$", re.I | re.S)
         while tail := ends_in_key.match(rest):
             keys = parse_keys(tail[2])
@@ -284,6 +292,9 @@ class Reflex:
             return [Step("scroll", direction=m[1] or "down", amount=min(amount, 50))]
         if m := re.fullmatch(r"go to (?:the )?(top|bottom)(?: of (?:the |this )?page)?", low):
             return [Step("press", keys="cmd+up" if m[1] == "top" else "cmd+down")]
+
+        if low.startswith("play ") and match.norm(low[5:]) in self._apps:
+            return None  # "play chess" is the game on this Mac
 
         if search := self._search(text, low, browser, _here(snap) if not later else ""):
             return search
@@ -368,7 +379,7 @@ class Reflex:
         if m := re.fullmatch(rf"(?:search|look up|find|google)(?: for)? (.+) (?:on|in) ({engines})", text, re.I):
             return [Step("url", text=SEARCH[m[2].lower()] + quote_plus(_unquote(m[1])))]
         vague = r"\b(music|song|songs|video|this|that|it|next|previous|with|my playlist|one|first|second|third|last|another|other|else|something|anything|on (?!youtube)\w+)\b"
-        if (m := re.fullmatch(r"play (?!(?:(?:on|in|from) )?you ?tube$)(.+?)(?: (?:song|video))?(?: on youtube)?", text, re.I)) and not re.search(vague, m[1], re.I):
+        if (m := re.fullmatch(r"play (?!(?:(?:on|in|from) )?you ?tube$)(.+?)(?: (?:song|video))?(?: on youtube)?", text, re.I)) and not re.search(vague, m[1], re.I) and not _NOT_A_SONG.match(m[1]):
             return [Step("url", text=SEARCH["youtube"] + quote_plus(_unquote(m[1])))]
         if m := re.fullmatch(r"(?:play|put on|listen to) (?:me )?(?:some |a |an )?((?!(?:this|that|the|it|other|another|something|anything|different|first|second|last|next|previous|my|our|some|music|song|songs|video)\b)[\w' ]+? (?:music|songs?|playlist|mix|beats|video))(?: (?:on|from|in) youtube)?", low):
             return [Step("url", text=SEARCH["youtube"] + quote_plus(m[1]))]

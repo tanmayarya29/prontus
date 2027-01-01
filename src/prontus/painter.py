@@ -80,6 +80,10 @@ def svg_in(text: str) -> str:
     return found[0]
 
 
+class _Cancelled(Exception):
+    pass
+
+
 class Painter:
     """`minds` are asked in turn until one answers: each takes (instructions, content blocks) and returns text."""
 
@@ -87,12 +91,21 @@ class Painter:
         self._minds, self._render, self.tell = minds, render or artist.render, tell
         self.show: Callable[[str | None], None] = lambda svg: None  # the drawing so far, each time something was added; None when it is over
         self.by = self.instead = ""
+        self._cancels = 0
+
+    def cancel(self) -> None:
+        """Stop the picture being drawn now: hang up on whoever draws it and ask nobody else."""
+        self._cancels += 1
+        for mind in self._minds:
+            getattr(getattr(mind, "__self__", None), "cancel", lambda: None)()
 
     def _follow(self) -> Callable[[str], None]:
-        text, seen, told = "", 0, False
+        text, seen, told, began = "", 0, False, self._cancels
 
         def more(piece: str) -> None:
             nonlocal text, seen, told
+            if self._cancels != began:
+                raise _Cancelled
             text += piece
             if not told and ">" in piece and (own := instead_of(text)):
                 told = True  # said while it is being drawn, not only afterwards
@@ -104,8 +117,10 @@ class Painter:
         return more
 
     def _ask(self, blocks: list[dict], seen: bool = False) -> str:
-        why = ""
+        why, began = "", self._cancels
         for mind in self._minds:
+            if self._cancels != began:
+                break
             try:
                 text = mind(BRIEF, blocks, self._follow() if seen else lambda piece: None)
                 self.by = getattr(mind, "by", "") or self.by
@@ -117,11 +132,16 @@ class Painter:
     def draw(self, request: str, stopped: Callable[[], bool] = lambda: False) -> str:
         self.instead = ""
         self.tell("Drawing it")
-        began = time.monotonic()
-        svg = svg_in(self._ask([{"type": "text", "text": f"Request: {request}"}], seen=True))
+        began, cancels = time.monotonic(), self._cancels
+        try:
+            svg = svg_in(self._ask([{"type": "text", "text": f"Request: {request}"}], seen=True))
+        except ValueError:
+            if self._cancels != cancels:
+                return ""  # stopped: the engine sees that for itself and does nothing with it
+            raise
         self.instead = instead_of(svg)
         self.show(svg)
-        if stopped() or time.monotonic() - began > AGAIN:
+        if stopped() or self._cancels != cancels or time.monotonic() - began > AGAIN:
             return svg
         self.tell("Looking at it and making it better")
         try:

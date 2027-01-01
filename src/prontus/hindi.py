@@ -38,12 +38,14 @@ PLAY = rf"(?:chala(?:o|na|iye)|chala ?(?:do|de)|baja(?:o|na|iye)|baja ?(?:do|de)
 PLACES = "|".join(sorted({*SEARCH, "spotify"}, key=len, reverse=True))
 FILLER = {"zara", "jara", "please", "plz", "pls", "bhai", "bhaiya", "yaar", "yar", "jaldi", "thik", "theek", "accha", "acha", "achha", "ab", "haan", "han", "sun", "suno",
           "arre", "are", "oye", "se", "mujhe", "mereko", "mere", "liye", "ek", "baar", "phirse", "na"}
+NUMBERS = {"do": "2", "teen": "3", "chaar": "4", "char": "4", "paanch": "5", "panch": "5", "chhe": "6", "saat": "7", "aath": "8", "nau": "9",
+           "das": "10", "pandrah": "15", "bees": "20", "tees": "30"}
 # Common ways to type the same word.
 SPELL = {"kro": "karo", "kr": "kar", "krdo": "kardo", "krde": "karde", "krna": "karna", "karro": "karo", "karoo": "karo", "kardena": "kardena", "khlo": "kholo",
          "kholdo": "kholdo", "bnd": "band", "bandh": "band", "mt": "mat", "mut": "mat", "nhi": "nahi", "nahin": "nahi", "awaz": "awaaz", "aawaz": "awaaz", "aawaaz": "awaaz",
          "avaaz": "awaaz", "gana": "gaana", "gane": "gaane", "jyada": "zyada", "zyaada": "zyada", "jada": "zyada", "niche": "neeche", "nichey": "neeche", "uper": "upar", "oopar": "upar",
          "batado": "bata", "dikhado": "dikhado", "yt": "youtube", "wapis": "wapas", "vapas": "wapas", "ss": "screenshot", "screen-shot": "screenshot", "tej": "tez",
-         "dhima": "dheema", "dheemi": "dheema", "dheere": "dheema", "time": "time", "roshni": "brightness", "sound": "volume", "aawaj": "awaaz", "me": "mein", "mei": "mein", "pr": "par", "or": "or"}
+         "dhima": "dheema", "dheemi": "dheema", "thodi": "thoda", "thori": "thoda", "thora": "thoda", "dheere": "dheema", "time": "time", "roshni": "brightness", "sound": "volume", "aawaj": "awaaz", "me": "mein", "mei": "mein", "pr": "par", "or": "or"}
 # "mat kholo", "send mat karo": an order not to do something. It must never reach the parts that act without a model.
 NOT = re.compile(r"\b(?:mat|nahi)\b")
 VOL, SONG = r"(?:volume|awaaz)", r"(?:gaana|gaane|song|songs)"
@@ -60,7 +62,7 @@ FIXED = [(re.compile(p), e) for p, e in [
     (rf"(?:refresh|reload) {DO}", "refresh"), (rf"save {DO}", "save"), (rf"copy {DO}", "copy"), (rf"paste {DO}", "paste"),
     (rf"undo {DO}", "undo"), (rf"(?:sab|sab kuch|sabko) select {DO}", "select all"),
     (rf"(?:naya|nayi|ek naya|new) tab(?: {OPEN})?", "new tab"), (rf"(?:naya|nayi|nai|new) window(?: {OPEN})?", "new window"),
-    (rf"(?:yeh |ye )?(tab|window) (?:band|close) {DO}", "close {0}"), (rf"zoom (in|out)(?: {DO})?", "zoom {0}"),
+    (rf"(?:(?:yeh|ye|is|iss) )?(tab|window) (?:ko )?(?:band|close) {DO}", "close {0}"), (rf"zoom (in|out)(?: {DO})?", "zoom {0}"),
     (r"(?:enter|return) (?:dabao|daba ?do|maro)", "press enter"),
     (rf"(?:{VOL} )(?:ko )?(?:full|poora|pura)(?: {DO})?|full {VOL}(?: {DO})?", "volume 100"),
     (rf"(?:{VOL} )(?:ko )?(\d{{1,3}})(?: ?%| percent)?(?: (?:pe|par))?(?: {DO})?", "volume {0}"),
@@ -89,6 +91,7 @@ SHAPED = [(re.compile(p), e) for p, e in [
     (r"(?:aaj (?:ka )?|kal (?:ka )?)?(?:(.+?) (?:ka|mein|me) )?(?:mausam|weather)(?: aaj)?(?: (?:kaisa|kesa|kya))?(?: hai| rahega)?(?: batao| dikhao)?", "weather in {0}"),
     (rf"(\d{{1,3}}) (?:minute|min|minutes) (?:ka |ke liye )?(?:timer|alarm)(?: {PLAY}| {DO}| set {DO})?|(?:timer|alarm) (\d{{1,3}}) (?:minute|min|minutes) (?:ka )?(?:{PLAY}|{DO}|set {DO})|(?:timer|alarm) (?:{PLAY}|{DO}|set {DO}) (\d{{1,3}}) (?:minute|min|minutes)(?: ka| ke liye)?", "set a timer for {0} minutes"),
     (rf"(?:kal )?(?:subah |savere )(\d{{1,2}}) baje (?:ka )?(?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0} am"),
+    (rf"(?:kal )?raat (?:ko )?(12|0?[1-4]) baje (?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0} am"),
     (rf"(?:kal )?(?:shaam |sham |raat |dopahar )(?:ko )?(\d{{1,2}}) baje (?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0} pm"),
     (rf"(?:kal )?(\d{{1,2}}) baje (?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0}"),
     (r"(?:wifi|wi-fi) (?:band|off)(?: kar\w*| do)*", "turn off wifi"), (r"(?:wifi|wi-fi) (?:chalu|on)(?: kar\w*| do)*", "turn on wifi"),
@@ -171,15 +174,21 @@ def to_english(request: str, names: list[str] = ()) -> str | None:
         return None
     if NOT.search(_latin(request)):
         return None
-    said, latin = [], []
-    for token in request.replace("।", " ").split():
+    said, latin, where, tokens = [], [], [], request.replace("।", " ").split()
+    for at, token in enumerate(tokens):
         bare = token.strip(".,!?;")
         plain = WORDS.get(bare, bare)
         plain = SPELL.get(plain.lower(), plain)
         if plain.lower() in FILLER:
             continue
+        where.append(at)
         said.append(bare if token != bare and plain != bare else token.rstrip("।"))
         latin.append(plain if _DEVANAGARI.search(plain) else plain.lower())
+    if {"timer", "alarm"} & set(latin):
+        for i, w in enumerate(latin):
+            # "do" is two only before a unit: at the end of "laga do" it is the verb.
+            if w in NUMBERS and (w != "do" or latin[i + 1:i + 2] and latin[i + 1] in {"minute", "min", "minutes", "baje"}):
+                latin[i] = NUMBERS[w]  # only the reading: what is typed or sent stays as said
     whole = " ".join(latin)
     if NOT.search(whole):
         return None
@@ -188,13 +197,13 @@ def to_english(request: str, names: list[str] = ()) -> str | None:
     for size in range(len(cuts), -1, -1):
         for chosen in combinations(cuts, size):
             starts, ends = [0, *(b for _, b in chosen)], [*(a for a, _ in chosen), len(whole)]
-            pieces = [_one(whole, said, a, b, names) for a, b in zip(starts, ends, strict=True)]
+            pieces = [_one(whole, said, a, b, names, tokens, where) for a, b in zip(starts, ends, strict=True)]
             if all(pieces):
                 return ", then ".join(pieces)
     return None
 
 
-def _one(whole: str, said: list[str], start: int, end: int, names: list[str]) -> str | None:
+def _one(whole: str, said: list[str], start: int, end: int, names: list[str], tokens: list[str], where: list[int]) -> str | None:
     piece = whole[start:end]
     for pattern, english in FIXED:
         if m := pattern.fullmatch(piece):
@@ -215,7 +224,15 @@ def _one(whole: str, said: list[str], start: int, end: int, names: list[str]) ->
         for i in [g for g in range(1, len(m.groups()) + 1) if m.start(g) >= 0]:
             a, b = start + m.start(i), start + m.end(i)
             first = whole[:a].count(" ")
-            values.append((" ".join(said[first:first + whole[a:b].count(" ") + 1]), m[i]))
+            last = first + whole[a:b].count(" ")
+            # Words to be typed or sent are theirs, "mujhe" and "ek baar" included, though commands are read without them.
+            own = english.startswith(("type", "take a note", "remind")) or english.startswith("message") and i == 2
+            begin = where[first - 1] + 1 if own and first else where[first]
+            while begin < where[first] and tokens[begin].lower().strip(",") in {"please", "plz", "pls"}:
+                begin += 1
+            kept = tokens[begin:where[last] + 1]
+            plain_words = said[first:last + 1] if len(kept) == last - first + 1 else kept
+            values.append((" ".join(plain_words), m[i]))
         out = english
         for i, (original, plain) in enumerate(values):
             if f"{{{i}!}}" in out:
@@ -227,9 +244,13 @@ def _one(whole: str, said: list[str], start: int, end: int, names: list[str]) ->
                 if _HIDDEN.search(plain):
                     return None  # another command is hiding in the text
                 text = original.strip().strip("\"“”")
+                if english.startswith("set "):
+                    text = NUMBERS.get(text.lower(), text)
                 if len(m.groups()) == 1 and english.startswith("type"):
                     text = f"“{text}”"
                 out = out.replace(f"{{{i}}}", text)
+        if out.startswith("set an alarm") and piece.startswith("kal "):
+            out += " tomorrow"  # an alarm for "kal" is never for yesterday, and must not ring today
         return out
     return None
 
