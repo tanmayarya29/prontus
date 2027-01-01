@@ -81,7 +81,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb xfwm4 at-spi2-core dbus-x11 python3-gi gir1.2-gtk-3.0 zenity xclip \
+          sudo apt-get install -y xvfb xfwm4 mousepad gnome-calculator thunar libportaudio2 at-spi2-core dbus-x11 python3-gi gir1.2-gtk-3.0 zenity xclip \
             libegl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-shape0 libxcb-xinerama0 libnss3 libasound2t64
       - name: On that desktop
         if: runner.os == 'Linux'
@@ -113,3 +113,21 @@ jobs:
           ./site/get.ps1 -Uninstall
           if (Test-Path "$env:LOCALAPPDATA\Programs\prontus-source") { exit 1 }
           if (-not (Test-Path "$env:USERPROFILE\.prontus\config.toml")) { exit 1 }
+  # The Linux one line install, on a machine with nothing added, then removed again.
+  installer-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PRONTUS_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install twice, then remove and keep the settings
+        run: |
+          bash < site/get.sh
+          bash < site/get.sh
+          export PATH="$HOME/.local/bin:$PATH"
+          prontus --version
+          prontus test --quick
+          bash -s -- --uninstall < site/get.sh
+          test ! -e "$HOME/.local/share/prontus"
+          test -f "$HOME/.prontus/config.toml"

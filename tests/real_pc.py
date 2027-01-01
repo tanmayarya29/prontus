@@ -90,6 +90,66 @@ def the_window(backend, out: Path) -> None:
         target.kill()
 
 
+def opening(backend) -> None:
+    from prontus.types import Step
+
+    windows = sys.platform == "win32"
+    editor, other = ("Notepad", "Character Map") if windows else ("Mousepad", "Calculator")
+    engine = Engine(backend, confirm=lambda *a: False)
+    result = engine.run(f"open {editor} and type hello from prontus")
+    check(result.ok, f"opens {editor} and types in it: {result.message or 'done'}")
+    backend.perform(Step("type", text=" and pasted", keys="paste"), None)
+    typed = lambda: any("hello from prontus and pasted" in e.value for e in backend.snapshot().elements)  # noqa: E731
+    check(bool(wait(typed, 10)), "pasting adds to what was typed")
+    result = engine.run(f"open {other}")
+    now = backend.glance()
+    check(result.ok, f"knows {other!r} has arrived, as {now.app!r}: {result.message or 'done'}")
+    backend.perform(Step("system", text="folder downloads"), None)
+    check(bool(wait(lambda: backend.glance().app == "File Explorer", 20)), "opens a folder in the file manager")
+
+
+def taking_over(backend) -> None:
+    from prontus.pc import hotkeys
+
+    stopped = threading.Event()
+    takeover = hotkeys.Takeover(running=lambda: True, on_stop=stopped.set, keys={}, pause_on_mouse=False)
+    check(hotkeys.watch(takeover, backend), "starts listening")
+    time.sleep(2)  # the hook is set, and our own last input is past
+    for _ in range(2):
+        if sys.platform == "win32":
+            import ctypes
+
+            ctypes.windll.user32.keybd_event(0x1B, 0, 0, 0)  # unmarked, so it counts as the owner's
+            ctypes.windll.user32.keybd_event(0x1B, 0, 2, 0)
+        else:
+            from Xlib import XK, X, display
+            from Xlib.ext import xtest
+
+            owner = display.Display()
+            code = owner.keysym_to_keycode(XK.XK_Escape)
+            xtest.fake_input(owner, X.KeyPress, code)
+            xtest.fake_input(owner, X.KeyRelease, code)
+            owner.sync()
+        time.sleep(0.2)
+    check(stopped.wait(5), "Esc twice stops")
+
+
+def another_question(backend) -> None:
+    """A question from a second Prontus: it must be refused, and count as no when nobody answers."""
+    code = "from prontus.pc import dialog; dialog.SECONDS = 12; print(dialog.ask('Delete everything?'))"
+    asking = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE, text=True)
+
+    def refused() -> bool:
+        try:
+            backend.glance()
+        except Exception as e:
+            return "only you" in str(e)
+        return False
+
+    check(bool(wait(refused, 10)), "will not read or press another Prontus's question")
+    check(asking.communicate(timeout=30)[0].strip() == "False", "an unanswered question is a no")
+
+
 def the_app() -> None:
     from prontus.pc import hotkeys, pages
     from prontus.pc.runner import Runner
@@ -126,6 +186,9 @@ if __name__ == "__main__":
     backend = backends.make()
     check(len(backend.apps()) > 0, f"finds installed apps ({len(backend.apps())})")
     the_window(backend, WORK / "saved.txt")
+    opening(backend)
+    taking_over(backend)
+    another_question(backend)
     the_app()
     print("All real-desktop checks passed.")
     sys.stdout.flush()

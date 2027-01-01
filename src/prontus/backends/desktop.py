@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import subprocess
 import sys
 import time
@@ -22,6 +23,8 @@ from prontus.types import Element, Rect, Snapshot, Step
 MARK = 0x4A484154  # stamped on the input we make, so the owner's own can be told apart
 WALK_SECONDS, WALK_NODES = 0.9, 2500
 _HARMLESS = {".txt", ".md", ".csv", ".tsv", ".json", ".yaml", ".yml", ".toml", ".log"}
+_SHOWN_AS = (("terminal", "terminal"), ("powershell", "terminal"), ("command prompt", "terminal"), ("konsole", "terminal"),
+             ("files", "file explorer"), ("explorer", "file explorer"))
 PRESSABLE = {"button", "link", "checkbox", "popup", "menuitem", "menu", "radio", "tab"}
 BORROWS_LABEL = {"button", "link", "row", "cell", "radio", "tab", "popup", "checkbox"}
 
@@ -154,6 +157,7 @@ class Desktop:
         self.interrupted: Callable[[], bool] = lambda: False
         self._apps: dict[str, str] | None = None
         self.diary = _NoDiary()
+        self._before: object = None  # the window in front before an app was opened
 
     # ---- looking
 
@@ -163,6 +167,27 @@ class Desktop:
         return list(self._apps)
 
     def browser(self) -> str:
+        return ""
+
+    def shown_as(self, name: str) -> str:
+        """The name the app just opened goes by once it is in front: "Paint" runs as mspaint, "Calculator" as
+        gnome-calculator. The engine asks this so that it can tell that the app has arrived."""
+        want = name.lower()
+        words = set(re.findall(r"\w{3,}", want)) - {"microsoft", "google", "windows", "the", "app"}
+        alias = next((shown for part, shown in _SHOWN_AS if part in want), want)
+        before, self._before = self._before, None
+        end = time.monotonic() + 8
+        while time.monotonic() < end and not self.interrupted():
+            try:
+                view, front = self.glance(), self._front_id()
+            except ActionFailed:
+                view = front = None
+            if view is not None:
+                app = view.app.lower()
+                titled = words & set(re.findall(r"\w+", view.title.lower())) and front != before
+                if app in {want, alias} or any(w in app for w in words) or titled:
+                    return view.app
+            time.sleep(0.1)
         return ""
 
     def refresh(self, element: Element) -> Element | None:
@@ -212,6 +237,10 @@ class Desktop:
                 raise ActionFailed("Stopped")
             case "open":
                 self.apps()
+                try:
+                    self._before = self._front_id()
+                except ActionFailed:
+                    self._before = None
                 self._launch(step.text)
             case "url":
                 if not webbrowser.open(step.text):

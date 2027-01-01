@@ -17,7 +17,7 @@ from prontus.config import Config
 from prontus.engine import Engine
 from prontus.pc import OWN, atspi, dialog, hotkeys, keys, pages, secrets
 from prontus.pc.runner import Runner
-from prontus.planners.base import Ask, to_step
+from prontus.planners.base import Ask, for_system, to_step
 from prontus.reflex import Reflex
 from prontus.safety import FORBIDDEN_APPS, TERMINALS, Verdict, bold, ease, judge
 from prontus.types import Element, Snapshot, Step
@@ -420,3 +420,18 @@ def test_another_prontus_window_is_never_touched():
     pc._x.active = lambda: (9, 999, "Prontus" + OWN)
     with pytest.raises(ActionFailed, match="only you"):
         pc.snapshot()
+
+
+def test_an_app_is_known_to_have_arrived_under_another_name():
+    pc = Fake()
+    pc.glance = lambda: Snapshot("mspaint", "Untitled - Paint")
+    assert pc.shown_as("Paint") == "mspaint"
+    pc.glance = lambda: Snapshot("File Explorer", "Home")
+    assert pc.shown_as("Files") == "File Explorer"
+
+
+def test_the_model_is_told_it_is_on_a_pc():
+    said = for_system("You operate a Mac for its owner. in Finder,", "win32")
+    assert "Windows PC" in said and "in Finder," not in said and "never give run" in said
+    assert "never give run" not in for_system("x", "linux")
+    assert for_system("You operate a Mac", "darwin") == "You operate a Mac"

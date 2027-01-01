@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ctypes.util
 import json
 import os
 import platform
@@ -13,6 +14,17 @@ from functools import partial
 
 from prontus import __version__
 from prontus.pc import autostart, dialog, hotkeys
+
+# For the window (Qt) and the microphone (PortAudio): the library, and what Debian and Ubuntu call its package.
+_LIBRARIES = (
+    ("xcb-cursor", "libxcb-cursor0"),
+    ("EGL", "libegl1"),
+    ("xkbcommon-x11", "libxkbcommon-x11-0"),
+    ("xcb-icccm", "libxcb-icccm4"),
+    ("xcb-keysyms", "libxcb-keysyms1"),
+    ("nss3", "libnss3"),
+    ("portaudio", "libportaudio2"),
+)
 
 
 def _watch(engine, cfg, keys: dict | None = None) -> hotkeys.Takeover:
@@ -144,6 +156,9 @@ def doctor(args, cfg) -> int:
         wayland = os.environ.get("XDG_SESSION_TYPE") == "wayland"
         print(f"-    Session: {'Wayland (clicking by name only, no Esc or mouse stop)' if wayland else 'X11'}")
         line(bool(shutil.which("zenity")), "Question dialogs", "install zenity")
+        missing = [package for library, package in _LIBRARIES if not ctypes.util.find_library(library)]
+        fix = f"sudo apt install {' '.join(missing)} (names differ on other distributions)" if missing else ""
+        line(not missing, "System libraries", fix)
     report["voice"] = voice.installed(cfg.home, cfg.language)
     print(f"{'ok  ' if report['voice'] else '-   '} Voice{'' if report['voice'] else ': optional, run prontus voice-setup'}")
     if args.save:

@@ -30,13 +30,15 @@ the thinking. Google Play
 their own, so it would be installed directly as an APK. First version: a Kotlin backend with the same six methods, plain commands
 only, on a spare phone. Never in banking or payment apps.
 
-Checked January 2027, and worth checking again before starting:
-- From 2027, phones with Google's services block apps from developers who have not verified their identity, starting in a few
-  countries and widening. Registering as a developer, or installing with ADB or the "advanced flow", gets past it
+Read in January 2027, and worth checking again before starting:
+- Phones with Google's services are beginning to block apps from developers who have not verified their identity: in Brazil,
+  Indonesia, Singapore and Thailand already, and elsewhere during 2027. Registering, or installing with ADB or the "advanced
+  flow", gets past it
   ([report](https://www.heise.de/en/news/Starting-January-2027-Google-expands-Android-developer-verification-worldwide-11534186.html)).
 - Phones with Advanced Protection on block accessibility services in apps that are not accessibility tools. Prontus must not
   claim to be one ([report](https://www.heise.de/en/news/Android-17-Google-cracks-down-on-Accessibility-API-abuse-11210703.html)).
-- A directly installed app needs "Allow restricted settings" before its accessibility service can be switched on.
+- A directly installed app needs "Allow restricted settings" before its accessibility service can be switched on
+  ([Google's help](https://support.google.com/android/answer/12623953)).
 
 **iPhone, controlling the phone itself: not possible for any app outside Apple's own.** iOS keeps apps apart. What can be built is
 Siri and Shortcuts actions that send a request to the Mac, and actions in the few apps that offer them.

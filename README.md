@@ -140,8 +140,10 @@ irm https://tanmayarya29.github.io/prontus/get.ps1 | iex
 Linux uses the same line as the Mac. The same commands, models, safety rules and main window work. Keys are `Ctrl+Alt+Space` and
 `Ctrl+Alt+M`. It is tested on GitHub's Windows and Ubuntu machines only, so please [report what breaks](../../issues/new/choose).
 
-Not there yet: calendar and reminders, reading text inside pictures, drawing and the flying arrow, screen sharing, keys for cloud models
-from `prontus use`, and on Windows terminal commands. On Wayland it presses controls by name only, takes no pictures, and Esc does not
+Voice and local or cloud models have not been tried on Windows or Linux at all, and neither has a Wayland session. Not there yet:
+calendar and reminders, reading text inside pictures, drawing and the flying arrow, screen sharing, and on Windows terminal commands.
+A PC also asks before typing into the Start menu or a file manager's address bar, and files it writes get `.txt` added unless they are
+plain text, so that nothing it wrote can run on a double-click. On Wayland it presses controls by name only, takes no pictures, and Esc does not
 stop it (use the Stop button).
 
 ## Private by design

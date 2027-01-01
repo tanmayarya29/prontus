@@ -313,7 +313,8 @@ class WindowsBackend(Desktop):
         # Our own window is in front, or nothing is: take the first real window under it.
         hwnd = user32.GetTopWindow(None)
         while hwnd:
-            if user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd) and _pid_of(hwnd) != self._me and _title(hwnd):
+            seen = user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd) and _pid_of(hwnd) != self._me
+            if seen and _title(hwnd) and OWN not in _title(hwnd):
                 box = _box(hwnd)
                 style = user32.GetWindowLongW(hwnd, -20)
                 if box and box.w > 80 and box.h > 60 and not style & 0x80 and _class(hwnd) not in {"Progman", "Shell_TrayWnd"}:
