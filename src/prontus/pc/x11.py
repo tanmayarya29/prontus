@@ -19,6 +19,7 @@ class X11:
             raise ActionFailed("I cannot reach the X display") from e
         self.root = self.d.screen().root
         self.lock = threading.RLock()
+        self.acted_at = 0.0  # when we last sent input, so that it is not taken for the owner's
 
     # ---- looking
 
@@ -52,6 +53,7 @@ class X11:
         return 0, False
 
     def _fake(self, kind: int, detail: int = 0, **where) -> None:
+        self.acted_at = time.monotonic()
         xtest.fake_input(self.d, kind, detail, **where)
 
     def keys(self, mods: list[str], last: str) -> None:

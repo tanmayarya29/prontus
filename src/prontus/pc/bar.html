@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{policy}}">
+<style nonce="{{nonce}}">
+:root{--bg:rgba(247,247,249,.94);--ink:#18181b;--soft:#6b6b73;--line:rgba(0,0,0,.09);--accent:#0f9f8f}
+@media (prefers-color-scheme:dark){:root{--bg:rgba(30,30,33,.94);--ink:#f2f2f4;--soft:#a2a2ab;--line:rgba(255,255,255,.11);--accent:#2cc6b3}}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:transparent;color:var(--ink);font:13.5px/1.5 "Segoe UI",system-ui,Ubuntu,Cantarell,sans-serif;overflow:hidden}
+main{height:100%;display:flex;flex-direction:column;background:var(--bg);backdrop-filter:blur(30px) saturate(1.6);border:1px solid var(--line);border-radius:14px;overflow:hidden;animation:in .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){main{animation:none}.dot{animation:none!important}}
+form{display:flex;align-items:center;gap:10px;padding:10px 12px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--accent);flex:none;transition:background .2s}
+.working .dot,.thinking .dot{animation:beat 1s ease-in-out infinite}
+.stopped .dot{background:#d97706}
+@keyframes beat{50%{transform:scale(1.5);opacity:.5}}
+input{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:inherit;font-size:15px}
+button{display:grid;place-items:center;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--soft);cursor:pointer;flex:none}
+button:hover{background:var(--line);color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent)}
+button.on{color:var(--accent)}
+svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pywebview-drag-region{cursor:grab}
+#status{padding:0 14px 8px;color:var(--soft);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#reply{padding:10px 14px 14px;border-top:1px solid var(--line);overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;flex:1;user-select:text}
+#reply:empty{display:none}
+</style>
+</head>
+<body>
+<main id="m">
+<form id="f">
+<span class="dot pywebview-drag-region"></span>
+<input id="q" placeholder="Ask {{name}}" aria-label="Ask {{name}}" autocomplete="off" spellcheck="false">
+<button type="button" id="mic" title="Microphone" aria-label="Microphone"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<button type="button" id="stop" title="Stop" aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+<button type="button" id="win" title="Open window" aria-label="Open window"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16"/></svg></button>
+<button type="button" id="hide" title="Hide" aria-label="Hide"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</form>
+<div id="status">Ready</div>
+<div id="reply" aria-live="polite"></div>
+</main>
+<script nonce="{{nonce}}">
+const $ = (id) => document.getElementById(id);
+const call = (act, text = "") => window.pywebview && window.pywebview.api.bar(act, text);
+$("f").addEventListener("submit", (e) => { e.preventDefault(); const t = $("q").value.trim(); if (t) { call("ask", t); $("q").value = ""; } });
+for (const id of ["mic", "stop", "win", "hide"]) $(id).addEventListener("click", () => call(id));
+addEventListener("keydown", (e) => { if (e.key === "Escape") call("hide"); });
+function card(c) {
+  const lines = [c.title, c.sub];
+  for (const item of c.items || c.rows || []) lines.push(Array.isArray(item) ? item.join("   ") : typeof item === "string" ? item : Object.values(item).filter((v) => typeof v === "string").join("   "));
+  if (typeof c.text === "string") lines.push(c.text);
+  return lines.filter(Boolean).join("\n");
+}
+// Only ever set as text, so nothing an app or a model wrote can run here.
+window.fromApp = (json) => {
+  const d = JSON.parse(json);
+  if ("status" in d) $("status").textContent = d.status;
+  if ("mood" in d) $("m").className = d.mood;
+  if ("mic" in d) $("mic").classList.toggle("on", d.mic);
+  if ("reply" in d || d.card) $("reply").textContent = d.card ? card(d.card) : d.reply;
+  if (d.focus) $("q").focus();
+};
+</script>
+</body>
+</html>

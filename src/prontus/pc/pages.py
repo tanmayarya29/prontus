@@ -1,0 +1,40 @@
+"""The pages for the webview. The main window is the very page the Mac shows; only the way messages travel differs."""
+
+from __future__ import annotations
+
+import json
+import secrets
+from importlib.resources import files
+
+# The page posts to what WKWebView calls it. Here that is handed to pywebview, once pywebview is ready.
+_SHIM = """<script nonce="%s">
+window.webkit = {messageHandlers: {desk: {postMessage(text) {
+  const go = () => window.pywebview.api.desk(text);
+  window.pywebview && window.pywebview.api && window.pywebview.api.desk ? go() : addEventListener("pywebviewready", go, {once: true});
+}}}};
+</script>
+"""
+
+
+def _policy(nonce: str) -> str:
+    return f"default-src 'none'; img-src data:; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; form-action 'none'; base-uri 'none'"
+
+
+def window_page(name: str, logo: object) -> str:
+    own, nonce = files("prontus"), secrets.token_urlsafe(16)
+    html = (own.joinpath("window.html").read_text(encoding="utf-8").replace("{{policy}}", _policy(nonce)).replace("{{nonce}}", nonce)
+            .replace("{{logo}}", json.dumps(logo)).replace("{{name}}", name).replace("{{glass}}", "false"))
+    return html.replace("<script", _SHIM % nonce + "<script", 1)
+
+
+def bar_page(name: str) -> str:
+    nonce = secrets.token_urlsafe(16)
+    html = files("prontus").joinpath("pc/bar.html").read_text(encoding="utf-8")
+    safe = name.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;")
+    return html.replace("{{policy}}", _policy(nonce)).replace("{{nonce}}", nonce).replace("{{name}}", safe)
+
+
+def as_script(data: dict) -> str:
+    """As text inside a JSON string, so nothing in it can ever run as code."""
+    text = json.dumps(json.dumps(data, ensure_ascii=False)).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("<", "\\u003c")
+    return f"window.fromApp && window.fromApp({text})"

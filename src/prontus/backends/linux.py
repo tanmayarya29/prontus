@@ -86,6 +86,10 @@ class LinuxBackend(Desktop):
                 raise ActionFailed(str(e)) from e
         return self._bus
 
+    @property
+    def acted_at(self) -> float:
+        return getattr(self._x, "acted_at", 0.0)
+
     # ---- which window
 
     def _front(self) -> tuple[atspi.Node | None, str, str]:
