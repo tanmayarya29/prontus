@@ -128,7 +128,7 @@ _CLICKS = {"button", "link", "tab", "checkbox", "menuitem", "radio", "popup", "r
 
 
 # "type an apology to Ravi" asks for one to be written. The words themselves are not the apology.
-_TO_WRITE = re.compile(r"^an? (?:[\w'-]+ ){0,3}?(?:e-?mail|mail|apology|reply|letter|poem|story|essay|note|message|paragraph|caption|joke) (?:to|for|about|saying|asking|telling)\b", re.I)
+_TO_WRITE = re.compile(r"^an? (?:[\w'-]+ ){0,3}?(?:e-?mail|mail|apology|reply|letter|poem|story|essay|note|message|paragraph|caption|joke) (?:to (?!self\b|all\b)|about|saying|asking|telling)\b", re.I)
 # Something of theirs, or on this Mac: not a song to look up.
 _NOT_A_SONG = re.compile(r"(?:my|a|an)\b|the (?:recording|voice|memo|audio|file|game)\b", re.I)
 

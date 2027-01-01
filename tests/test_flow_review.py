@@ -115,7 +115,7 @@ def test_something_quick_said_aloud_beside_a_task(monkeypatch, held, words, show
     engine = SimpleNamespace(task="find me headphones", held=held, hold=holds.append, add=lambda w: later.append(w) or True,
                              aside=lambda w: "Volume down" if "volume" in w else "",
                              answers=SimpleNamespace(reply=lambda w: "It is 10:00" if "time" in w else ""))
-    me = SimpleNamespace(engine=engine, sharing=SimpleNamespace(live=False, took=lambda w: None), status=SimpleNamespace(setStringValue_=lambda t: None),
+    me = SimpleNamespace(engine=engine, _listener=SimpleNamespace(speaker=True), sharing=SimpleNamespace(live=False, took=lambda w: None), status=SimpleNamespace(setStringValue_=lambda t: None),
                          _show_heard=lambda t: None, _show_aside=answered.append, _jobs=SimpleNamespace(put=later.append),
                          _try_aside=lambda w: "Volume down" if "volume" in w else "")
     me._aside_said = lambda *a: bar.Bar._aside_said(me, *a)
@@ -159,3 +159,17 @@ def test_the_end_of_a_word_is_not_left_in_the_streaming_ear():
     live._stream = None
     live.finish()
     assert sum(fed) >= voice.RATE // 2
+
+
+@pytest.mark.parametrize("said, meant", [
+    ("likho alarm teen baje", "type “alarm teen baje”"),
+    ("ravi ko whatsapp pe message karo ki alarm teen baje ka hai", "message ravi on whatsapp saying alarm teen baje ka hai"),
+    ("note bana do please doodh lana", "take a note doodh lana"),
+])
+def test_number_words_to_be_sent_or_typed_stay_as_said(said, meant):
+    assert to_english(said, []) == meant
+
+
+@pytest.mark.parametrize("said", ["type a message for you is waiting", "type a note to self", "type a reply to all is not needed"])
+def test_literal_dictation_is_still_typed(said):
+    assert Reflex([]).parse(said, Snapshot(""))[0].kind == "type"

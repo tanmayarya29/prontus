@@ -188,7 +188,7 @@ def to_english(request: str, names: list[str] = ()) -> str | None:
         for i, w in enumerate(latin):
             # "do" is two only before a unit: at the end of "laga do" it is the verb.
             if w in NUMBERS and (w != "do" or latin[i + 1:i + 2] and latin[i + 1] in {"minute", "min", "minutes", "baje"}):
-                latin[i] = said[i] = NUMBERS[w]
+                latin[i] = NUMBERS[w]  # only the reading: what is typed or sent stays as said
     whole = " ".join(latin)
     if NOT.search(whole):
         return None
@@ -228,6 +228,8 @@ def _one(whole: str, said: list[str], start: int, end: int, names: list[str], to
             # Words to be typed or sent are theirs, "mujhe" and "ek baar" included, though commands are read without them.
             own = english.startswith(("type", "take a note", "remind")) or english.startswith("message") and i == 2
             begin = where[first - 1] + 1 if own and first else where[first]
+            while begin < where[first] and tokens[begin].lower().strip(",") in {"please", "plz", "pls"}:
+                begin += 1
             kept = tokens[begin:where[last] + 1]
             plain_words = said[first:last + 1] if len(kept) == last - first + 1 else kept
             values.append((" ".join(plain_words), m[i]))
@@ -242,6 +244,8 @@ def _one(whole: str, said: list[str], start: int, end: int, names: list[str], to
                 if _HIDDEN.search(plain):
                     return None  # another command is hiding in the text
                 text = original.strip().strip("\"“”")
+                if english.startswith("set "):
+                    text = NUMBERS.get(text.lower(), text)
                 if len(m.groups()) == 1 and english.startswith("type"):
                     text = f"“{text}”"
                 out = out.replace(f"{{{i}}}", text)

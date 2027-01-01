@@ -1861,8 +1861,8 @@ class Bar:
                     said = f"Got it: {words}"
                     self.engine.add(words)
             case _:
-                if turn is Turn.CHAT and not self.sharing.live and (reply := self.engine.aside(words) or asks(words) and self.engine.answers.reply(words)):
-                    return self._aside_said(text, reply)  # the volume, a timer, the time, a sum: nothing the task would notice
+                if turn is Turn.CHAT and not self.sharing.live and (reply := self._listener is not None and self._listener.speaker is True and self.engine.aside(words) or asks(words) and self.engine.answers.reply(words)):
+                    return self._aside_said(text, reply)  # a question, or their known voice asking for the volume or a timer
                 self.engine.hold(False)
                 return not self.sharing.live  # a question for the live model, or talk in the room
         self.engine.hold(False)
