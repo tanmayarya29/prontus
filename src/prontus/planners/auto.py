@@ -30,6 +30,7 @@ _HINDI_SCRIPT = re.compile(r"[\u0900-\u097f]")
 # Measured on a 16 GB Mac: reading a busy window took the local model 4 to 6 seconds, and Claude about 2.
 BUSY = 45
 PATIENCE = 0.9  # seconds a model gets to begin before another one is asked as well
+HARD = 4  # times longer on a hard request: the stronger one takes about 2.4 s to begin and is worth waiting for
 
 
 class Auto:
@@ -178,7 +179,8 @@ class Auto:
                 # The model on this Mac is only asked beside another one when there is power for it.
                 more = bool(waiting) and not (waiting[0] is self.quick and slow)
                 try:
-                    planner, item = box.get(timeout=PATIENCE if more and winner[0] is None else 120)
+                    patience = PATIENCE * HARD if going == {id(self.strong)} and self.hard(ask) else PATIENCE
+                    planner, item = box.get(timeout=patience if more and winner[0] is None else 120)
                 except queue.Empty:
                     if winner[0] is not None or not more:
                         raise PlannerError("No answer from any model. Is the internet working?") from None

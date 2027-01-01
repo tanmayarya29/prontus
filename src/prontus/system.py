@@ -95,7 +95,9 @@ def _later(said: str) -> str | None:
         now = time.localtime()
         choices = [hour % 12 + 12] if half == "pm" else [hour % 12] if half == "am" else [hour] if hour > 12 else [hour % 12, hour % 12 + 12]
         waits = [((h * 60 + minute) - (now.tm_hour * 60 + now.tm_min)) % 1440 * 60 - now.tm_sec for h in choices]
-        return check(f"timer {min(w if w > 0 else w + 86400 for w in waits)}")
+        if "tomorrow" in said:  # its time today must be over, or a timer would ring a day early
+            waits = [w for h, w in zip(choices, waits, strict=True) if h * 60 + minute <= now.tm_hour * 60 + now.tm_min]
+        return check(f"timer {min(w if w > 0 else w + 86400 for w in waits)}") if waits else None
     return None
 
 

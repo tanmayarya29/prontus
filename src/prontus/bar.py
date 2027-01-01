@@ -61,7 +61,7 @@ from prontus.reflex import SITES
 from prontus.safety import certain_loss
 from prontus.sharing import Sharing
 from prontus.told import searched, told
-from prontus.turn import Turn, bare, does, settled, sort, trails_off, worth_holding
+from prontus.turn import Turn, asks, bare, does, settled, sort, trails_off, worth_holding
 from prontus.types import Rect, Snapshot, Step
 from prontus.voice import going_on
 from prontus.whose import FORGET, LEARN, SENTENCES, Whose
@@ -1378,6 +1378,8 @@ class Bar:
                 box.put({"ok": False, "message": "Stopped."})
         was_running = self.engine.running
         self.engine.stop()
+        if self.engine.painter is not None:
+            self.engine.painter.cancel()
         if cancelled and not was_running and hasattr(self.engine, "note_cancel"):
             self.engine.note_cancel()
         self.sharing.hush()
@@ -1847,10 +1849,9 @@ class Bar:
                 return True
             case Turn.NEXT:
                 if done := self._try_aside(words):
-                    said = done
-                else:
-                    self._jobs.put((words, True, None))
-                    said = f"Next: {words}"
+                    return self._aside_said(text, done)
+                self._jobs.put((words, True, None))
+                said = f"Next: {words}"
             case Turn.CHAT if called:
                 if done := self._try_aside(words):
                     said = done
@@ -1860,6 +1861,8 @@ class Bar:
                     said = f"Got it: {words}"
                     self.engine.add(words)
             case _:
+                if turn is Turn.CHAT and not self.sharing.live and (reply := self.engine.aside(words) or asks(words) and self.engine.answers.reply(words)):
+                    return self._aside_said(text, reply)  # the volume, a timer, the time, a sum: nothing the task would notice
                 self.engine.hold(False)
                 return not self.sharing.live  # a question for the live model, or talk in the room
         self.engine.hold(False)
@@ -1867,6 +1870,13 @@ class Bar:
             self.sharing.took(words or self.engine.task)
             AppHelper.callAfter(self.status.setStringValue_, said)
             AppHelper.callAfter(self._show_heard, text)
+        return True
+
+    def _aside_said(self, heard: str, done: str) -> bool:
+        """Something quick, done beside the task. The task, and any pause they asked for, stay as they are."""
+        self.sharing.took(self.engine.task)
+        AppHelper.callAfter(self._show_aside, done)
+        AppHelper.callAfter(self._show_heard, heard)
         return True
 
     def _instead(self, words: str) -> None:

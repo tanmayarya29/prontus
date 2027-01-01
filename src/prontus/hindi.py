@@ -89,6 +89,7 @@ SHAPED = [(re.compile(p), e) for p, e in [
     (r"(?:aaj (?:ka )?|kal (?:ka )?)?(?:(.+?) (?:ka|mein|me) )?(?:mausam|weather)(?: aaj)?(?: (?:kaisa|kesa|kya))?(?: hai| rahega)?(?: batao| dikhao)?", "weather in {0}"),
     (rf"(\d{{1,3}}) (?:minute|min|minutes) (?:ka |ke liye )?(?:timer|alarm)(?: {PLAY}| {DO}| set {DO})?|(?:timer|alarm) (\d{{1,3}}) (?:minute|min|minutes) (?:ka )?(?:{PLAY}|{DO}|set {DO})|(?:timer|alarm) (?:{PLAY}|{DO}|set {DO}) (\d{{1,3}}) (?:minute|min|minutes)(?: ka| ke liye)?", "set a timer for {0} minutes"),
     (rf"(?:kal )?(?:subah |savere )(\d{{1,2}}) baje (?:ka )?(?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0} am"),
+    (rf"(?:kal )?raat (?:ko )?(12|0?[1-4]) baje (?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0} am"),
     (rf"(?:kal )?(?:shaam |sham |raat |dopahar )(?:ko )?(\d{{1,2}}) baje (?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0} pm"),
     (rf"(?:kal )?(\d{{1,2}}) baje (?:ka )?alarm(?: {PLAY}| set {DO}| {DO})?", "set an alarm for {0}"),
     (r"(?:wifi|wi-fi) (?:band|off)(?: kar\w*| do)*", "turn off wifi"), (r"(?:wifi|wi-fi) (?:chalu|on)(?: kar\w*| do)*", "turn on wifi"),
@@ -230,6 +231,8 @@ def _one(whole: str, said: list[str], start: int, end: int, names: list[str]) ->
                 if len(m.groups()) == 1 and english.startswith("type"):
                     text = f"“{text}”"
                 out = out.replace(f"{{{i}}}", text)
+        if out.startswith("set an alarm") and piece.startswith("kal "):
+            out += " tomorrow"  # an alarm for "kal" is never for yesterday, and must not ring today
         return out
     return None
 
