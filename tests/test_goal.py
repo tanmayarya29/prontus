@@ -258,9 +258,9 @@ def test_goal_ledger_tracks_trail_observations_dead_actions_and_redacts_secrets(
     loaded = Goals()
     loaded.back(path)
     assert loaded.now is not None
-    assert loaded.now.trail == ["Chrome: Search", "Safari: Flights"]
-    assert loaded.now.dead == ["Click “Next”"]
-    assert "hunter2" not in loaded.now.notes[0]
+    # Window titles, what was on the screen and what was tried stay in memory: none of it is written down.
+    assert "Flights" not in raw and "invalid date" not in raw and "Next" not in raw
+    assert loaded.now.trail == [] and loaded.now.notes == [] and loaded.now.dead == []
 
     # Backward compatibility with old saved goal files missing new fields.
     import json

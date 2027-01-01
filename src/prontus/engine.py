@@ -171,6 +171,7 @@ class Engine:
         self._agreed: set[tuple] = set()
         self._asking, self._asked_at, self._planning = False, 0.0, False
         self._lesson = False  # teaching: the owner is meant to use the mouse
+        self._private = False
         self._hearing, self._rest, self._whole = False, "", ""  # still being said; what came after; and all of it together
         self._eyes: Watcher | None = None  # looks at the window all the time while a task runs
         self._ahead: Ahead | None = None  # what was read and thought while they were still speaking
@@ -244,7 +245,9 @@ class Engine:
         if self._rest and not self._hearing:
             request, self._rest = f"{request} {self._rest}", ""  # they had finished before it began
         self._whole = asked = request
+        self._private = False
         result = self._answer(request, use_planner, trusted)
+        result.private = result.private or self._private
         if trusted:
             self.history.add(self._whole or asked, result, self.by if result.model_calls else "", self._app or "")
         return result
@@ -656,6 +659,7 @@ class Engine:
                     return Result(False, "answer", "Offline mode is on, so I cannot open online search or translation.")
                 if not hit.steps:
                     return Result(True, hit.tier, hit.message)
+                self._private = True  # the steps carry the selected text, which is never written down
                 done_sel: list[Step] = []
                 self._carry_out(iter(hit.steps), None, f"{request} {plain}", False, done_sel, glance=glance)
                 return Result(True, hit.tier, hit.message, done_sel)
@@ -1396,12 +1400,13 @@ class Engine:
                 if self._rest and self._planning:
                     raise _Added
             self._wipes = from_model and safety.wipes(step, self._all_selected, request, view)
-            if step.kind == "url" and not step.keys and (previous is None or previous.kind != "open"):
-                active = self.contexts.active
-                active_url = active.url if active and active.site else ""
-                if should_use_same_tab(request, view.app, view.title, step.text, active_url):
+            if step.kind == "url":  # which tab is decided here and now, never by a saved plan or a model
+                step = step.with_(keys="")
+                if (previous is None or previous.kind != "open") and should_use_same_tab(request, view.app, view.title, step.text):
                     step = step.with_(keys="same_tab")
             step, element, view = self._gate(step, element, view, request, from_model)
+            if step.keys == "same_tab" and step.kind == "url" and self.backend.glance().app.lower() not in BROWSERS:
+                step = step.with_(keys="")  # something else came to the front while the owner was asked
             self.emit("step", (self.goals.now.progress() if self._planning and self.goals.now else "") + step.describe())
             self.on_target(step, _place(step, element, view, getattr(self.backend, "icon", lambda name: None)))
             if self.pace and done and step.kind not in {"point", "draw", "run"}:

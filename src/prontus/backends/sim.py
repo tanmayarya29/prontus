@@ -6,6 +6,7 @@ import time
 from collections.abc import Callable
 
 from prontus.backends.base import ActionFailed
+from prontus.reflex import BROWSERS
 from prontus.types import Element, Rect, Snapshot, Step
 
 
@@ -90,10 +91,13 @@ class SimBackend:
                 fields = [c[1] for c in self.front.controls if c[0] == "field"]
                 if step.keys == "tab" and self.focus in fields:
                     self.focus = fields[(fields.index(self.focus) + 1) % len(fields)]
-                if step.kind == "url" and "Safari" in self._apps:
+                same = step.kind == "url" and step.keys == "same_tab" and self.front.name.lower() in BROWSERS
+                if step.kind == "url" and not same and "Safari" in self._apps:
                     self.front = self._apps["Safari"]
-                if step.kind == "url" and step.keys == "same_tab":
+                if same:
                     self.log.append(f"url same_tab {step.text}")
+                elif step.kind == "url":
+                    self.log.append(f"url {step.text}")
                 else:
                     self.log.append(f"{step.kind} {step.keys or step.text or step.direction}")
             case "draw":

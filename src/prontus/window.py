@@ -80,8 +80,6 @@ class Window:
         self._win.setTitleVisibility_(1)
         self._win.setTitlebarAppearsTransparent_(True)
         self._win.setMinSize_(NSMakeSize(640, 460))
-        self._win.setDelegate_(self._bridge)
-        self._win.setFrameAutosaveName_("main")
         # The page is see-through, and behind it is the same blurred glass as in Apple's own apps.
         glass = NSVisualEffectView.alloc().initWithFrame_(NSMakeRect(0, 0, 840, 600))
         glass.setMaterial_(7)  # sidebar
@@ -93,6 +91,9 @@ class Window:
         self._web.setAutoresizingMask_(18)
         self._web.setValue_forKey_(False, "drawsBackground")
         glass.addSubview_(self._web)
+        # Only now: restoring the saved frame resizes the window at once, and fit() needs the page to be there.
+        self._win.setDelegate_(self._bridge)
+        self._win.setFrameAutosaveName_("main")
         self._win.center()
         self.fit()
         self._web.loadHTMLString_baseURL_(page(name), None)

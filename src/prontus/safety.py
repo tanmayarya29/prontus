@@ -112,6 +112,15 @@ def _judge_typing(step: Step, snap: Snapshot, app: str, from_model: bool) -> Dec
     return ALLOW
 
 
+_RECIPIENT = re.compile(r"^\s*to\b|\brecipient|\bsearch", re.I)
+
+
+def _picking(app: str, focus: Element | None) -> bool:
+    """Whether return still only chooses a person. In Messages, if the new-message view was slow to open, the name is sitting in
+    the box of the chat that was open and return would send it. It has no quick switcher, so there the To field must be seen."""
+    return app != "messages" or bool(focus and focus.role == "field" and _RECIPIENT.search(focus.label))
+
+
 def _judge_keys(step: Step, snap: Snapshot, app: str, said: str, from_model: bool) -> Decision:
     *mods, last = step.keys.split("+") if not step.keys.endswith("++") else ["cmd", "="]
     held, focus = set(mods), snap.focused
@@ -131,7 +140,7 @@ def _judge_keys(step: Step, snap: Snapshot, app: str, said: str, from_model: boo
         if not held and focus is not None and focus.role == "field" and _SEARCH.search(focus.label) and not snap.dialog and not _ADDRESS.match(focus.value):
             return ALLOW  # return in a search field searches, also in Mail and WhatsApp
         if held & {"cmd", "ctrl"} or _messaging(snap):
-            if step.label == PICK and not from_model:  # a skill choosing a person in a list, not sending
+            if step.label == PICK and not from_model and _picking(app, focus):  # a skill choosing a person in a list, not sending
                 return ALLOW
             text = focus.value if focus else ""
             return Decision(Verdict.CONFIRM, f"return can send this: {show(text)}" if text else "return can send the message")

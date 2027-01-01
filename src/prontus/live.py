@@ -47,6 +47,8 @@ QUIET = 240.0    # seconds without a word from the owner, and it ends
 AGAIN = 12.0     # the same picture is sent again after this long, so that it stays in the model's window
 NOTICE = ("While you share, your voice and the front window, or the whole screen if you ask for that or no window is open, go to Google's Gemini. On its free plan Google may use them "
           "to improve its products. It then stays on whenever I run, until you say “stop sharing”. Password apps are never shown. Shall I start?")
+NOTICE_AWAY = ("While you share, what you say or type to me and the front window, or the whole screen, go to {where}, which is not on this Mac. "
+               "It then stays on whenever I run, until you say “stop sharing”. Password apps are never shown. Shall I start?")
 
 RULES = """You are {name}, the assistant on this Mac, talking with its owner, who shares their screen with you. You see the front window about once a second.
 - Answer in the language of their last words: English to English, Hinglish to Hinglish, Hindi to Hindi. Sound like a friend who is good at this. One or two short sentences, then let them go on.

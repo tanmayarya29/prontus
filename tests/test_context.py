@@ -25,7 +25,7 @@ def test_site_family_and_same_tab_detection():
     assert should_use_same_tab("open github", "Google Chrome", "YouTube", "https://github.com") is False
 
     # Manual tab switch reflected in title beats stale current_url.
-    assert same_site_tab("Google Chrome", "GitHub - Issues", "https://studio.youtube.com", "https://www.youtube.com") is False
+    assert same_site_tab("Google Chrome", "GitHub - Issues", "https://studio.youtube.com") is False
 
 
 def test_context_graph_branches_switches_and_shares_on_cross_ref():

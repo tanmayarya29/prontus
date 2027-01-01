@@ -29,6 +29,7 @@ from prontus import artist, eyes
 from prontus.backends.base import ActionFailed
 from prontus.personal import Diary
 from prontus.power import on_battery
+from prontus.reflex import BROWSERS
 from prontus.safety import DRAWN, FORBIDDEN_APPS
 from prontus.sight import HIGH, WIDE, WIDEST, Frame, View, Watcher
 from prontus.system import FOLDERS, PAGES, SERIOUS
@@ -355,6 +356,13 @@ class MacBackend:
             if _get(item, "AXSelected"):
                 return self._menu_items(item, 80, time.monotonic() + 0.2)
         return []
+
+    def _in_browser(self) -> bool:
+        return self.glance().app.lower() in BROWSERS
+
+    def _still_in_browser(self) -> None:
+        if not self._in_browser():
+            raise ActionFailed("The window changed, so I did not type the address there")
 
     def glance(self) -> Snapshot:
         pid, app = self._front()
@@ -752,10 +760,12 @@ class MacBackend:
             case "open":
                 path = self._paths.get(step.text)
                 self._open([str(path)] if path else ["-a", step.text], step.text)
-            case "url" if step.keys == "same_tab":
+            case "url" if step.keys == "same_tab" and self._in_browser():
                 self._press("cmd+l")
                 time.sleep(0.05)
+                self._still_in_browser()
                 self._paste(step.text)
+                self._still_in_browser()
                 self._press("return")
             case "url":
                 self._open([step.text], step.text)

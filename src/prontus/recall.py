@@ -70,7 +70,7 @@ class Recall:
             return False
         # A plan that starts by opening something works from any app.
         scope = "*" if steps[0].kind in {"open", "url"} else app
-        body = json.dumps([asdict(s.with_(id=None)) for s in steps])
+        body = json.dumps([asdict(s.with_(id=None, keys="") if s.kind == "url" else s.with_(id=None)) for s in steps])
         with self._lock:
             self._db.execute("insert or replace into plans (request, app, steps, saved) values (?,?,?,?)",
                              (self._key(request), scope, body, time.time()))

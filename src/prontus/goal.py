@@ -171,7 +171,8 @@ class Goals:
         self.path: Path | None = None  # where an unfinished goal is kept, so that a restart does not lose it
 
     def keep(self) -> None:
-        """What was asked, how far it got and what was noted, on this Mac only and readable by the owner alone."""
+        """What was asked and how far it got, on this Mac only and readable by the owner alone. Window titles and what was
+        on the screen (trail, notes, dead) stay in memory."""
         if self.path is None or self.now is None:
             return
         g = self.now
@@ -186,9 +187,6 @@ class Goals:
                 "did": [_clean_note(d, 140) for d in g.did[-_MAX_DID:]],
                 "parts": [_clean_note(p, 100) for p in g.parts[:12]],
                 "kept": [_clean_note(k, 300) for k in g.kept[-8:]],
-                "trail": [_clean_note(t, 80) for t in g.trail[-_MAX_TRAIL:]],
-                "notes": [_clean_note(n, 160) for n in g.notes[-_MAX_NOTES:]],
-                "dead": [_clean_note(d, 120) for d in g.dead[-_MAX_DEAD:]],
                 "reply": _clean_note(g.reply, 400),
                 "part": g.at,
             }
@@ -215,9 +213,6 @@ class Goals:
                     did=list(d.get("did", ())),
                     parts=list(d.get("parts", ())),
                     kept=list(d.get("kept", ())),
-                    trail=list(d.get("trail", ())),
-                    notes=list(d.get("notes", ())),
-                    dead=list(d.get("dead", ())),
                     reply=str(d.get("reply") or "") or "I was in the middle of this.",
                 )
                 self.now.at, self.now.when = int(d.get("part", 0)), time.monotonic()

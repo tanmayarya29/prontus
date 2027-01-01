@@ -34,7 +34,7 @@ class History:
             return
         reply = "[redacted]" if result.message and _PRIVATE.search(result.message) else result.message[:500]
         row = {"at": int(time.time()), "said": said[:500], "ok": result.ok, "reply": reply, "tier": result.tier, "by": by, "app": app,
-               "ms": round(result.ms_total), "steps": [s.describe()[:120] for s in result.steps[:20]]}
+               "ms": round(result.ms_total), "steps": [s.kind if result.private else s.describe()[:120] for s in result.steps[:20]]}
         with self._lock:
             self.rows = [*self.rows, row][-MOST:]
             if not self.path:

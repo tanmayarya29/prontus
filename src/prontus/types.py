@@ -140,3 +140,4 @@ class Result:
     ms_total: float = 0.0
     model_calls: int = 0
     card: dict | None = None  # the answer laid out, see cards.py
+    private: bool = False     # the steps hold text from the screen, so only their kind is written down

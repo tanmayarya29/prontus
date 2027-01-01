@@ -94,6 +94,7 @@ class Sharing:
         self._provider = ""
         self._opened = False  # the microphone was off before
         self._quietly = False  # it began by itself, so nobody needs to be told
+        self._screen_only = False
         self._failed = 0
         self._mine = False    # the end was wanted
         self._whole = False   # the whole screen rather than the window in front
@@ -255,17 +256,20 @@ class Sharing:
     def _hold(self, on: bool) -> None:
         """They said stop, so it stays off, also after a new start, until they ask for it again."""
         said = self._said()
-        if said.get("agreed"):
+        if on or said.get("held"):
             self._write_said({**said, "held": on})
 
     def keep(self) -> None:
         """Always on: begins again by itself after a start, an unlocking or a lost line, unless they stopped it."""
         if not self.bar.cfg.live_always or self.on:
             return
-        said = self._said()
-        if not said.get("agreed") or said.get("held"):
+        if self._screen_only:  # what comes back by itself is what was lost: no microphone it did not have
+            self.watch_screen()
             return
+        said = self._said()
         provider = self._choose_provider()
+        if not self._said_yes(said, provider) or said.get("held"):
+            return
         if provider == "gemini" and self.bar.cfg.offline:
             return
         if can_see_screen() and not locked():
@@ -289,6 +293,7 @@ class Sharing:
             gen = self._gen
             self._starting = True
             self._mine = False
+            self._screen_only = False
         if self.bar._listener is not None and not self.asking:
             print("Asked to share the screen.", flush=True)
         threading.Thread(target=self._begin, args=(gen,), daemon=True, name="share").start()
@@ -348,20 +353,45 @@ class Sharing:
             return "offline = true refuses a non-local Ollama endpoint"
         return ""
 
-    def _agreed(self, provider: str = "gemini") -> bool:
-        """Asked once for Gemini cloud sharing. Local Ollama keeps everything on this Mac."""
+    def _said_yes(self, said: dict, provider: str) -> bool:
+        """Whether there is any yes that would let it begin by itself. A yes for this Mac never counts for the cloud."""
+        return bool(said.get("agreed") or provider == "ollama" and (said.get("local") or said.get("away")))
+
+    def _away(self, model: str) -> str:
+        """Where an Ollama session sends the screen, when that is not this Mac."""
+        if model.endswith(("-cloud", ":cloud")):
+            return f"Ollama's cloud ({model})"
+        endpoint = self._ollama_endpoint()
+        return "" if models.is_loopback(endpoint) else endpoint
+
+    def _agreed(self, provider: str = "gemini", model: str = "") -> bool:
+        """Asked once for Gemini, and once for an Ollama that is somewhere else. Starting it on this Mac is yes enough."""
+        said = self._said()
         if provider == "ollama":
-            return True
-        if self._said().get("agreed"):
-            return True
+            away = self._away(model)
+            if not away:
+                if self._quietly:
+                    return self._said_yes(said, provider)
+                if not said.get("local"):
+                    self._write_said({**said, "local": time.strftime("%Y-%m-%d")})
+                return True
+            key, value, notice = "away", away, live.NOTICE_AWAY.format(where=away)
+            if said.get(key) == value:
+                return True
+        else:
+            key, value, notice = "agreed", time.strftime("%Y-%m-%d"), live.NOTICE
+            if said.get(key):
+                return True
+        if self._quietly:
+            return False  # a question nobody asked for is not put up by a start that happened by itself
         self.asking = True
         try:
-            answer = self.bar._ask_words(live.NOTICE, ["Share", "Not now"], 180)
+            answer = self.bar._ask_words(notice, ["Share", "Not now"], 180)
         finally:
             self.asking = False
         if (answer or "").strip().lower() != "share":
             return False
-        self._write_said({"agreed": time.strftime("%Y-%m-%d")})
+        self._write_said({**self._said(), key: value})
         return True
 
     def watch_screen(self) -> None:
@@ -372,7 +402,9 @@ class Sharing:
         if said.get("held"):
             return
         provider = self._choose_provider()
-        if provider == "gemini" and (self.bar.cfg.offline or not said.get("agreed") or not models.read_key("gemini")):
+        if not self._said_yes(said, provider):
+            return
+        if provider == "gemini" and (self.bar.cfg.offline or not models.read_key("gemini")):
             return
         self._quietly = True
         self._whole = self.bar.cfg.live_view == "screen"
@@ -383,6 +415,7 @@ class Sharing:
             gen = self._gen
             self._starting = True
             self._mine = False
+            self._screen_only = True
         threading.Thread(target=self._begin, args=(gen, True), daemon=True, name="share-screen").start()
 
     def _begin(self, gen: int, screen_only: bool = False) -> None:
@@ -404,8 +437,16 @@ class Sharing:
                     self._tell("Sharing needs a free Gemini key. Add it under Models, or switch live_provider to ollama", True)
                     AppHelper.callAfter(self.bar.open_window, "models")
                     return
-            if not self._agreed(provider):
-                self._tell("Not shared. Say “share my screen” whenever you like", True)
+            model_tag, sees = "", False
+            if provider == "ollama":
+                model_tag, sees = models.pick_live_ollama(  # first, because where it runs decides what has to be asked
+                    self._ollama_endpoint(),
+                    getattr(self.bar.cfg, "live_ollama_model", ""),
+                    self.bar.cfg.model_name if self.bar.cfg.planner == "ollama" else "",
+                )
+            if not self._agreed(provider, model_tag):
+                if not self._quietly:
+                    self._tell("Not shared. Say “share my screen” whenever you like", True)
                 return
             if not self._is_active(gen):
                 return
@@ -427,11 +468,6 @@ class Sharing:
 
             if provider == "ollama":
                 ollama_endpoint = self._ollama_endpoint()
-                model_tag, sees = models.pick_live_ollama(
-                    ollama_endpoint,
-                    getattr(self.bar.cfg, "live_ollama_model", ""),
-                    self.bar.cfg.model_name if self.bar.cfg.planner == "ollama" else "",
-                )
                 speaker = _LocalVoice(self._is_speaking_local, self._hush_local) if self.bar._speak else None
                 session = live.OllamaLive(
                     model_tag,

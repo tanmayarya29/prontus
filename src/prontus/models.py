@@ -204,7 +204,7 @@ def pick_live_ollama(endpoint: str = "http://127.0.0.1:11434", preferred: str = 
     if here:
         chosen = here[0]
         return chosen, can_see(chosen)
-    chosen = fallback or "qwen3.5:4b-mlx"
+    chosen = fallback if fallback and not fallback.endswith(("-cloud", ":cloud")) else "qwen3.5:4b-mlx"
     return chosen, can_see(chosen)
 
 

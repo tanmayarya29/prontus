@@ -63,7 +63,7 @@ _TITLE_FAMILIES: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 _NEW_TAB = re.compile(r"\b(?:new tab|another tab|separate tab|naye tab|new window)\b", re.I)
-_SAME_TAB = re.compile(r"\b(?:same tab|this tab|here|in place|isi tab|yahan)\b", re.I)
+_SAME_TAB = re.compile(r"\b(?:same tab|this tab|current tab|isi tab)\b", re.I)
 _CROSS_REF = re.compile(
     r"\b(?:that|those|earlier|previous|other tab|other app|paste (?:it|that)|send (?:it|that)|"
     r"from (?:youtube|github|gmail|slack|notes|cursor|chrome|safari|before)|wahi|pehle)\b",
@@ -93,14 +93,14 @@ def site_family(text: str) -> str:
     return ""
 
 
-def same_site_tab(app: str, title: str, target_url: str, current_url: str = "") -> bool:
+def same_site_tab(app: str, title: str, target_url: str) -> bool:
     """True when `target_url` belongs to the same site family already open in the front browser tab."""
     if app.lower() not in BROWSERS:
         return False
     target = site_family(target_url)
     if not target:
         return False
-    current = site_family(title) or site_family(current_url)
+    current = site_family(title)  # only what the tab shows now: a remembered address may be long gone
     return bool(current and current == target)
 
 
@@ -116,13 +116,13 @@ def asks_open_tasks(request: str) -> bool:
     return bool(_TASKS_Q.fullmatch(request.strip(" .!?।")))
 
 
-def should_use_same_tab(request: str, app: str, title: str, target_url: str, current_url: str = "") -> bool:
+def should_use_same_tab(request: str, app: str, title: str, target_url: str) -> bool:
     """Decide whether a URL step should reuse the active browser tab instead of opening a new tab."""
     if app.lower() not in BROWSERS or wants_new_tab(request):
         return False
     if wants_same_tab(request):
         return True
-    return same_site_tab(app, title, target_url, current_url)
+    return same_site_tab(app, title, target_url)
 
 
 @dataclass
@@ -204,8 +204,7 @@ class ContextGraph:
         """Classify request into 'same_tab', 'continue', 'switch', or 'branch' and update active node."""
         prev = self.active
         key, fam = self._key_for(app, title, target_url)
-        prev_url = prev.url if prev and prev.id == key else ""
-        if key in self.branches and target_url and app.lower() in BROWSERS and same_site_tab(app, title, target_url, prev_url):
+        if key in self.branches and target_url and app.lower() in BROWSERS and same_site_tab(app, title, target_url):
             mode = "same_tab"
         elif key == self.active_id and key in self.branches:
             mode = "continue"
