@@ -1,6 +1,6 @@
 # Security
 
-Prontus can click, type and run commands on your Mac. If you find a way to make it do something its owner did not agree to, please report it
+Prontus can click, type and run commands on your computer. If you find a way to make it do something its owner did not agree to, please report it
 privately: **Security > Report a vulnerability** on this repository. Please do not open a public issue.
 
 Most useful: text on a page, in a mail or in a file that gets it to act; a step that sends, deletes, pays or runs something without a

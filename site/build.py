@@ -61,7 +61,7 @@ COMPARE = [
     ("Hindi and Hinglish", "Built for it", "Not tested by us", "Not tested by us"),
     ("Long visual jobs", "Weak", "Strong", "You direct each step"),
     ("Code you can read", "Yes, Apache-2.0", "No", "No"),
-    ("Systems", "macOS on Apple Silicon", "macOS, Windows", "macOS"),
+    ("Systems", "macOS on Apple Silicon. Windows and Linux are new", "macOS, Windows", "macOS"),
 ]
 
 
@@ -125,15 +125,15 @@ def build() -> None:
 
     cards = "".join(f'<div class="card">{icon(p)}<h3>{t}</h3><p>{d}</p></div>' for p, t, d in FEATURES)
     say = "".join(f"<li><q>{words}</q><span>{does}</span></li>" for words, does in SAY)
-    page("index.html", "Prontus: open source, offline voice control for Mac",
-         "A free, open source voice and text assistant for Mac. English, Hindi and Hinglish offline, more languages with Gemini Live. A Skydive alternative.",
+    page("index.html", "Prontus: open source voice control for Mac, Windows and Linux",
+         "A free, open source voice and text assistant for Mac, now also on Windows and Linux. English, Hindi and Hinglish. A Skydive alternative.",
          f"""<div class="hero"><h1><span class="kicker">Offline voice control for Mac</span> Say it, and your Mac does it.</h1>
 <p class="lead">A free voice assistant for your Mac. It opens, types, searches and clicks for you, and works offline in
 English, Hindi and Hinglish. Share your screen to talk in more languages through Google's Gemini Live.</p>
 <pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
-<p class="note">Paste into Terminal on your Mac. It asks before a large download.</p>
+<p class="note">Paste into Terminal on your Mac. It asks before a large download. <a href="download.html#windows">New: Windows and Linux</a>.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="#see">See it work</a></p>
-<ul class="facts"><li>No subscription</li><li>Everyday commands stay on your Mac</li><li>Asks before risky steps</li><li>Apple Silicon</li></ul></div>
+<ul class="facts"><li>No subscription</li><li>Everyday commands stay on your Mac</li><li>Asks before risky steps</li><li>Mac, Windows, Linux</li></ul></div>
 <picture><source media="(prefers-color-scheme:dark)" srcset="shots/window-home-dark.png">
 <img class="shot" src="shots/window-home.png" width="1600" height="1161" alt="The Prontus main window with a request box, suggestions and recent requests in English and Hinglish"></picture>
 <h2>Just say it</h2><ul class="say">{say}</ul>
@@ -150,27 +150,34 @@ English, Hindi and Hinglish. Share your screen to talk in more languages through
 <p class="note">Skydive's price and features as published on 19 December 2026; check them before you decide. Prontus and Skydive have not been
 run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names belong to their owners, who are not connected with Prontus.</p>
 <h2>Pick the right one</h2><ul><li><b>Prontus</b> for quick everyday commands, privacy, Hindi or Hinglish, and no subscription.</li>
-<li><b>Skydive</b> for long jobs in visual apps, or if you use Windows.</li>
+<li><b>Skydive</b> for long jobs in visual apps.</li>
 <li><b>Apple Voice Control</b> for full hands-free control of the Mac as an accessibility tool.</li></ul>
 <div class="end"><h2>Try it on your own Mac</h2><p>Free and open source. Version 0.3, early, so expect rough edges and tell us what it got wrong.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="guide.html">Read the guide</a><a class="button quiet" href="{REPO}">GitHub</a></p></div>
 <h2>Read more</h2><ul><li><a href="offline-voice-control-mac.html">What works offline</a></li>
 <li><a href="hindi-voice-control-mac.html">Commands in Hindi and Hinglish</a></li><li><a href="claude-code-mac-control.html">Let Claude Code use your Mac</a></li></ul>""",
          {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Prontus", "applicationCategory": "UtilitiesApplication",
-          "operatingSystem": "macOS", "softwareVersion": VERSION, "screenshot": URL + "shots/window-home.png", "sameAs": [REPO],
-          "description": "Open source, offline first voice and text control for the Mac in English, Hindi and Hinglish.",
+          "operatingSystem": "macOS, Windows, Linux", "softwareVersion": VERSION, "screenshot": URL + "shots/window-home.png", "sameAs": [REPO],
+          "description": "Open source, offline first voice and text control for Mac, Windows and Linux in English, Hindi and Hinglish.",
           "featureList": ["Voice control for Mac apps", "Works offline", "Hindi and Hinglish commands", "Local models", "MCP server for AI coding agents"], "url": URL, "downloadUrl": URL + "download.html",
           "license": "https://www.apache.org/licenses/LICENSE-2.0", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}})
 
-    page("download.html", "Download Prontus: free voice control for Mac",
-         "Download Prontus, the free, open source voice assistant for Mac. Get the latest release or install it with git. For Apple Silicon.",
+    page("download.html", "Download Prontus: free voice control for Mac, Windows and Linux",
+         "Download Prontus, the free, open source voice assistant. One line installs it on a Mac with Apple Silicon, on Windows or on Linux.",
          f"""<h1>Download Prontus</h1>
-<p class="lead">Free. Open Terminal on your Mac, paste this line and press Return.</p>
+<p class="lead">Free. On a Mac, open Terminal, paste this line and press Return. <a href="#windows">On Windows or Linux</a>.</p>
 <pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
 <p>It installs what it needs, builds the app and opens it. It asks before a large download. Then allow Prontus under
 System Settings, Privacy &amp; Security, Accessibility. Run the same line again to update. To remove it, keeping your settings:</p>
 <pre><code>curl -fsSL {URL}get.sh | bash -s -- --uninstall</code></pre>
-<h2>Try these first</h2>
+<h2 id="windows">Windows and Linux</h2>
+<p>New, and tested only on GitHub's Windows and Ubuntu machines, not yet on a person's PC. Voice and models have not been tried there.</p>
+<p>Windows, in PowerShell:</p><pre><code>irm {URL}get.ps1 | iex</code></pre>
+<p>Linux, in a terminal:</p><pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
+<p>Keys are Ctrl+Alt+Space to type and Ctrl+Alt+M to speak. Not there yet: calendar and reminders, reading text inside pictures, drawing,
+screen sharing, and terminal commands on Windows. On Wayland it takes no pictures and Esc does not stop it; use the Stop button.
+Please <a href="{REPO}/issues/new/choose">report what breaks</a>.</p>
+<h2>Try these first on a Mac</h2>
 <p>Type after Control-Option-Space, or speak after Control-Option-M. None of them needs a model.</p>
 <div class="table"><table><thead><tr><th>Say</th><th>It does</th></tr></thead><tbody>
 <tr><td>notes kholo</td><td>opens Notes</td></tr>
@@ -180,7 +187,7 @@ System Settings, Privacy &amp; Security, Accessibility. Run the same line again 
 <tr><td>notes kholo aur doodh lana hai likho</td><td>opens Notes and types "doodh lana hai"</td></tr>
 <tr><td>chrome mat kholo</td><td>nothing: it understands "don't"</td></tr>
 <tr><td>आवाज़ कम करो</td><td>Devanagari works too</td></tr></tbody></table></div>
-<h2>You need</h2><ul><li>A Mac with Apple Silicon</li><li>Apple's command line tools; if they are missing, the installer opens Apple's window for them</li>
+<h2>On a Mac you need</h2><ul><li>Apple Silicon</li><li>Apple's command line tools; if they are missing, the installer opens Apple's window for them</li>
 <li><a href="https://ollama.com/download">Ollama</a>, only if you want a model on your Mac, now or later</li></ul>
 <h2>Rather see it first?</h2><p><a href="get.sh">Read the script</a>. Or get the code with git and run the longer setup, which also offers the extras:</p>
 <pre><code>git clone {REPO}
@@ -207,9 +214,9 @@ so macOS may block <code>Install Prontus.command</code> if you double-click it. 
 <tr><th>Hindi and Hinglish</th><td>not tested by us</td><td>built for it</td></tr>
 <tr><th>Runs offline</th><td>no</td><td>yes</td></tr>
 <tr><th>Price</th><td>from $100 a month (19 December 2026)</td><td>free, plus any model you pay for</td></tr>
-<tr><th>Systems</th><td>macOS, Windows</td><td>macOS</td></tr></tbody></table></div>
+<tr><th>Systems</th><td>macOS, Windows</td><td>macOS; Windows and Linux are new</td></tr></tbody></table></div>
 {shot("question", "Prontus stops and asks before it buys something", "A card over the Prontus bar asks: Click Buy now? The buttons are Don't and Do it")}
-<h2>Pick Skydive if</h2><p>You want long jobs on visual apps done for you, or you use Windows.</p>
+<h2>Pick Skydive if</h2><p>You want long jobs on visual apps done for you.</p>
 <h2>Pick Prontus if</h2><p>You want quick everyday commands, your screen to stay on your Mac, Hindi or Hinglish, or code you can read and change.
 It is version 0.3, so expect rough edges.</p>
 <p><a class="button" href="download.html">Download Prontus</a><a class="button quiet" href="{REPO}#how-good-is-it">Measured results</a></p>""")
@@ -264,12 +271,12 @@ while it is on, your voice and pictures of the front window go to Google.</p>
                     ("What does Prontus cost?", "Nothing. It is open source under Apache-2.0. If you connect a paid model, that provider charges you."),
                     ("Does it send my screen anywhere?", "With offline set to true, no. Otherwise the text of the front window can go to the model you chose, and while you share your screen your voice and pictures of the window go to Google."),
                     ("Is it safe to let it click and type?", "It asks before it sends, deletes, buys, installs or runs a command, and Esc twice stops it. It is early software, so keep banking, health and company secrets away from it for now."),
-                    ("Does it run on Windows?", "No. It is for macOS."),
+                    ("Does it run on Windows or Linux?", "Yes, as a new version tested only on GitHub's Windows and Ubuntu machines. Voice and models have not been tried there, and it has no calendar, screen sharing or drawing yet."),
                     ("How accurate is it?", "On 24 December 2026 it got 167 of 174 everyday test requests right on a 16 GB Apple Silicon Mac, with a small local model and Claude Haiku helping. The test is our own, so expect less on requests nobody thought of."),
                     ("Can it replace Apple Voice Control?", "It is a different tool: you ask for a result in your own words, and it also takes Hindi and Hinglish. Apple Voice Control is built into macOS and is the mature choice for full accessibility control.")))
 
     (OUT / f"{INDEXNOW}.txt").write_text(INDEXNOW)
-    (OUT / "llms.txt").write_text("# Prontus\n\n> Free, open source (Apache-2.0) voice and text control for the Mac. Offline first in English, Hindi and Hinglish; more languages while sharing the screen, through Gemini Live. Version 0.3.\n\n"
+    (OUT / "llms.txt").write_text("# Prontus\n\n> Free, open source (Apache-2.0) voice and text control for the Mac, with new versions for Windows and Linux. Offline first in English, Hindi and Hinglish; more languages while sharing the screen, through Gemini Live. Version 0.3.\n\n"
                                   + "".join(f"- [{t}]({URL}{p})\n" for p, t in [("download.html", "Download"), ("guide.html", "Guide"), *PAGES])
                                   + f"- [Source code]({REPO})\n")
 

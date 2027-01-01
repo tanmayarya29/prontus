@@ -10,4 +10,4 @@ body:
     attributes: {label: "Output of: prontus doctor", description: "Read it first and remove anything private.", render: text}
   - type: input
     id: mac
-    attributes: {label: Mac and macOS version, placeholder: "M2, 16 GB, macOS 27.0"}
+    attributes: {label: Computer and system version, placeholder: "M2, 16 GB, macOS 27.0 (or Windows 11, Ubuntu 26.04)"}

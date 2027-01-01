@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/icon.png" width="120" alt=""></p>
 <h1 align="center">Prontus</h1>
-<p align="center"><b>Say it, and your Mac does it.</b> Open source and offline first. English, Hindi and Hinglish work offline; share your screen to talk in more languages through Google's Gemini Live.</p>
+<p align="center"><b>Say it, and your Mac does it.</b> Open source and offline first, with new <a href="#windows-and-linux-new-not-yet-tried-on-a-persons-pc">Windows and Linux</a> versions. English, Hindi and Hinglish work offline; share your screen to talk in more languages through Google's Gemini Live.</p>
 <p align="center"><a href="https://tanmayarya29.github.io/prontus/">Website</a> · <a href="https://tanmayarya29.github.io/prontus/download.html">Download</a> · <a href="https://tanmayarya29.github.io/prontus/guide.html">Guide</a> · <a href="https://tanmayarya29.github.io/prontus/skydive-alternative.html">Skydive alternative</a> · <a href="https://tanmayarya29.github.io/prontus/offline-voice-control-mac.html">Offline voice control</a> · <a href="https://tanmayarya29.github.io/prontus/hindi-voice-control-mac.html">Hindi and Hinglish</a></p>
 <p align="center">
   <a href="https://github.com/tanmayarya29/prontus/actions/workflows/ci.yml"><img src="https://github.com/tanmayarya29/prontus/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -8,7 +8,7 @@
   <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
-**Try it now** (Apple Silicon Mac): paste this into Terminal. [What it does](#install).
+**Try it now** (Apple Silicon Mac): paste this into Terminal. [What it does](#install). On a PC, see [Windows and Linux](#windows-and-linux-new-not-yet-tried-on-a-persons-pc).
 
 ```sh
 curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash
@@ -86,7 +86,7 @@ words are known. Nothing is done before you have finished. Switch that off with 
 | Talking with your screen shared | yes | yes, with Gemini Live and your own free key |
 | Runs offline | no | yes |
 | Price | from $100 a month, about 5 hours a week (19 December 2026) | free, plus whatever model you choose |
-| Systems | macOS, Windows | macOS |
+| Systems | macOS, Windows | macOS; Windows and Linux are new |
 
 Sources and dates: [docs/RESEARCH.md](docs/RESEARCH.md). Not affiliated with OpenAI or Anthropic.
 
