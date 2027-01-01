@@ -54,6 +54,7 @@ from prontus.hindi import is_hindi
 from prontus.intent import ALOUD, CLEARS, SILENT, ends_share, is_no, is_stop, is_yes, is_yes_to, wants_share, wants_whole
 from prontus.listen import HOLD
 from prontus.listen import Desk as Ear
+from prontus.nextstep import NextStep
 from prontus.permit import Permit
 from prontus.personal import parse_moment
 from prontus.power import Awake, Fresh, first_in_line, free_disk, on_battery, reopen, tight
@@ -69,6 +70,7 @@ from prontus.witness import IDLE, Lookout, Witness
 
 WIDTH, HEIGHT, MINI, CARD_WIDTH = 340, 42, 42, 420
 IDLE_HINT = "Return to run. Esc twice to stop."
+OFFER = 12.0  # seconds a suggestion of the next step stays
 STOP_WORDS = {"stop", "stop it", "stop that", "cancel", "cancel that",
               "ruko", "bas karo", "stop now", "ruk jao", "bas", "band karo", "रुको", "रुक जाओ", "बस", "बंद करो"}
 YES = {"yes", "yeah", "haan", "ha", "do it", "go ahead", "kar do", "हाँ", "हां", "कर दो"}
@@ -272,6 +274,7 @@ class Bar:
             engine.goals.back(cfg.home / "goal.json")
         self._painter()
         self.sharing = Sharing(self)
+        self.next = NextStep(engine.history, self._only_opens, cfg.home / "next.json")
         self.whose, self._was_on = Whose(cfg.home), False  # whose voice it is; and whether the microphone was on before the screen was locked
         self.whose.on = cfg.own_voice
         names = NSBundle.mainBundle().infoDictionary()  # or the Dock would say "python"
@@ -658,6 +661,11 @@ class Bar:
         items = card.get("items") or []
         diary = getattr(self.engine.backend, "diary", None)
         match act:
+            case "choice" if card.get("next"):
+                self._pane.hide()
+                self.ask(card["choices"][0])
+            case "close" if card.get("next"):
+                self.next.passed()
             case "choice":
                 self._answer_words((card.get("choices") or [""])[n] if n < len(card.get("choices") or []) else "")
             case "close" if card.get("kind") == "question":
@@ -1297,6 +1305,8 @@ class Bar:
         if trusted_words and box is None and FORGET.fullmatch(text.strip()):
             self.status.setStringValue_("Your voice is deleted. I listen to everyone again" if (self._accent.forget(), self.whose.forget())[1] else "I had not learned a voice")
             return
+        if trusted_words and box is None and self._takes_offer(text):
+            text = self.next.offered
         stop = is_stop(text) or bare in STOP_WORDS
         if self._words is not None and trusted_words and box is None and not stop:
             offered = (self._pane.card or {}).get("choices") or [] if self._pane is not None else []
@@ -1398,6 +1408,8 @@ class Bar:
             AppHelper.callAfter(self._put_away)
             AppHelper.callAfter(self.marks.clear)
             AppHelper.callAfter(self._mood, "working")
+            if trusted_words and box is None and not isinstance(text, Dictated):
+                self.next.heard(text)
             try:
                 result = self.engine.write(text) if isinstance(text, Dictated) else self.engine.run(text, trusted=trusted_words)
             except Exception as e:  # one bad request must not silence the bar for good
@@ -1431,9 +1443,30 @@ class Bar:
                 AppHelper.callAfter(self._put_away)
             AppHelper.callAfter(self._reply, "" if result.card else result.message or short, not short and result.tier not in {"answer", "memory"}, bool(short))
             AppHelper.callAfter(self._idle_later)
+            if trusted_words and box is None and result.ok and not result.card and not result.message and not isinstance(text, Dictated) and self._jobs.empty():
+                self._offer_next()
             self._offer_ear()
             if self._speak and result.message and result.tier != "terminal":
                 self._say(result.message)
+
+    def _only_opens(self, said: str) -> bool:
+        """Whether a request does nothing but open an app or an address that is not in front already."""
+        steps = self.engine.reflex.parse(self.engine.understand(said), Snapshot(""))
+        return bool(steps) and all(s.kind in {"open", "url"} for s in steps) and not (steps[0].kind == "open" and steps[0].text == self.engine.backend.glance().app)
+
+    def _offer_next(self) -> None:
+        rows = self.engine.history.rows
+        if not rows or not (offer := self.next.after(rows[-1]["said"])):
+            return
+        card = {**cards.question(f"{offer[:1].upper()}{offer[1:]}?", [offer]), "sub": "Your usual next step. Say “haan”, or pick it", "next": True}
+        AppHelper.callAfter(self._card, card, OFFER)
+        AppHelper.callAfter(AppHelper.callLater, OFFER, lambda: self.next.passed() if self.next.offered == offer else None)
+
+    def _takes_offer(self, text: str) -> bool:
+        """A yes to the suggestion on show, when nothing else is waiting for one."""
+        if not self.next.offered or self.engine.running or self.engine.asking or self._words is not None or self.engine.goals.now and self.engine.goals.now.open:
+            return False
+        return is_yes(text) or text.lower().strip(" .!,।") in YES
 
     def _on_event(self, kind: str, text: str) -> None:
         if kind in {"thinking", "step"}:
@@ -1766,6 +1799,10 @@ class Bar:
                 AppHelper.callAfter(self.ask, words)
                 return
             text = words if called is None else f"{self.engine.name}, {words}"
+        if not typing and self._takes_offer(self.attention.called(text) or text):  # "haan" to what is on offer, before it counts as a stray word
+            self.sharing.took(self.next.offered)
+            AppHelper.callAfter(self.ask, self.attention.called(text) or text)
+            return
         if self.sharing.live and not self.engine.asking and self._words is None and not typing and does(self.attention.called(text) or text):
             self.sharing.took(text)  # something to do: this Mac is quicker at it, and the live model is told so
         elif self.sharing.live and not self.engine.asking and self._words is None:
