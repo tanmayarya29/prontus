@@ -123,6 +123,15 @@ class Sharing:
         with self._lock:
             return isinstance(self._live, live.OllamaLive)
 
+    @property
+    def stays_here(self) -> bool:
+        """Whether what is being shared goes nowhere but to a model on this Mac."""
+        with self._lock:
+            current = self._live if isinstance(self._live, live.OllamaLive) else None
+        if current is None:  # by what the session itself is talking to: the settings may just have changed
+            return False
+        return models.is_loopback(current._endpoint) and not current._model.endswith(("-cloud", ":cloud"))
+
     def _choose_provider(self) -> str:
         cfg = self.bar.cfg
         wanted = getattr(cfg, "live_provider", "auto")
@@ -263,7 +272,8 @@ class Sharing:
         """Always on: begins again by itself after a start, an unlocking or a lost line, unless they stopped it."""
         if not self.bar.cfg.live_always or self.on:
             return
-        if self._screen_only:  # what comes back by itself is what was lost: no microphone it did not have
+        listener = self.bar._listener
+        if self._screen_only or not (listener and listener.listening):  # never turns a microphone on that is off now
             self.watch_screen()
             return
         said = self._said()
@@ -283,8 +293,6 @@ class Sharing:
 
     def start(self, whole: bool = False, by_itself: bool = False) -> None:
         self._quietly = by_itself
-        if not by_itself:
-            self._hold(False)
         self._whole = whole or self.bar.cfg.live_view == "screen"
         with self._lock:
             if self._live is not None or self._starting:
@@ -359,7 +367,7 @@ class Sharing:
 
     def _away(self, model: str) -> str:
         """Where an Ollama session sends the screen, when that is not this Mac."""
-        if model.endswith(("-cloud", ":cloud")):
+        if model.strip().endswith(("-cloud", ":cloud")):
             return f"Ollama's cloud ({model})"
         endpoint = self._ollama_endpoint()
         return "" if models.is_loopback(endpoint) else endpoint
@@ -437,10 +445,10 @@ class Sharing:
                     self._tell("Sharing needs a free Gemini key. Add it under Models, or switch live_provider to ollama", True)
                     AppHelper.callAfter(self.bar.open_window, "models")
                     return
-            model_tag, sees = "", False
+            model_tag, sees, ollama_endpoint = "", False, self._ollama_endpoint()
             if provider == "ollama":
                 model_tag, sees = models.pick_live_ollama(  # first, because where it runs decides what has to be asked
-                    self._ollama_endpoint(),
+                    ollama_endpoint,
                     getattr(self.bar.cfg, "live_ollama_model", ""),
                     self.bar.cfg.model_name if self.bar.cfg.planner == "ollama" else "",
                 )
@@ -450,6 +458,8 @@ class Sharing:
                 return
             if not self._is_active(gen):
                 return
+            if not self._quietly:
+                self._hold(False)  # asked for, and agreed: only now is an earlier "stop sharing" over
             if not screen_only:
                 ear = self._microphone(gen)
                 if ear is None:
@@ -467,7 +477,9 @@ class Sharing:
                 self._hears(kind, text, gen)
 
             if provider == "ollama":
-                ollama_endpoint = self._ollama_endpoint()
+                if self._ollama_endpoint() != ollama_endpoint:  # changed while the question stood there
+                    self._tell("The Ollama address changed, so I did not share. Ask me again", True)
+                    return
                 speaker = _LocalVoice(self._is_speaking_local, self._hush_local) if self.bar._speak else None
                 session = live.OllamaLive(
                     model_tag,

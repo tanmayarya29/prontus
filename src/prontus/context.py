@@ -62,6 +62,7 @@ _TITLE_FAMILIES: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("claude", re.compile(r"\bclaude\b", re.I)),
 )
 
+_TITLE_PARTS = re.compile(r"\s+[-–—|·/]\s+")
 _NEW_TAB = re.compile(r"\b(?:new tab|another tab|separate tab|naye tab|new window)\b", re.I)
 _SAME_TAB = re.compile(r"\b(?:same tab|this tab|current tab|isi tab)\b", re.I)
 _CROSS_REF = re.compile(
@@ -100,7 +101,9 @@ def same_site_tab(app: str, title: str, target_url: str) -> bool:
     target = site_family(target_url)
     if not target:
         return False
-    current = site_family(title)  # only what the tab shows now: a remembered address may be long gone
+    # Only what the tab shows now, and only the site's own name at the end: a document about GitHub is not GitHub.
+    parts = [p for p in _TITLE_PARTS.split(title.strip()) if p and p.lower() not in BROWSERS]
+    current = site_family(parts[-1]) if parts else ""
     return bool(current and current == target)
 
 

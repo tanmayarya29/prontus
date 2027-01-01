@@ -113,12 +113,16 @@ def _judge_typing(step: Step, snap: Snapshot, app: str, from_model: bool) -> Dec
 
 
 _RECIPIENT = re.compile(r"^\s*to\b|\brecipient|\bsearch", re.I)
+_COMPOSING = re.compile(r"^\s*(?:message\b|imessage|text message|reply\b|type a message|compose)", re.I)
 
 
 def _picking(app: str, focus: Element | None) -> bool:
-    """Whether return still only chooses a person. In Messages, if the new-message view was slow to open, the name is sitting in
-    the box of the chat that was open and return would send it. It has no quick switcher, so there the To field must be seen."""
-    return app != "messages" or bool(focus and focus.role == "field" and _RECIPIENT.search(focus.label))
+    """Whether return still only chooses a person. If the search or new-message view was slow to open, the name is sitting in
+    the box of the chat that was open and return would send it. Messages has no quick switcher, so there the To field must be
+    seen. The others are held back when the focus is plainly the message box."""
+    if app == "messages":
+        return bool(focus and focus.role == "field" and _RECIPIENT.search(focus.label))
+    return not (focus and _COMPOSING.search(focus.label))
 
 
 def _judge_keys(step: Step, snap: Snapshot, app: str, said: str, from_model: bool) -> Decision:

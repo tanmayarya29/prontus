@@ -161,6 +161,7 @@ class Engine:
         self.reader = Reader()
         self.ask_words = ask_words  # puts a question to the owner and waits for the answer: words, or None for none
         self._looked_for = (-1e9, "")  # the last thing searched, for "on YouTube" said a moment later
+        self._looked_private = False
         self._missing: tuple[float, str] | None = None  # "play ... on YouTube", with the name still to come
         self._added: list[str] = []  # what the owner said while a task was running
         self.reflex = Reflex(self._names, self.machine.meant)
@@ -305,7 +306,8 @@ class Engine:
             finally:
                 self._drop_ahead()
             if trusted:
-                self.goals.note(result.steps, result.message, result.ok, result.message == "Stopped.")
+                if not self._private:  # its steps and its "Cancelled: ..." carry the selected text
+                    self.goals.note(result.steps, result.message, result.ok, result.message == "Stopped.")
                 self.contexts.record(result.steps, result.message, self._app, self._app_title)
                 self._talk.append((time.monotonic(), request, result.message or "; ".join(s.describe()[:100] for s in result.steps[-4:])))
             return self._finish(request, result)
@@ -693,6 +695,7 @@ class Engine:
                     pass  # then the usual way, through the browser
         if (m := _ON_SITE.fullmatch(text)) and time.monotonic() - self._looked_for[0] < 180:
             done = []
+            self._private = self._private or self._looked_private
             self._carry_out(iter([Step("url", text=SEARCH[m[1].lower()] + quote_plus(self._looked_for[1]))]), None, request, False, done)
             return Result(True, "reflex", "", done)
         if _SPEED.fullmatch(text):
@@ -1402,7 +1405,8 @@ class Engine:
             self._wipes = from_model and safety.wipes(step, self._all_selected, request, view)
             if step.kind == "url":  # which tab is decided here and now, never by a saved plan or a model
                 step = step.with_(keys="")
-                if (previous is None or previous.kind != "open") and should_use_same_tab(request, view.app, view.title, step.text):
+                closed = any(s.keys == "cmd+w" for s in done)  # the tab in front is now one nobody looked at
+                if not closed and (previous is None or previous.kind != "open") and should_use_same_tab(request, view.app, view.title, step.text):
                     step = step.with_(keys="same_tab")
             step, element, view = self._gate(step, element, view, request, from_model)
             if step.keys == "same_tab" and step.kind == "url" and self.backend.glance().app.lower() not in BROWSERS:
@@ -1435,7 +1439,7 @@ class Engine:
             done.append(step)
             self._recent = (time.monotonic(), step)
             if step.kind == "url" and (words := searched(step.text)):
-                self._looked_for = (time.monotonic(), words)
+                self._looked_for, self._looked_private = (time.monotonic(), words), self._private
             fresh = fresh and step.kind in {"point", "draw"}
             previous = step
         if previous is not None and previous.kind == "open" and not from_model:

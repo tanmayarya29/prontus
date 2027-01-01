@@ -32,7 +32,8 @@ class History:
     def add(self, said: str, result: Result, by: str = "", app: str = "") -> None:
         if not self.on or _PRIVATE.search(said):
             return
-        reply = "[redacted]" if result.message and _PRIVATE.search(result.message) else result.message[:500]
+        hide = result.private and not result.ok or result.message and _PRIVATE.search(result.message)
+        reply = "[redacted]" if hide else result.message[:500]
         row = {"at": int(time.time()), "said": said[:500], "ok": result.ok, "reply": reply, "tier": result.tier, "by": by, "app": app,
                "ms": round(result.ms_total), "steps": [s.kind if result.private else s.describe()[:120] for s in result.steps[:20]]}
         with self._lock:

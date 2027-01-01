@@ -365,7 +365,7 @@ class Bar:
 
     def apply(self, cfg: Config, planner: bool = False) -> None:
         """New settings from the window, without a restart."""
-        prev_offline, prev_live_always = self.cfg.offline, self.cfg.live_always
+        prev_live_always = self.cfg.live_always
         self.cfg, self._speak, self.allow_scripts = cfg, cfg.speak, cfg.allow_scripts
         self.engine.terminal, self.engine.confirm_all, self.engine.pace = cfg.terminal, cfg.confirm_all, PACE[cfg.pace]
         self.engine.offline = cfg.offline
@@ -379,11 +379,10 @@ class Bar:
         self._watch.pause_on_mouse(cfg.pause_on_mouse)
         self._online_ear()
         self.sharing.voice(cfg.speak)
-        if self.sharing.on and (cfg.offline or (prev_live_always and not cfg.live_always)):
-            reason = ("Offline mode is on, so I stopped sharing"
-                      if cfg.offline and not prev_offline or cfg.offline
-                      else "Always-on sharing is off, so I stopped sharing")
-            self.sharing.stop(reason, hold=True)
+        cut_off = cfg.offline and not self.sharing.stays_here
+        if self.sharing.on and (cut_off or (prev_live_always and not cfg.live_always)):
+            reason = "Offline mode is on, so I stopped sharing" if cut_off else "Always-on sharing is off, so I stopped sharing"
+            self.sharing.stop(reason, hold=False)  # a setting changed; nobody said "stop sharing"
             self._dispatch("live.stop")
             self.status.setStringValue_(reason)
         self._sync_badge()
@@ -1281,7 +1280,7 @@ class Bar:
         if trusted_words and box is None and self.sharing.asking and self._words is not None:
             self.sharing.answered(text)
             return
-        if trusted_words and box is None and (ends_share(text) and self.sharing.on or wants_share(text)):
+        if trusted_words and box is None and (ends_share(text) and (self.sharing.on or self.cfg.live_always) or wants_share(text)):
             self.sharing.stop() if ends_share(text) else self.sharing.start(wants_whole(text))
             return
         if trusted_words and box is None and (told := ALOUD.fullmatch(text.strip()) or SILENT.fullmatch(text.strip())):

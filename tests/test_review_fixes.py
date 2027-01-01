@@ -162,3 +162,81 @@ def test_a_cloud_model_is_never_picked_by_itself(monkeypatch):
     monkeypatch.setattr(models, "installed", lambda *a: set())
     monkeypatch.setattr(models, "can_see", lambda *a: False)
     assert not models.pick_live_ollama(fallback="gemma3:27b-cloud")[0].endswith("-cloud")
+
+
+@pytest.mark.parametrize("app, command", [("Slack", "go to random on slack"), ("WhatsApp", "whatsapp Ravi saying hi")])
+def test_a_slow_search_box_does_not_send_the_name(app, command):
+    asked = []
+    backend = SimBackend([SimApp(app, [("field", "Message #general")], "general")])
+    Engine(backend, confirm=lambda reason, step: (asked.append(reason), False)[1], skills=Skills(), guide=Guide()).run(command)
+    assert asked and "press return" not in backend.log
+
+
+def test_closing_a_tab_does_not_lead_to_writing_over_the_next_one(script):
+    backend = _world()
+    steps = [Step("press", keys="cmd+w"), Step("url", text="https://github.com"), End("done")]
+    Engine(backend, script(steps), confirm=lambda *a: True, guide=Guide()).run("close this tab and open github")
+    assert backend.log[-1] == "url https://github.com"
+
+
+@pytest.mark.parametrize("title", ["GitHub migration notes - Google Docs - Google Chrome", "Notes on GitHub - Google Docs"])
+def test_a_document_about_a_site_is_not_the_site(title):
+    assert not should_use_same_tab("open github issues", "Google Chrome", title, ISSUES)
+
+
+def _selecting(tmp_path, **engine):
+    backend = _world("Google Chrome", "Keys")
+    plain = backend.glance
+
+    def glance():
+        snap = plain()
+        snap.selection = "zebra payroll"
+        return snap
+
+    backend.glance = glance
+    history = History(tmp_path / "history.jsonl", True)
+    made = Engine(backend, history=history, guide=Guide(), **engine)
+    made.goals.path = tmp_path / "goal.json"
+    return made
+
+
+def _on_disk(tmp_path):
+    return "".join(p.read_text() for p in tmp_path.iterdir() if p.suffix in {".json", ".jsonl"})
+
+
+def test_refusing_the_dialog_does_not_write_the_selection(tmp_path):
+    result = _selecting(tmp_path, confirm=lambda *a: False, confirm_all=True).run("search this")
+    assert not result.ok and "zebra" in result.message.replace("+", " ")
+    assert "zebra" not in _on_disk(tmp_path)
+
+
+def test_a_follow_up_search_does_not_write_the_selection(tmp_path):
+    engine = _selecting(tmp_path, offline=False)
+    assert engine.run("search this").ok and engine.run("on youtube").ok
+    assert "zebra" not in _on_disk(tmp_path)
+
+
+def test_a_declined_question_does_not_undo_stop_sharing(tmp_path, monkeypatch):
+    shared, _, _, _ = _sharing(tmp_path, monkeypatch, **local)
+    shared.stop()
+    shared.bar._ask_words = lambda *a: "Not now"
+    shared._starting = True
+    shared.start()
+    assert shared._said()["held"] is True
+
+
+def test_a_reconnect_never_turns_on_a_microphone_that_is_off(tmp_path, monkeypatch):
+    shared, _, began, done = _sharing(tmp_path, monkeypatch, **local)
+    shared._write_said({"agreed": "2026-01-01"})
+    shared.bar._listener = SimpleNamespace(listening=False, tap=None)
+    shared.keep()
+    assert done.wait(2) and began == [True]
+
+
+@pytest.mark.parametrize("model, endpoint, here", [("qwen3.5:4b", "http://127.0.0.1:11434", True),
+                                                   ("qwen3.5:4b", "http://10.0.0.9:11434", False),
+                                                   ("gemma3:27b-cloud", "http://127.0.0.1:11434", False)])
+def test_offline_mode_only_leaves_a_session_on_this_mac_running(tmp_path, monkeypatch, model, endpoint, here):
+    shared, _, _, _ = _sharing(tmp_path, monkeypatch, **local)
+    shared._live = live.OllamaLive(model, lambda: None, None, lambda *a: None, endpoint=endpoint, sees=False)
+    assert shared.stays_here is here

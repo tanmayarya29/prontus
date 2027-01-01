@@ -91,6 +91,8 @@ class SimBackend:
                 fields = [c[1] for c in self.front.controls if c[0] == "field"]
                 if step.keys == "tab" and self.focus in fields:
                     self.focus = fields[(fields.index(self.focus) + 1) % len(fields)]
+                if step.keys in {"cmd+f", "cmd+k"} and "Search" in fields:
+                    self.focus = "Search"  # the search box or quick switcher opens with the cursor in it
                 same = step.kind == "url" and step.keys == "same_tab" and self.front.name.lower() in BROWSERS
                 if step.kind == "url" and not same and "Safari" in self._apps:
                     self.front = self._apps["Safari"]

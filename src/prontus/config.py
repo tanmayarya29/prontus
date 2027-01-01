@@ -172,7 +172,7 @@ class Config:
             raise ValueError('live_provider must be "auto", "gemini" or "ollama"')
         if self.live_view not in {"window", "screen"}:
             raise ValueError('live_view must be "window" or "screen"')
-        if self.offline and self.live_ollama_model.endswith(("-cloud", ":cloud")):
+        if self.offline and self.live_ollama_model.strip().endswith(("-cloud", ":cloud")):
             raise ValueError("offline = true, but live_ollama_model sends data off this Mac. Use a local model or set offline = false.")
         if self.online_ear not in {"ask", "on", "off"}:
             raise ValueError('online_ear must be "ask", "on" or "off"')
