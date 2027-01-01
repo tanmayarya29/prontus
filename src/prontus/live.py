@@ -128,7 +128,10 @@ class Socket:
         self._bell: socket.socket | None = None
         self._closed = threading.Event()
         try:
-            self._sock = ssl.create_default_context().wrap_socket(raw, server_hostname=at.hostname) if at.scheme == "wss" else raw
+            if at.scheme == "wss":
+                context = ssl.create_default_context()
+                context.minimum_version = ssl.TLSVersion.TLSv1_2
+                self._sock = context.wrap_socket(raw, server_hostname=at.hostname)
             key = encoded(os.urandom(16))
             self._sock.sendall((f"GET {at.path or '/'}{'?' + at.query if at.query else ''} HTTP/1.1\r\nHost: {at.hostname}\r\nUpgrade: websocket\r\n"
                                 f"Connection: Upgrade\r\nSec-WebSocket-Key: {key}\r\nSec-WebSocket-Version: 13\r\n\r\n").encode())
