@@ -127,7 +127,7 @@ fi
 if [ -n "$quick" ]; then
   [ -d "$HOME/Applications/Prontus.app" ] || { echo "The app was not built. See the message above, then run this again."; exit 1; }
   say "Ready"
-  echo "Press Control-Option-Space and say or type: open Notes and type hello"
+  echo "Press Control-Option-Space and type: open Notes and type hello"
   echo "Control-Option-M turns on the microphone. Esc twice stops it."
   echo "Prontus is in your Applications folder and in the menu bar at the top of the screen."
   echo

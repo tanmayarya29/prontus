@@ -143,7 +143,7 @@ English, Hindi and Hinglish. Share your screen to talk in more languages through
 <p class="note">Pictures of the real app on a pretend Mac, with made-up data; the cards and the plan are examples. The film is shortened, so it says nothing about speed.</p>
 <h2>Start in three steps</h2>
 <ol class="steps"><li><b>Paste one line in Terminal</b><pre><code>curl -fsSL {URL}get.sh | bash</code></pre></li><li><b>Allow it</b><p>Switch on Prontus where macOS asks. The installer asks before a large download.</p></li>
-<li><b>Talk to it</b><p>Press Control-Option-Space and say "open Notes and type hello".</p></li></ol>
+<li><b>Talk or type</b><p>Press Control-Option-M and say "open Notes and type hello". Or press Control-Option-Space and type it.</p></li></ol>
 <h2>What makes it different</h2><div class="cards">{cards}</div>
 <h2 id="compare">How it compares</h2>{compare()}
 <p class="note">Skydive's price and features as published on 19 December 2026; check them before you decide. Prontus and Skydive have not been
