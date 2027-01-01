@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import json
 import queue
 import re
 import threading
 import time
+import traceback
 from collections import deque
 from collections.abc import Callable, Iterable, Iterator
 from datetime import datetime
@@ -56,6 +58,7 @@ from prontus.reflex import BROWSERS, SEARCH, Reflex
 from prontus.sight import Watcher
 from prontus.skills import Skills
 from prontus.told import searched
+from prontus.turn import once
 from prontus.types import TARGETED, Element, Rect, Result, Snapshot, Step
 from prontus.witness import BACK as _WITNESS_BACK
 from prontus.witness import asked_when
@@ -266,8 +269,20 @@ class Engine:
             return Result(True, "memory", reply)
         if trusted and (good := _FEEDBACK.fullmatch(request.strip(" .!?।"))):
             return Result(True, "answer", self.feedback(bool(good[1])))
-        if trusted and (reply := personal.answer(request, getattr(self.backend, "diary", None))):
-            return Result(True, "answer", reply, card=self._own_card(request))
+        if trusted and (diary := getattr(self.backend, "diary", None)) is not None:
+            def check(what: str, moment: datetime | None) -> None:
+                self._begin()  # so that Stop while it asks is heard, and an old Stop is not
+                self._may_remind(what, moment, request)
+
+            try:
+                with self._busy if personal.reminder(request) else contextlib.nullcontext():
+                    reply = personal.answer(request, diary, check)
+            except (Declined, ActionFailed) as e:
+                return Result(False, "answer", str(e))
+            except Stopped:
+                return Result(False, "none", "Stopped.")
+            if reply:
+                return Result(True, "answer", reply, card=self._own_card(request))
         if _PASSWORD.search(request):
             return Result(False, "answer", "Password main type nahi karta, woh aap hi daaliye." if is_hindi(request) else
                           "I never type passwords or codes. Please type it yourself.")
@@ -303,6 +318,9 @@ class Engine:
                 result = Result(False, "none", "Stopped.")
             except (Declined, ActionFailed, PlannerError) as e:
                 result = Result(False, "none", str(e))
+            except Exception as e:  # a fault of ours. What was being done is still noted, so it is not forgotten with it
+                traceback.print_tb(e.__traceback__)  # where, and never what was said
+                result = Result(False, "none", f"Something went wrong here ({type(e).__name__}), so I stopped.")
             finally:
                 self._drop_ahead()
             if trusted:
@@ -408,6 +426,11 @@ class Engine:
         self._held = 0.0
         return True
 
+    def _may_remind(self, what: str, moment: datetime | None, request: str) -> None:
+        """A reminder is written to the owner's list, so it passes the gate like any other step."""
+        step = Step("remind", text=what, keys=moment.strftime("%Y-%m-%d %H:%M") if moment else "")
+        self._gate(step, None, Snapshot(""), request, False)
+
     def _own_card(self, request: str) -> dict | None:
         """For what the calendar and the reminders were asked."""
         if (days := personal.asks_day(request)) is not None:
@@ -486,7 +509,7 @@ class Engine:
 
     def understand(self, request: str) -> str:
         """Hindi and Hinglish commands as plain English. Everything else unchanged."""
-        request = right_names(request, self._installed)
+        request = right_names(once(request), self._installed)
         return to_english(request, self._names) or request
 
     def _earlier(self) -> list[tuple[str, str]]:

@@ -7,11 +7,14 @@ import time
 import pytest
 
 from prontus import system
+from prontus.engine import Engine
+from prontus.exam import world
 from prontus.hindi import to_english
 from prontus.painter import Painter
 from prontus.planners.auto import Auto
 from prontus.planners.base import Ask, End
 from prontus.reflex import Reflex
+from prontus.turn import once
 from prontus.types import Snapshot
 
 
@@ -173,3 +176,45 @@ def test_number_words_to_be_sent_or_typed_stay_as_said(said, meant):
 @pytest.mark.parametrize("said", ["type a message for you is waiting", "type a note to self", "type a reply to all is not needed"])
 def test_literal_dictation_is_still_typed(said):
     assert Reflex([]).parse(said, Snapshot(""))[0].kind == "type"
+
+
+@pytest.mark.parametrize(("heard", "meant"), [("open google chrome open google chrome", "open google chrome"), ("Open Chrome. Open Chrome.", "Open Chrome"),
+                                             ("youtube kholo youtube kholo", "youtube kholo"), ("scroll down scroll down", "scroll down scroll down"),
+                                             ("type hello hello", "type hello hello"), ("press tab, press tab", "press tab, press tab"),
+                                             ("go to next tab, go to next tab", "go to next tab, go to next tab"),
+                                             ("open new window open new window", "open new window open new window")])
+def test_a_command_said_again_is_done_once(heard, meant):
+    assert once(heard) == meant
+
+
+class Diary:
+    def __init__(self):
+        self.kept = []
+
+    def remind(self, what, moment):
+        self.kept.append(what)
+        return True
+
+
+def test_a_reminder_passes_the_gate(monkeypatch):
+    mac, asked = world(), []
+    mac.diary = Diary()
+    engine = Engine(mac, confirm=lambda why, step: asked.append(step.kind) or False)
+    engine.confirm_all = True
+    assert not engine.run("remind me to call mum").ok
+    assert (asked, mac.diary.kept) == (["remind"], [])
+
+
+def test_an_unexpected_fault_does_not_lose_the_request(monkeypatch):
+    engine = Engine(world())
+    monkeypatch.setattr(engine, "_run", lambda *a: (_ for _ in ()).throw(KeyError("private words")))
+    result = engine.run("open notes")
+    assert not result.ok and "KeyError" in result.message and "private" not in result.message
+
+
+def test_an_old_stop_does_not_refuse_a_reminder():
+    mac = world()
+    mac.diary = Diary()
+    engine = Engine(mac)
+    engine.stop()
+    assert engine.run("remind me to call mum").ok and mac.diary.kept == ["call mum"]

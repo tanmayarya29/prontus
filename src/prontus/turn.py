@@ -108,9 +108,25 @@ _DAY = r"today|tomorrow|tonight|yesterday|aaj|kal|parso|monday|tuesday|wednesday
 _TAIL = re.compile(rf"^(.*\b(?:to|in|on|at|for|from|with|of|into|ko|pe|par|mein|{_VERBS})\s+(?:the |my |a )?)(\S+(?: \S+){{0,2}})$", re.I)
 
 
+# Said again because nothing seemed to happen. Only for what is the same done once or twice: "scroll down scroll down" means twice.
+_TWICE_OVER = re.compile(r"(.{4,}?)[\s,.!?।;]+(?:(?:and|then|aur)[\s,]+)?\1[\s.!?।]*", re.I)
+_ONCE_IS_ENOUGH = re.compile(rf"{_POLITE}(?:(?:yeah|yes|ok|okay)[\s,]+)?(?:open|launch|start|switch to|go to)\b|.*(?:\bkholo|\bkhol do|खोलो|खोल दो)$", re.I)
+
+
+_ONE_MORE = re.compile(r"\b(?:new|another|next|previous|naya|nayi|agla|agli|pichla|pichli)\b|नया|नई|अगला|पिछला", re.I)
+
+
+def once(text: str) -> str:
+    """ "Open Chrome open Chrome" is "Open Chrome"."""
+    if (m := _TWICE_OVER.fullmatch(text)) and _ONCE_IS_ENOUGH.match(m[1]) and not _ONE_MORE.search(m[1]):
+        return m[1]
+    return text
+
+
 def settled(text: str, names: Iterable[str] = ()) -> str:
     """ "Open Chrome, no no, Safari" is "Open Safari". Only where it is plain what replaces what; otherwise the model sees all of it."""
-    pieces = [p for p in _REPAIR.split(bare(text)) if p and p.strip()]
+    text = once(bare(text))
+    pieces = [p for p in _REPAIR.split(text) if p and p.strip()]
     if len(pieces) < 2 or _WRITES.match(text):
         return bare(text)
     left, right = pieces[0].strip(" ,."), pieces[-1].strip()
