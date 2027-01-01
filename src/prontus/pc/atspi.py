@@ -7,13 +7,35 @@ from __future__ import annotations
 
 import threading
 
-from jeepney import DBusAddress, MessageType, Properties, new_method_call
-
 REGISTRY = ("org.a11y.atspi.Registry", "/org/a11y/atspi/accessible/root")
 NULL_PATH = "/org/a11y/atspi/null"
 TIMEOUT = 0.6
 # Numbers from at-spi2-core's AtspiStateType.
-ACTIVE, CHECKED, EDITABLE, ENABLED, FOCUSED, MODAL, SELECTED, SENSITIVE, SHOWING, VISIBLE, IS_DEFAULT = 1, 4, 7, 8, 12, 16, 23, 24, 25, 30, 39
+ACTIVE, CHECKED, EDITABLE, ENABLED, FOCUSED, MODAL, SELECTED, SENSITIVE, SHOWING, VISIBLE, IS_DEFAULT = (
+    1,
+    4,
+    7,
+    8,
+    12,
+    16,
+    23,
+    24,
+    25,
+    30,
+    39,
+)
+
+
+def _address(path: str, name: str, interface: str):
+    from jeepney import DBusAddress  # imported when first used, so the rest works without it
+
+    return DBusAddress(path, name, interface if "." in interface else f"org.a11y.atspi.{interface}")
+
+
+def _properties(path: str, name: str, interface: str):
+    from jeepney import Properties
+
+    return Properties(_address(path, name, interface))
 
 
 class AtspiError(Exception):
@@ -28,16 +50,15 @@ class Bus:
         self._lock = threading.Lock()
 
     def call(self, name: str, path: str, interface: str, method: str, signature: str = "", *body):
-        message = new_method_call(DBusAddress(path, name, f"org.a11y.atspi.{interface}" if "." not in interface else interface),
-                                  method, signature or None, body)
-        return self._send(message)
+        from jeepney import new_method_call
+
+        return self._send(new_method_call(_address(path, name, interface), method, signature or None, body))
 
     def get(self, name: str, path: str, interface: str, prop: str):
-        address = DBusAddress(path, name, f"org.a11y.atspi.{interface}" if "." not in interface else interface)
-        return self._send(Properties(address).get(prop))[0][1]
+        return self._send(_properties(path, name, interface).get(prop))[0][1]
 
     def set(self, name: str, path: str, interface: str, prop: str, signature: str, value) -> None:
-        self._send(Properties(DBusAddress(path, name, interface)).set(prop, signature, value))
+        self._send(_properties(path, name, interface).set(prop, signature, value))
 
     def _send(self, message):
         try:
@@ -45,6 +66,8 @@ class Bus:
                 reply = self.connection.send_and_get_reply(message, timeout=TIMEOUT)
         except (TimeoutError, OSError) as e:
             raise AtspiError("the app did not answer") from e
+        from jeepney import MessageType
+
         if reply.header.message_type == MessageType.error:
             raise AtspiError(str(reply.body[0] if reply.body else "the app refused"))
         return reply.body
@@ -132,8 +155,9 @@ class Node:
         return ok
 
     def pid(self) -> int:
-        return self.bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID",
-                             "s", self.name)[0]
+        return self.bus.call(
+            "org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "GetConnectionUnixProcessID", "s", self.name
+        )[0]
 
 
 def desktop(bus: Bus) -> list[Node]:

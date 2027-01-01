@@ -39,8 +39,18 @@ def _windows(question: str, name: str) -> bool:
 
 def _linux(question: str, name: str) -> bool:
     if shutil.which("zenity"):
-        cmd = ["zenity", "--question", f"--title={name}", f"--text={question}", "--no-markup", "--default-cancel",
-               "--ok-label=Do it", "--cancel-label=Don't", f"--timeout={SECONDS}", "--width=420"]
+        cmd = [
+            "zenity",
+            "--question",
+            f"--title={name}",
+            f"--text={question}",
+            "--no-markup",
+            "--default-cancel",
+            "--ok-label=Do it",
+            "--cancel-label=Don't",
+            f"--timeout={SECONDS}",
+            "--width=420",
+        ]
     elif shutil.which("kdialog"):
         cmd = ["kdialog", "--title", name, "--warningcontinuecancel", question]
     else:
@@ -50,9 +60,11 @@ def _linux(question: str, name: str) -> bool:
 
 def _tk(question: str, name: str) -> bool:
     """In a process of its own, because Tk wants the main thread."""
-    code = ("import sys,tkinter as tk,tkinter.messagebox as m;r=tk.Tk();r.withdraw();r.attributes('-topmost',True);"
-            f"r.after({SECONDS * 1000},lambda:sys.exit(1));"
-            "sys.exit(0 if m.askyesno(sys.argv[1],sys.argv[2],default='no',icon='warning') else 1)")
+    code = (
+        "import sys,tkinter as tk,tkinter.messagebox as m;r=tk.Tk();r.withdraw();r.attributes('-topmost',True);"
+        f"r.after({SECONDS * 1000},lambda:sys.exit(1));"
+        "sys.exit(0 if m.askyesno(sys.argv[1],sys.argv[2],default='no',icon='warning') else 1)"
+    )
     return subprocess.run([sys.executable, "-c", code, name, question], capture_output=True, timeout=SECONDS + 5).returncode == 0
 
 

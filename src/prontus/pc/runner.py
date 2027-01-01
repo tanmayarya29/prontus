@@ -101,7 +101,13 @@ class Runner:
             case "stop":
                 self.stop()
             case "status":
-                return {"ok": True, "accessibility": True, "stop_keys": True, "shortcuts": len(self.cfg.keys), "scripts": self.allow_scripts}
+                return {
+                    "ok": True,
+                    "accessibility": True,
+                    "stop_keys": True,
+                    "shortcuts": len(self.cfg.keys),
+                    "scripts": self.allow_scripts,
+                }
             case "ask" if not self.allow_scripts:
                 return {"ok": False, "message": "Requests from scripts are off. Turn them on with: prontus scripts on"}
             case "ask" if str(message.get("text", "")).strip():
@@ -171,8 +177,14 @@ class Runner:
             if box:
                 box.put({"ok": result.ok, "message": result.message or ("Done." if result.ok else "Stopped.")})
             who = self.engine.by if result.model_calls else "no model"
-            self.show({"status": f"{'Done' if result.ok else 'Not done'}  ·  {time.monotonic() - started:.2f} s, {who}",
-                       "mood": "done" if result.ok else "stopped", "reply": result.message, "card": result.card})
+            self.show(
+                {
+                    "status": f"{'Done' if result.ok else 'Not done'}  ·  {time.monotonic() - started:.2f} s, {who}",
+                    "mood": "done" if result.ok else "stopped",
+                    "reply": result.message,
+                    "card": result.card,
+                }
+            )
             self.window_tell({"finished": True})
 
     def _on_event(self, kind: str, text: str) -> None:

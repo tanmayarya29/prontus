@@ -14,10 +14,21 @@ from collections.abc import Callable
 from prontus.pc.keys import split
 
 _MOD_VKS = {"ctrl": 0x11, "alt": 0x12, "shift": 0x10}
-_VKS = {"space": 0x20, ".": 0xBE, ",": 0xBC, "escape": 0x1B, **{c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"},
-        **{f"f{n}": 0x6F + n for n in range(1, 13)}}
-_SYMS = {"space": 0x20, ".": 0x2E, ",": 0x2C, **{c: ord(c) for c in "abcdefghijklmnopqrstuvwxyz0123456789"},
-         **{f"f{n}": 0xFFBD + n for n in range(1, 13)}}
+_VKS = {
+    "space": 0x20,
+    ".": 0xBE,
+    ",": 0xBC,
+    "escape": 0x1B,
+    **{c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"},
+    **{f"f{n}": 0x6F + n for n in range(1, 13)},
+}
+_SYMS = {
+    "space": 0x20,
+    ".": 0x2E,
+    ",": 0x2C,
+    **{c: ord(c) for c in "abcdefghijklmnopqrstuvwxyz0123456789"},
+    **{f"f{n}": 0xFFBD + n for n in range(1, 13)},
+}
 ESCAPE = "escape"
 
 
@@ -29,8 +40,14 @@ def chord(keys: str) -> tuple[frozenset[str], str]:
 class Takeover:
     """The part that decides, fed by whichever system hears the events."""
 
-    def __init__(self, *, running: Callable[[], bool], on_stop: Callable[[], None], keys: dict[str, Callable[[], None]],
-                 pause_on_mouse: bool = True) -> None:
+    def __init__(
+        self,
+        *,
+        running: Callable[[], bool],
+        on_stop: Callable[[], None],
+        keys: dict[str, Callable[[], None]],
+        pause_on_mouse: bool = True,
+    ) -> None:
         self._running, self._on_stop, self._mouse = running, on_stop, pause_on_mouse
         self._keys = {chord(k): action for k, action in keys.items()}
         self._escape_at = self._moved_at = 0.0
@@ -82,12 +99,23 @@ def _windows(takeover: Takeover) -> None:
     user32 = ctypes.WinDLL("user32", use_last_error=True)
 
     class Keyboard(ctypes.Structure):
-        _fields_ = [("vk", wintypes.DWORD), ("scan", wintypes.DWORD), ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
-                    ("extra", ctypes.c_size_t)]
+        _fields_ = [
+            ("vk", wintypes.DWORD),
+            ("scan", wintypes.DWORD),
+            ("flags", wintypes.DWORD),
+            ("time", wintypes.DWORD),
+            ("extra", ctypes.c_size_t),
+        ]
 
     class Mouse(ctypes.Structure):
-        _fields_ = [("x", wintypes.LONG), ("y", wintypes.LONG), ("data", wintypes.DWORD), ("flags", wintypes.DWORD),
-                    ("time", wintypes.DWORD), ("extra", ctypes.c_size_t)]
+        _fields_ = [
+            ("x", wintypes.LONG),
+            ("y", wintypes.LONG),
+            ("data", wintypes.DWORD),
+            ("flags", wintypes.DWORD),
+            ("time", wintypes.DWORD),
+            ("extra", ctypes.c_size_t),
+        ]
 
     names = {code: name for name, code in _VKS.items()}
     proc_type = ctypes.WINFUNCTYPE(ctypes.c_ssize_t, ctypes.c_int, wintypes.WPARAM, wintypes.LPARAM)
@@ -158,8 +186,11 @@ def _x11(takeover: Takeover, backend) -> None:
                 if event.type == X.KeyPress:
                     name = names.get(talk.keycode_to_keysym(event.detail, 0))
                     if name:
-                        held = frozenset(m for m, bit in (("ctrl", X.ControlMask), ("alt", X.Mod1Mask), ("shift", X.ShiftMask))
-                                         if event.state & bit)
+                        held = frozenset(
+                            m
+                            for m, bit in (("ctrl", X.ControlMask), ("alt", X.Mod1Mask), ("shift", X.ShiftMask))
+                            if event.state & bit
+                        )
                         takeover.key(held, name, time.monotonic())
                 elif event.type == X.ButtonPress and event.detail in (1, 3):
                     takeover.click()
@@ -168,8 +199,21 @@ def _x11(takeover: Takeover, backend) -> None:
         except Exception:
             pass
 
-    context = listen.record_create_context(0, [record.AllClients], [{
-        "core_requests": (0, 0), "core_replies": (0, 0), "ext_requests": (0, 0, 0, 0), "ext_replies": (0, 0, 0, 0),
-        "delivered_events": (0, 0), "device_events": (X.KeyPress, X.MotionNotify), "errors": (0, 0),
-        "client_started": False, "client_died": False}])
+    context = listen.record_create_context(
+        0,
+        [record.AllClients],
+        [
+            {
+                "core_requests": (0, 0),
+                "core_replies": (0, 0),
+                "ext_requests": (0, 0, 0, 0),
+                "ext_replies": (0, 0, 0, 0),
+                "delivered_events": (0, 0),
+                "device_events": (X.KeyPress, X.MotionNotify),
+                "errors": (0, 0),
+                "client_started": False,
+                "client_died": False,
+            }
+        ],
+    )
     listen.record_enable_context(context, got)

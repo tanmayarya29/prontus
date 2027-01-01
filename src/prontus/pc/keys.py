@@ -9,12 +9,28 @@ from __future__ import annotations
 MODS = ("cmd", "ctrl", "alt", "shift", "fn")
 # What a Mac shortcut is on a PC, where swapping cmd for ctrl is not enough.
 SPECIAL = {
-    "cmd+q": "alt+f4", "cmd+tab": "alt+tab", "cmd+shift+tab": "alt+shift+tab",
-    "cmd+left": "home", "cmd+right": "end", "cmd+up": "ctrl+home", "cmd+down": "ctrl+end",
-    "cmd+shift+left": "shift+home", "cmd+shift+right": "shift+end", "cmd+shift+up": "ctrl+shift+home", "cmd+shift+down": "ctrl+shift+end",
-    "cmd+[": "alt+left", "cmd+]": "alt+right", "cmd+shift+[": "ctrl+pageup", "cmd+shift+]": "ctrl+pagedown",
-    "alt+left": "ctrl+left", "alt+right": "ctrl+right", "alt+shift+left": "ctrl+shift+left", "alt+shift+right": "ctrl+shift+right",
-    "alt+delete": "ctrl+delete", "cmd+delete": "forwarddelete", "cmd+shift+z": "ctrl+y",
+    "cmd+q": "alt+f4",
+    "cmd+tab": "alt+tab",
+    "cmd+shift+tab": "alt+shift+tab",
+    "cmd+left": "home",
+    "cmd+right": "end",
+    "cmd+up": "ctrl+home",
+    "cmd+down": "ctrl+end",
+    "cmd+shift+left": "shift+home",
+    "cmd+shift+right": "shift+end",
+    "cmd+shift+up": "ctrl+shift+home",
+    "cmd+shift+down": "ctrl+shift+end",
+    "cmd+[": "alt+left",
+    "cmd+]": "alt+right",
+    "cmd+shift+[": "ctrl+pageup",
+    "cmd+shift+]": "ctrl+pagedown",
+    "alt+left": "ctrl+left",
+    "alt+right": "ctrl+right",
+    "alt+shift+left": "ctrl+shift+left",
+    "alt+shift+right": "ctrl+shift+right",
+    "alt+delete": "ctrl+delete",
+    "cmd+delete": "forwarddelete",
+    "cmd+shift+z": "ctrl+y",
 }
 _BACK = {"alt+f4": "cmd+q", "ctrl+y": "cmd+shift+z"}
 

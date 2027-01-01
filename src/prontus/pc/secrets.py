@@ -44,8 +44,12 @@ def save_key(name: str, key: str) -> bool:
             if sealed is None:
                 return False
         elif shutil.which("secret-tool"):
-            done = subprocess.run(["secret-tool", "store", "--label", f"Prontus {name}", "service", "prontus", "name", name],
-                                  input=key.encode(), capture_output=True, timeout=60)
+            done = subprocess.run(
+                ["secret-tool", "store", "--label", f"Prontus {name}", "service", "prontus", "name", name],
+                input=key.encode(),
+                capture_output=True,
+                timeout=60,
+            )
             if done.returncode == 0:
                 _file(name).unlink(missing_ok=True)
                 return True

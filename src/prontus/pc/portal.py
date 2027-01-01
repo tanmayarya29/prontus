@@ -15,7 +15,9 @@ from prontus import config
 from prontus.backends.base import ActionFailed
 from prontus.pc.keynames import SYMS, keysym
 
-_DESKTOP = DBusAddress("/org/freedesktop/portal/desktop", "org.freedesktop.portal.Desktop", "org.freedesktop.portal.RemoteDesktop")
+_DESKTOP = DBusAddress(
+    "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Desktop", "org.freedesktop.portal.RemoteDesktop"
+)
 
 
 class Portal:
@@ -43,7 +45,9 @@ class Portal:
         saved = Path(config.HOME) / "wayland.token"
         try:
             self._connection = open_dbus_connection(bus="SESSION")
-            results = self._request("CreateSession", "a{sv}", (), {"session_handle_token": ("s", f"prontus{secrets.token_hex(4)}")})
+            results = self._request(
+                "CreateSession", "a{sv}", (), {"session_handle_token": ("s", f"prontus{secrets.token_hex(4)}")}
+            )
             session = results["session_handle"][1]
             options = {"types": ("u", 1), "persist_mode": ("u", 2)}  # keyboard only, remembered until taken back
             if saved.exists():
@@ -60,7 +64,8 @@ class Portal:
 
     def _key(self, sym: int, down: bool) -> None:
         self._connection.send_and_get_reply(
-            new_method_call(_DESKTOP, "NotifyKeyboardKeysym", "oa{sv}iu", (self._session, {}, sym, 1 if down else 0)))
+            new_method_call(_DESKTOP, "NotifyKeyboardKeysym", "oa{sv}iu", (self._session, {}, sym, 1 if down else 0))
+        )
 
     def keys(self, mods: list[str], last: str) -> None:
         self._open()

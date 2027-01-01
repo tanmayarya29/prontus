@@ -1,0 +1,318 @@
+"""The Windows and Linux parts that can run anywhere: everything here is a stand-in, nothing touches the computer."""
+
+import json
+import queue
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from prontus.backends import linux
+from prontus.backends.base import ActionFailed
+from prontus.backends.desktop import Desktop, app_name, pieces
+from prontus.config import Config
+from prontus.engine import Engine
+from prontus.pc import atspi, dialog, hotkeys, keys, pages, secrets
+from prontus.pc.runner import Runner
+from prontus.safety import FORBIDDEN_APPS, TERMINALS
+from prontus.types import Step
+
+
+@pytest.mark.parametrize(
+    ("written", "canon"),
+    [("ctrl+a", "cmd+a"), ("alt+f4", "cmd+q"), ("ctrl+shift+z", "cmd+shift+z"), ("ctrl+y", "cmd+shift+z"), ("return", "return")],
+)
+def test_pc_shortcuts_are_judged_as_what_they_do(written, canon):
+    assert keys.canonical(written) == canon
+
+
+@pytest.mark.parametrize(
+    ("canon", "terminal", "pressed"),
+    [
+        ("cmd+c", False, (["ctrl"], "c")),
+        ("cmd+c", True, (["ctrl", "shift"], "c")),
+        ("cmd+q", False, (["alt"], "f4")),
+        ("cmd+delete", False, ([], "forwarddelete")),
+    ],
+)
+def test_shortcuts_are_pressed_the_pc_way(canon, terminal, pressed):
+    mods, last = keys.to_pc(canon, terminal)
+    assert (sorted(mods), last) == (sorted(pressed[0]), pressed[1])
+
+
+def test_apps_get_the_names_the_safety_gate_knows():
+    assert app_name("WindowsTerminal.exe").lower() in TERMINALS
+    assert app_name("powershell.exe").lower() in TERMINALS
+    assert app_name("consent.exe").lower() in FORBIDDEN_APPS
+    assert app_name("KeePassXC.exe").lower() in FORBIDDEN_APPS
+    assert app_name("explorer.exe") == "File Explorer"
+
+
+def test_typing_is_split_so_it_can_be_stopped():
+    assert list(pieces("ab\ncd", size=18)) == ["ab", "\n", "cd"]
+    assert "".join(pieces("x" * 50)) == "x" * 50
+
+
+class Fake(Desktop):
+    def __init__(self):
+        super().__init__()
+        self.sent, self.front, self.board, self.edited = [], 1, "mine", []
+
+    def _front_id(self):
+        return self.front
+
+    def _front_box(self):
+        return None
+
+    def _in_terminal(self):
+        return False
+
+    def _keys(self, mods, last):
+        self.sent.append("+".join([*mods, last]))
+
+    def _letters(self, text):
+        self.sent.append(text)
+
+    def _clipboard(self):
+        return self.board
+
+    def _set_clipboard(self, text):
+        self.board = text
+        return True
+
+    def _edit(self, path):
+        self.edited.append(path)
+
+
+def test_paste_gives_the_clipboard_back():
+    pc = Fake()
+    pc.perform(Step("type", text="hello", keys="paste"), None)
+    assert pc.sent == ["ctrl+v"] and pc.board == "mine"
+
+
+def test_typing_stops_if_another_app_takes_over():
+    pc = Fake()
+    pc._letters = lambda text: setattr(pc, "front", 2)
+    with pytest.raises(ActionFailed, match="Another app"):
+        pc.perform(Step("type", text="x" * 200), None)
+
+
+def test_a_stop_is_honoured_before_anything_is_pressed():
+    pc = Fake()
+    pc.interrupted = lambda: True
+    with pytest.raises(ActionFailed):
+        pc.perform(Step("press", keys="cmd+s"), None)
+    assert pc.sent == []
+
+
+def test_a_new_file_never_replaces_one_and_is_only_opened_in_an_editor(tmp_path, monkeypatch):
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    pc = Fake()
+    pc.perform(Step("file", label="../../run.bat", text="one"), None)
+    pc.perform(Step("file", label="run.bat", text="two"), None)
+    folder = tmp_path / "Documents" / "Prontus"
+    assert [p.parent for p in pc.edited] == [folder, folder]
+    assert (folder / "run.bat").read_text() == "one\n" and (folder / "run 2.bat").read_text() == "two\n"
+
+
+# ---- Linux, with a pretend accessibility bus
+
+
+def _bits(*names):
+    return sum(1 << getattr(atspi, n) for n in names)
+
+
+SEEN = ("SHOWING", "ENABLED")
+
+
+class FakeBus:
+    def __init__(self, tree):
+        self.tree, self.did = tree, []
+
+    def call(self, name, path, interface, method, signature="", *body):
+        node = self.tree.get(path, {})
+        match method:
+            case "GetChildren":
+                return ([(name or "app", child) for child in node.get("children", [])],)
+            case "GetRoleName":
+                return (node.get("role", "filler"),)
+            case "GetState":
+                state = node.get("state", _bits(*SEEN))
+                return ([state & 0xFFFFFFFF, state >> 32],)
+            case "GetExtents":
+                return ((10, 20, 100, 30),)
+            case "GetText":
+                return (node.get("text", ""),)
+            case "DoAction":
+                self.did.append(path)
+                return (True,)
+            case "GetConnectionUnixProcessID":
+                return (4242,)
+        raise atspi.AtspiError(method)
+
+    def get(self, name, path, interface, prop):
+        node = self.tree.get(path, {})
+        return {"Name": node.get("name", ""), "CharacterCount": len(node.get("text", "")), "NActions": 1}.get(prop, "")
+
+
+class FakeX:
+    acted_at = 0.0
+
+    def active(self):
+        return 7, 4242, "Draft"
+
+    def screen(self):
+        return 1920.0, 1080.0
+
+
+def _linux(**window):
+    tree = {
+        atspi.REGISTRY[1]: {"children": ["/app"]},
+        "/app": {"name": "gedit", "children": ["/win"]},
+        "/win": {"role": "frame", "state": _bits(*SEEN, "ACTIVE"), "children": ["/save", "/pw", "/box", "/hidden"], **window},
+        "/save": {"role": "push button", "name": "Save"},
+        "/pw": {"role": "password text", "name": "Password", "text": "hunter2", "state": _bits(*SEEN, "EDITABLE")},
+        "/box": {"role": "text", "name": "Body", "text": "hello", "state": _bits(*SEEN, "EDITABLE", "FOCUSED")},
+        "/hidden": {"role": "push button", "name": "Ghost", "state": 0},
+    }
+    return linux.LinuxBackend(bus=FakeBus(tree), x11=FakeX())
+
+
+def test_linux_reads_a_window_and_never_the_password():
+    snap = _linux().snapshot()
+    assert snap.title == "Draft"
+    found = {e.label: e for e in snap.elements}
+    assert "Ghost" not in found
+    assert found["Password"].secure and found["Password"].value == ""
+    assert found["Body"].role == "field" and found["Body"].value == "hello" and found["Body"].focused
+
+
+def test_linux_presses_a_button_through_accessibility():
+    pc = _linux()
+    save = next(e for e in pc.snapshot().elements if e.label == "Save")
+    pc.perform(Step("click", label="Save"), save)
+    assert pc.bus.did == ["/save"]
+
+
+def test_the_engine_will_not_type_a_password_on_linux():
+    pc = _linux()
+    pc.bus.tree["/box"]["state"] = _bits(*SEEN, "EDITABLE")
+    pc.bus.tree["/pw"]["state"] = _bits(*SEEN, "EDITABLE", "FOCUSED")
+    result = Engine(pc, confirm=lambda *a: True).run("type hunter2")
+    assert not result.ok and "password" in result.message
+
+
+def test_desktop_entries_skip_hidden_apps(tmp_path):
+    (tmp_path / "a.desktop").write_text("[Desktop Entry]\nType=Application\nName=Writer\n")
+    (tmp_path / "b.desktop").write_text("[Desktop Entry]\nType=Application\nName=Helper\nNoDisplay=true\n")
+    assert list(linux.desktop_entries([tmp_path])) == ["Writer"]
+
+
+# ---- taking over, the question, keys for models
+
+
+def _takeover(running=True):
+    seen = []
+    takeover = hotkeys.Takeover(
+        running=lambda: running, on_stop=lambda: seen.append("stop"), keys={"ctrl+alt+p": lambda: seen.append("show")}
+    )
+    return takeover, seen
+
+
+def test_escape_twice_stops_and_once_does_not():
+    takeover, seen = _takeover()
+    takeover.key(frozenset(), "escape", 10)
+    takeover.key(frozenset(), "escape", 12)
+    assert seen == []
+    takeover.key(frozenset(), "escape", 12.5)
+    assert seen == ["stop"]
+
+
+def test_a_shortcut_and_a_grabbed_mouse():
+    takeover, seen = _takeover()
+    takeover.key(frozenset({"ctrl", "alt"}), "p", 1)
+    takeover.move(0, 0, 1)
+    takeover.move(10, 0, 1.1)
+    assert seen == ["show"]
+    takeover.move(100, 0, 1.2)
+    assert seen == ["show", "stop"]
+
+
+def test_the_mouse_is_left_alone_when_nothing_runs():
+    takeover, seen = _takeover(running=False)
+    takeover.click()
+    takeover.move(0, 0, 1)
+    takeover.move(500, 500, 1.1)
+    assert seen == []
+
+
+@pytest.mark.parametrize("error", [OSError(), subprocess.TimeoutExpired("zenity", 1)])
+def test_a_question_that_cannot_be_asked_is_a_no(monkeypatch, error):
+    def broken(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr(dialog.sys, "platform", "linux")
+    monkeypatch.setattr(dialog.shutil, "which", lambda name: "/usr/bin/zenity")
+    monkeypatch.setattr(dialog.subprocess, "run", broken)
+    assert dialog.ask("Send it?") is False
+
+
+def test_a_key_is_kept_in_a_file_only_the_owner_reads(tmp_path, monkeypatch):
+    monkeypatch.setattr(secrets.sys, "platform", "linux")
+    monkeypatch.setattr(secrets.shutil, "which", lambda name: None)
+    monkeypatch.setattr(secrets.config, "HOME", tmp_path)
+    assert secrets.save_key("openai", "k-1") and secrets.read_key("openai") == "k-1"
+    assert (tmp_path / "keys" / "openai").stat().st_mode & 0o077 == 0 or __import__("os").name == "nt"
+    with pytest.raises(ValueError):
+        secrets.save_key("../x", "k")
+
+
+# ---- the pages and the running app
+
+
+def test_the_pages_have_a_strict_policy_and_no_blanks_left():
+    for page in (pages.window_page("Prontus", None), pages.bar_page('A"<b>')):
+        assert "default-src 'none'" in page and "{{" not in page
+    assert "<b>" not in pages.bar_page('A"<b>')
+
+
+def test_what_is_shown_cannot_become_code():
+    nasty = {"status": "</script>\u2028\"'); alert(1); ('"}
+    text = pages.as_script(nasty)
+    assert "</script>" not in text and "\u2028" not in text
+    inner = text[text.index("(") + 1 : text.rindex(")")]
+    assert json.loads(json.loads(inner)) == nasty
+
+
+def _runner(mac, **cfg):
+    events = queue.Queue()
+    runner = Runner(Engine(mac), Config(**cfg), lambda *a: False)
+    runner.show = events.put
+    return runner, events
+
+
+def _until(events, word):
+    while word not in (event := events.get(timeout=5)).get("status", ""):
+        pass
+    return event
+
+
+def test_the_runner_does_a_request_and_says_how_long(mac):
+    runner, events = _runner(mac)
+    runner.ask("open notes")
+    assert "Done" in _until(events, "Done")["status"]
+    assert "open Notes" in mac.log
+
+
+def test_scripts_are_refused_until_the_owner_allows_them(mac):
+    runner, _ = _runner(mac)
+    assert not runner.handle({"do": "ask", "text": "open notes"})["ok"]
+    assert mac.log == []
+
+
+def test_only_a_click_can_say_yes_to_the_question_on_screen(mac):
+    runner, events = _runner(mac)
+    runner.engine._asking = True
+    runner.ask("yes")
+    assert "answer the question" in events.get(timeout=5)["status"]
+    assert mac.log == []

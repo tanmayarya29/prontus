@@ -60,9 +60,21 @@ class UI:
         screen = webview.screens[0]
         x, y = max(0, (screen.width - BAR_WIDTH) // 2), max(0, screen.height - BAR_TALL - 90)
         # A see-through window is only dependable with WebView2, so elsewhere the card fills it.
-        self._bar = webview.create_window(name, html=pages.bar_page(name), js_api=self._api, width=BAR_WIDTH, height=BAR_LOW, x=x, y=y,
-                                          min_size=(360, BAR_LOW), frameless=True, on_top=True, easy_drag=False,
-                                          transparent=sys.platform == "win32", background_color="#1e1e21")
+        self._bar = webview.create_window(
+            name,
+            html=pages.bar_page(name),
+            js_api=self._api,
+            width=BAR_WIDTH,
+            height=BAR_LOW,
+            x=x,
+            y=y,
+            min_size=(360, BAR_LOW),
+            frameless=True,
+            on_top=True,
+            easy_drag=False,
+            transparent=sys.platform == "win32",
+            background_color="#1e1e21",
+        )
         runner.show, runner.open_window = self.send_bar, self.open_window
         runner.raise_bar, runner.hide_bar, runner.window_tell = self.raise_bar, self.hide, self.send_window
 
@@ -90,8 +102,14 @@ class UI:
     def open_window(self, page: str = "") -> None:
         if self._window is None:
             self._ready = False
-            self._window = webview.create_window(self.name, html=pages.window_page(self.name, for_window()), js_api=self._api,
-                                                 width=940, height=660, min_size=(720, 520))
+            self._window = webview.create_window(
+                self.name,
+                html=pages.window_page(self.name, for_window()),
+                js_api=self._api,
+                width=940,
+                height=660,
+                min_size=(720, 520),
+            )
             self._window.events.closed += self._closed
         else:
             self._window.show()

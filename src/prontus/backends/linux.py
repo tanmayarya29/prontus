@@ -16,12 +16,36 @@ from prontus.system import FOLDERS
 from prontus.types import Element, Rect, Snapshot
 
 ROLES = {
-    "push button": "button", "button": "button", "toggle button": "checkbox", "link": "link", "check box": "checkbox",
-    "switch": "checkbox", "entry": "field", "password text": "field", "spin button": "field", "editbar": "field", "terminal": "field",
-    "text": "field", "combo box": "popup", "menu item": "menuitem", "check menu item": "menuitem", "radio menu item": "menuitem",
-    "menu": "menu", "list item": "row", "table row": "row", "tree item": "row", "table cell": "cell", "label": "text",
-    "static": "text", "heading": "text", "paragraph": "text", "slider": "slider", "radio button": "radio", "page tab": "tab",
-    "image": "image", "icon": "image",
+    "push button": "button",
+    "button": "button",
+    "toggle button": "checkbox",
+    "link": "link",
+    "check box": "checkbox",
+    "switch": "checkbox",
+    "entry": "field",
+    "password text": "field",
+    "spin button": "field",
+    "editbar": "field",
+    "terminal": "field",
+    "text": "field",
+    "combo box": "popup",
+    "menu item": "menuitem",
+    "check menu item": "menuitem",
+    "radio menu item": "menuitem",
+    "menu": "menu",
+    "list item": "row",
+    "table row": "row",
+    "tree item": "row",
+    "table cell": "cell",
+    "label": "text",
+    "static": "text",
+    "heading": "text",
+    "paragraph": "text",
+    "slider": "slider",
+    "radio button": "radio",
+    "page tab": "tab",
+    "image": "image",
+    "icon": "image",
 }
 BROWSERS = {"Google Chrome", "Chromium", "Firefox", "Brave Browser", "Microsoft Edge"}
 
@@ -45,8 +69,10 @@ def desktop_entries(folders: list[Path]) -> dict[str, str]:
                 continue
             entry = text.split("[Desktop Entry]", 1)[-1].split("\n[", 1)[0]
             fields = dict(line.split("=", 1) for line in entry.splitlines() if "=" in line and not line.startswith("#"))
-            if fields.get("Type", "").strip() != "Application" or "true" in {fields.get("NoDisplay", "").strip(),
-                                                                            fields.get("Hidden", "").strip()}:
+            if fields.get("Type", "").strip() != "Application" or "true" in {
+                fields.get("NoDisplay", "").strip(),
+                fields.get("Hidden", "").strip(),
+            }:
                 continue
             if name := fields.get("Name", "").strip():
                 found.setdefault(name, str(path))
@@ -244,8 +270,16 @@ class LinuxBackend(Desktop):
             return Snapshot(name, title, screen=self._screen())
         elements, partial, _, default = self._walk(window, name in BROWSERS)
         dialog = self._dialog(window)
-        return snapshot_of(name, title, elements, self._screen(), partial=partial, dialog=dialog,
-                           default=default if dialog else "", window=self._rect(window))
+        return snapshot_of(
+            name,
+            title,
+            elements,
+            self._screen(),
+            partial=partial,
+            dialog=dialog,
+            default=default if dialog else "",
+            window=self._rect(window),
+        )
 
     def glance(self) -> Snapshot:
         window, name, title = self._front()
@@ -253,8 +287,15 @@ class LinuxBackend(Desktop):
             return Snapshot(name, title, screen=self._screen())
         _, _, focused, default = self._walk(window, name in BROWSERS)
         dialog = self._dialog(window)
-        return snapshot_of(name, title, [focused] if focused else [], self._screen(), dialog=dialog,
-                           default=default if dialog else "", window=self._rect(window))
+        return snapshot_of(
+            name,
+            title,
+            [focused] if focused else [],
+            self._screen(),
+            dialog=dialog,
+            default=default if dialog else "",
+            window=self._rect(window),
+        )
 
     def _again(self, element: Element) -> Element | None:
         try:
@@ -279,8 +320,9 @@ class LinuxBackend(Desktop):
     @staticmethod
     def locked() -> bool:
         try:
-            done = subprocess.run(["loginctl", "show-session", "self", "-p", "LockedHint", "--value"], capture_output=True,
-                                  text=True, timeout=3)
+            done = subprocess.run(
+                ["loginctl", "show-session", "self", "-p", "LockedHint", "--value"], capture_output=True, text=True, timeout=3
+            )
         except (OSError, subprocess.TimeoutExpired):
             return False
         return done.stdout.strip() == "yes"
@@ -405,17 +447,25 @@ class LinuxBackend(Desktop):
     def _launch(self, name: str) -> None:
         apps = self._apps or {}
         lower = {k.lower(): v for k, v in apps.items()}
-        aliases = {"terminal": ("terminal", "konsole", "console", "xfce terminal"), "file explorer": ("files", "dolphin", "thunar", "nemo"),
-                   "finder": ("files", "dolphin", "thunar"), "system settings": ("settings", "system settings"),
-                   "settings": ("settings", "system settings"), "notes": ("notes", "text editor", "gedit", "kate"),
-                   "textedit": ("text editor", "gedit", "kate"), "google chrome": ("google chrome", "chromium"),
-                   "firefox": ("firefox", "firefox web browser")}
+        aliases = {
+            "terminal": ("terminal", "konsole", "console", "xfce terminal"),
+            "file explorer": ("files", "dolphin", "thunar", "nemo"),
+            "finder": ("files", "dolphin", "thunar"),
+            "system settings": ("settings", "system settings"),
+            "settings": ("settings", "system settings"),
+            "notes": ("notes", "text editor", "gedit", "kate"),
+            "textedit": ("text editor", "gedit", "kate"),
+            "google chrome": ("google chrome", "chromium"),
+            "firefox": ("firefox", "firefox web browser"),
+        }
         path = next((lower[w] for w in (name.lower(), *aliases.get(name.lower(), ())) if w in lower), None)
         if path is None:
             raise ActionFailed(f"I did not find an app called {name}")
         command = ["gio", "launch", path] if shutil.which("gio") else ["gtk-launch", Path(path).stem]
         try:
-            subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detached())
+            subprocess.Popen(
+                command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detached()
+            )
         except OSError as e:
             raise ActionFailed(f"I could not open {name}") from e
 
@@ -439,37 +489,62 @@ class LinuxBackend(Desktop):
         sink = "@DEFAULT_AUDIO_SINK@"
         if command in {"volume up", "volume down"}:
             sign = "+" if command.endswith("up") else "-"
-            self._run(["wpctl", "set-volume", "-l", "1.0", sink, f"12%{sign}"],
-                      ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{sign}12%"], failed="I could not change the volume")
+            self._run(
+                ["wpctl", "set-volume", "-l", "1.0", sink, f"12%{sign}"],
+                ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{sign}12%"],
+                failed="I could not change the volume",
+            )
         elif command.startswith("volume "):
             level = int(command.split()[1])
-            self._run(["wpctl", "set-volume", sink, f"{level}%"], ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{level}%"],
-                      failed="I could not change the volume")
+            self._run(
+                ["wpctl", "set-volume", sink, f"{level}%"],
+                ["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{level}%"],
+                failed="I could not change the volume",
+            )
         elif command in {"mute", "unmute"}:
             on = "1" if command == "mute" else "0"
-            self._run(["wpctl", "set-mute", sink, on], ["pactl", "set-sink-mute", "@DEFAULT_SINK@", on],
-                      failed="I could not mute the sound")
+            self._run(
+                ["wpctl", "set-mute", sink, on],
+                ["pactl", "set-sink-mute", "@DEFAULT_SINK@", on],
+                failed="I could not mute the sound",
+            )
         elif command in {"play", "next", "previous"}:
             if shutil.which("playerctl"):
                 self._run(["playerctl", {"play": "play-pause"}.get(command, command)], failed="Nothing is playing")
             else:
                 self._keys([], {"play": "mediaplay", "next": "medianext", "previous": "mediaprevious"}[command])
         elif command.startswith("brightness"):
-            self._run(["brightnessctl", "set", "+10%" if command.endswith("up") else "10%-"], failed="I could not change the brightness")
+            self._run(
+                ["brightnessctl", "set", "+10%" if command.endswith("up") else "10%-"], failed="I could not change the brightness"
+            )
         elif command.startswith("dark"):
             scheme = "prefer-dark" if command == "dark on" else "default"
-            self._run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme],
-                      ["plasma-apply-colorscheme", "BreezeDark" if command == "dark on" else "BreezeLight"],
-                      failed="I could not change the colours")
+            self._run(
+                ["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme],
+                ["plasma-apply-colorscheme", "BreezeDark" if command == "dark on" else "BreezeLight"],
+                failed="I could not change the colours",
+            )
         elif command.startswith("folder"):
             name = command.removeprefix("folder ")
             where = "trash:///" if name == "trash" else str(Path.home() / {"movies": "Videos"}.get(name, FOLDERS[name]))
             subprocess.Popen(["xdg-open", where], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detached())
         elif command.startswith("settings"):
             page = command.removeprefix("settings ")
-            gnome = {"bluetooth": "bluetooth", "wifi": "wifi", "sound": "sound", "display": "display", "battery": "power",
-                     "keyboard": "keyboard", "trackpad": "mouse", "notifications": "notifications", "focus": "notifications",
-                     "wallpaper": "background", "privacy": "privacy", "storage": "info-overview", "software update": "info-overview"}
+            gnome = {
+                "bluetooth": "bluetooth",
+                "wifi": "wifi",
+                "sound": "sound",
+                "display": "display",
+                "battery": "power",
+                "keyboard": "keyboard",
+                "trackpad": "mouse",
+                "notifications": "notifications",
+                "focus": "notifications",
+                "wallpaper": "background",
+                "privacy": "privacy",
+                "storage": "info-overview",
+                "software update": "info-overview",
+            }
             tool = next((t for t in ("gnome-control-center", "systemsettings") if shutil.which(t)), None)
             if not tool:
                 raise ActionFailed("I do not know this desktop's settings")
@@ -492,7 +567,10 @@ class LinuxBackend(Desktop):
         elif command == "shut down":
             self._run(["systemctl", "poweroff"], failed="I could not shut down")
         elif command == "log out":
-            self._run(["gnome-session-quit", "--logout", "--no-prompt"], ["loginctl", "terminate-user", str(os.getuid())],
-                      failed="I could not log out")
+            self._run(
+                ["gnome-session-quit", "--logout", "--no-prompt"],
+                ["loginctl", "terminate-user", str(os.getuid())],
+                failed="I could not log out",
+            )
         else:
             raise ActionFailed("I cannot do that on Linux yet")

@@ -43,7 +43,13 @@ kernel32.GlobalLock.argtypes = kernel32.GlobalUnlock.argtypes = (wintypes.HGLOBA
 kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
 kernel32.GetCurrentProcess.restype = wintypes.HANDLE
 advapi32.OpenProcessToken.argtypes = (wintypes.HANDLE, wintypes.DWORD, ctypes.POINTER(wintypes.HANDLE))
-advapi32.GetTokenInformation.argtypes = (wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(wintypes.DWORD))
+advapi32.GetTokenInformation.argtypes = (
+    wintypes.HANDLE,
+    ctypes.c_int,
+    ctypes.c_void_p,
+    wintypes.DWORD,
+    ctypes.POINTER(wintypes.DWORD),
+)
 
 # Before any window or screen size is read, so that every number is in real pixels.
 try:
@@ -51,34 +57,104 @@ try:
 except (AttributeError, OSError):
     pass
 
-CONTROL = {50000: "button", 50002: "checkbox", 50003: "field", 50004: "field", 50005: "link", 50006: "image", 50007: "row",
-           50011: "menuitem", 50013: "radio", 50015: "slider", 50019: "tab", 50020: "text", 50024: "row", 50029: "row",
-           50030: "field", 50031: "button", 50035: "button"}
+CONTROL = {
+    50000: "button",
+    50002: "checkbox",
+    50003: "field",
+    50004: "field",
+    50005: "link",
+    50006: "image",
+    50007: "row",
+    50011: "menuitem",
+    50013: "radio",
+    50015: "slider",
+    50019: "tab",
+    50020: "text",
+    50024: "row",
+    50029: "row",
+    50030: "field",
+    50031: "button",
+    50035: "button",
+}
 BROWSERS = {"Google Chrome", "Microsoft Edge", "Firefox", "Brave Browser", "Chromium"}
 # UI Automation property and pattern numbers.
-P_TYPE, P_NAME, P_RECT, P_FOCUS, P_ENABLED, P_HELP, P_PASSWORD, P_OFFSCREEN, P_VALUE = 30003, 30005, 30001, 30008, 30010, 30013, 30019, 30022, 30045
+P_TYPE, P_NAME, P_RECT, P_FOCUS, P_ENABLED, P_HELP, P_PASSWORD, P_OFFSCREEN, P_VALUE = (
+    30003,
+    30005,
+    30001,
+    30008,
+    30010,
+    30013,
+    30019,
+    30022,
+    30045,
+)
 P_SELECTED, P_TOGGLE, P_PID = 30079, 30086, 30002
 INVOKE, VALUE, EXPAND, SELECT, SCROLL_ITEM, TOGGLE, WINDOW = 10000, 10002, 10005, 10010, 10017, 10015, 10009
 DESCENDANTS, CONTROLVIEW_FALSE_OFFSCREEN = 4, False
 
-VK = {**{c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"},
-      **{f"f{n}": 0x6F + n for n in range(1, 13)},
-      "return": 0x0D, "tab": 0x09, "space": 0x20, "delete": 0x08, "forwarddelete": 0x2E, "escape": 0x1B, "home": 0x24, "end": 0x23,
-      "pageup": 0x21, "pagedown": 0x22, "left": 0x25, "up": 0x26, "right": 0x27, "down": 0x28, "=": 0xBB, "-": 0xBD, ",": 0xBC,
-      ".": 0xBE, "/": 0xBF, ";": 0xBA, "'": 0xDE, "[": 0xDB, "]": 0xDD, "\\": 0xDC, "`": 0xC0,
-      "ctrl": 0x11, "alt": 0x12, "shift": 0x10, "win": 0x5B, "printscreen": 0x2C,
-      "volumemute": 0xAD, "volumedown": 0xAE, "volumeup": 0xAF, "medianext": 0xB0, "mediaprevious": 0xB1, "mediaplay": 0xB3}
+VK = {
+    **{c: ord(c.upper()) for c in "abcdefghijklmnopqrstuvwxyz0123456789"},
+    **{f"f{n}": 0x6F + n for n in range(1, 13)},
+    "return": 0x0D,
+    "tab": 0x09,
+    "space": 0x20,
+    "delete": 0x08,
+    "forwarddelete": 0x2E,
+    "escape": 0x1B,
+    "home": 0x24,
+    "end": 0x23,
+    "pageup": 0x21,
+    "pagedown": 0x22,
+    "left": 0x25,
+    "up": 0x26,
+    "right": 0x27,
+    "down": 0x28,
+    "=": 0xBB,
+    "-": 0xBD,
+    ",": 0xBC,
+    ".": 0xBE,
+    "/": 0xBF,
+    ";": 0xBA,
+    "'": 0xDE,
+    "[": 0xDB,
+    "]": 0xDD,
+    "\\": 0xDC,
+    "`": 0xC0,
+    "ctrl": 0x11,
+    "alt": 0x12,
+    "shift": 0x10,
+    "win": 0x5B,
+    "printscreen": 0x2C,
+    "volumemute": 0xAD,
+    "volumedown": 0xAE,
+    "volumeup": 0xAF,
+    "medianext": 0xB0,
+    "mediaprevious": 0xB1,
+    "mediaplay": 0xB3,
+}
 EXTENDED = {0x21, 0x22, 0x23, 0x24, 0x25, 0x26, 0x27, 0x28, 0x2C, 0x2E, 0x5B, 0xAD, 0xAE, 0xAF, 0xB0, 0xB1, 0xB3}
 
 
 class _KeyInput(ctypes.Structure):
-    _fields_ = [("vk", wintypes.WORD), ("scan", wintypes.WORD), ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
-                ("extra", ctypes.c_size_t)]
+    _fields_ = [
+        ("vk", wintypes.WORD),
+        ("scan", wintypes.WORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("extra", ctypes.c_size_t),
+    ]
 
 
 class _MouseInput(ctypes.Structure):
-    _fields_ = [("dx", wintypes.LONG), ("dy", wintypes.LONG), ("data", wintypes.DWORD), ("flags", wintypes.DWORD),
-                ("time", wintypes.DWORD), ("extra", ctypes.c_size_t)]
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("data", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("extra", ctypes.c_size_t),
+    ]
 
 
 class _Union(ctypes.Union):
@@ -151,9 +227,9 @@ def _class(hwnd: int) -> str:
 def _box(hwnd: int) -> Rect | None:
     rect = wintypes.RECT()
     # The visible frame, without the invisible resize border.
-    if dwmapi.DwmGetWindowAttribute(wintypes.HWND(hwnd), 9, ctypes.byref(rect), ctypes.sizeof(rect)) != 0:
-        if not user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect)):
-            return None
+    failed = dwmapi.DwmGetWindowAttribute(wintypes.HWND(hwnd), 9, ctypes.byref(rect), ctypes.sizeof(rect)) != 0
+    if failed and not user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect)):
+        return None
     return Rect(float(rect.left), float(rect.top), float(rect.right - rect.left), float(rect.bottom - rect.top))
 
 
@@ -187,10 +263,24 @@ class _Automation:
         self.module = comtypes.client.GetModule("UIAutomationCore.dll")
         self.root = comtypes.client.CreateObject("{ff48dba4-60ef-4201-aa87-54103eef594e}", interface=self.module.IUIAutomation)
         self.cache = self.root.CreateCacheRequest()
-        for number in (P_TYPE, P_NAME, P_RECT, P_FOCUS, P_ENABLED, P_HELP, P_PASSWORD, P_OFFSCREEN, P_VALUE, P_SELECTED, P_TOGGLE, P_PID):
+        for number in (
+            P_TYPE,
+            P_NAME,
+            P_RECT,
+            P_FOCUS,
+            P_ENABLED,
+            P_HELP,
+            P_PASSWORD,
+            P_OFFSCREEN,
+            P_VALUE,
+            P_SELECTED,
+            P_TOGGLE,
+            P_PID,
+        ):
             self.cache.AddProperty(number)
-        self.visible = self.root.CreateAndCondition(self.root.ControlViewCondition,
-                                                    self.root.CreatePropertyCondition(P_OFFSCREEN, False))
+        self.visible = self.root.CreateAndCondition(
+            self.root.ControlViewCondition, self.root.CreatePropertyCondition(P_OFFSCREEN, False)
+        )
 
 
 class WindowsBackend(Desktop):
@@ -258,8 +348,19 @@ class WindowsBackend(Desktop):
         rect = Rect(float(r.left), float(r.top), float(r.right - r.left), float(r.bottom - r.top))
         if rect.w <= 1 or rect.h <= 1:
             return None
-        return Element(0, role, label, rect, "" if secure else _text(value), bool(node.CachedIsEnabled),
-                       bool(node.CachedHasKeyboardFocus), secure, role in PRESSABLE, node, page=inside)
+        return Element(
+            0,
+            role,
+            label,
+            rect,
+            "" if secure else _text(value),
+            bool(node.CachedIsEnabled),
+            bool(node.CachedHasKeyboardFocus),
+            secure,
+            role in PRESSABLE,
+            node,
+            page=inside,
+        )
 
     def _walk(self, hwnd: int) -> tuple[list[Element], bool]:
         from comtypes import COMError
@@ -316,15 +417,24 @@ class WindowsBackend(Desktop):
         hwnd = self._front_id()
         focus = self._focused()
         dialog, default = self._dialog(hwnd, [])
-        return snapshot_of(self._name(hwnd), _title(hwnd), [focus] if focus else [], _screen(), dialog=dialog, default=default,
-                           window=_box(hwnd))
+        return snapshot_of(
+            self._name(hwnd), _title(hwnd), [focus] if focus else [], _screen(), dialog=dialog, default=default, window=_box(hwnd)
+        )
 
     def snapshot(self) -> Snapshot:
         hwnd = self._front_id()
         elements, partial = self._walk(hwnd)
         dialog, default = self._dialog(hwnd, elements)
-        return snapshot_of(self._name(hwnd), _title(hwnd), elements, _screen(), partial=partial, dialog=dialog, default=default,
-                           window=_box(hwnd))
+        return snapshot_of(
+            self._name(hwnd),
+            _title(hwnd),
+            elements,
+            _screen(),
+            partial=partial,
+            dialog=dialog,
+            default=default,
+            window=_box(hwnd),
+        )
 
     def _again(self, element: Element) -> Element | None:
         from comtypes import COMError
@@ -340,8 +450,14 @@ class WindowsBackend(Desktop):
         hwnd = user32.GetTopWindow(None)
         front = self._front_id()
         while hwnd:
-            if (user32.IsWindowVisible(hwnd) and int(hwnd) != front and _pid_of(hwnd) != self._me and _title(hwnd)
-                    and not user32.GetWindowLongW(hwnd, -20) & 0x80 and _class(hwnd) not in {"Progman", "Shell_TrayWnd"}):
+            if (
+                user32.IsWindowVisible(hwnd)
+                and int(hwnd) != front
+                and _pid_of(hwnd) != self._me
+                and _title(hwnd)
+                and not user32.GetWindowLongW(hwnd, -20) & 0x80
+                and _class(hwnd) not in {"Progman", "Shell_TrayWnd"}
+            ):
                 name = self._name(int(hwnd))
                 if name.lower() not in {"securityagent", "1password", "bitwarden", "keepassxc", "lastpass", "dashlane"}:
                     names.setdefault(name, _title(hwnd)[:60])
@@ -369,7 +485,9 @@ class WindowsBackend(Desktop):
                 p.Invoke()
             elif element.role == "checkbox" and (p := self._pattern(element, TOGGLE, "IUIAutomationTogglePattern")):
                 p.Toggle()
-            elif element.role in {"tab", "radio", "row"} and (p := self._pattern(element, SELECT, "IUIAutomationSelectionItemPattern")):
+            elif element.role in {"tab", "radio", "row"} and (
+                p := self._pattern(element, SELECT, "IUIAutomationSelectionItemPattern")
+            ):
                 p.Select()
             elif p := self._pattern(element, EXPAND, "IUIAutomationExpandCollapsePattern"):
                 p.Expand()
@@ -415,7 +533,7 @@ class WindowsBackend(Desktop):
     def _letters(self, text: str) -> None:
         self._elevation()
         data = text.encode("utf-16-le")
-        units = [int.from_bytes(data[i:i + 2], "little") for i in range(0, len(data), 2)]
+        units = [int.from_bytes(data[i : i + 2], "little") for i in range(0, len(data), 2)]
         _send(*(x for unit in units for x in (_key(scan=unit, flags=0x4), _key(scan=unit, flags=0x4 | 0x2))))
 
     def _move(self, x: float, y: float) -> None:
@@ -502,19 +620,32 @@ class WindowsBackend(Desktop):
         """Everything in the Start menu, Store apps too: its name and the id Windows starts it by."""
         script = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-StartApps | ConvertTo-Json -Compress"
         try:
-            done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-                                  capture_output=True, encoding="utf-8", timeout=30)
+            done = subprocess.run(
+                ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                capture_output=True,
+                encoding="utf-8",
+                timeout=30,
+            )
             rows = json.loads(done.stdout or "[]")
         except (OSError, ValueError, subprocess.TimeoutExpired):
             return {}
         rows = [rows] if isinstance(rows, dict) else rows
-        return {str(r["Name"]): str(r["AppID"]) for r in rows
-                if r.get("Name") and r.get("AppID") and "uninstall" not in str(r["Name"]).lower()}
+        return {
+            str(r["Name"]): str(r["AppID"])
+            for r in rows
+            if r.get("Name") and r.get("AppID") and "uninstall" not in str(r["Name"]).lower()
+        }
 
     def _launch(self, name: str) -> None:
         apps = self._apps or {}
-        aliases = {"terminal": ("terminal", "windows terminal", "command prompt"), "file explorer": ("file explorer",),
-                   "finder": ("file explorer",), "system settings": ("settings",), "textedit": ("notepad",), "notes": ("notepad",)}
+        aliases = {
+            "terminal": ("terminal", "windows terminal", "command prompt"),
+            "file explorer": ("file explorer",),
+            "finder": ("file explorer",),
+            "system settings": ("settings",),
+            "textedit": ("notepad",),
+            "notes": ("notepad",),
+        }
         wanted = aliases.get(name.lower(), (name.lower(),))
         lower = {k.lower(): v for k, v in apps.items()}
         app = next((lower[w] for w in (name.lower(), *wanted) if w in lower), None)
@@ -548,36 +679,49 @@ class WindowsBackend(Desktop):
             self._keys([], {"play": "mediaplay", "next": "medianext", "previous": "mediaprevious"}[command])
         elif command.startswith("brightness"):
             step = 10 if command.endswith("up") else -10
-            self._powershell("$b=(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness).CurrentBrightness;"
-                             f"$n=[Math]::Max(0,[Math]::Min(100,$b+({step})));"
-                             "Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods | "
-                             "Invoke-CimMethod -MethodName WmiSetBrightness -Arguments @{Timeout=1;Brightness=$n}",
-                             "This screen does not let Windows set its brightness")
+            self._powershell(
+                "$b=(Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightness).CurrentBrightness;"
+                f"$n=[Math]::Max(0,[Math]::Min(100,$b+({step})));"
+                "Get-CimInstance -Namespace root/WMI -ClassName WmiMonitorBrightnessMethods | "
+                "Invoke-CimMethod -MethodName WmiSetBrightness -Arguments @{Timeout=1;Brightness=$n}",
+                "This screen does not let Windows set its brightness",
+            )
         elif command.startswith("dark"):
             import winreg
 
             light = 0 if command == "dark on" else 1
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", 0,
-                                winreg.KEY_SET_VALUE) as key:
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", 0, winreg.KEY_SET_VALUE
+            ) as key:
                 winreg.SetValueEx(key, "AppsUseLightTheme", 0, winreg.REG_DWORD, light)
                 winreg.SetValueEx(key, "SystemUsesLightTheme", 0, winreg.REG_DWORD, light)
             user32.PostMessageW(wintypes.HWND(0xFFFF), 0x001A, 0, 0)  # tell open apps that the colours changed
         elif command.startswith("folder"):
             name = command.removeprefix("folder ")
-            where = "shell:RecycleBinFolder" if name == "trash" else str(
-                Path.home() / {"movies": "Videos"}.get(name, FOLDERS[name]))
+            where = (
+                "shell:RecycleBinFolder" if name == "trash" else str(Path.home() / {"movies": "Videos"}.get(name, FOLDERS[name]))
+            )
             subprocess.Popen(["explorer.exe", where])
         elif command.startswith("settings"):
             page = command.removeprefix("settings ")
-            uri = {"bluetooth": "ms-settings:bluetooth", "wifi": "ms-settings:network-wifi", "sound": "ms-settings:sound",
-                   "display": "ms-settings:display", "battery": "ms-settings:batterysaver", "keyboard": "ms-settings:typing",
-                   "trackpad": "ms-settings:devices-touchpad", "notifications": "ms-settings:notifications",
-                   "focus": "ms-settings:quiethours", "wallpaper": "ms-settings:personalization-background",
-                   "privacy": "ms-settings:privacy", "storage": "ms-settings:storagesense",
-                   "software update": "ms-settings:windowsupdate"}.get(page, "ms-settings:")
-            os.startfile(uri)
+            uri = {
+                "bluetooth": "ms-settings:bluetooth",
+                "wifi": "ms-settings:network-wifi",
+                "sound": "ms-settings:sound",
+                "display": "ms-settings:display",
+                "battery": "ms-settings:batterysaver",
+                "keyboard": "ms-settings:typing",
+                "trackpad": "ms-settings:devices-touchpad",
+                "notifications": "ms-settings:notifications",
+                "focus": "ms-settings:quiethours",
+                "wallpaper": "ms-settings:personalization-background",
+                "privacy": "ms-settings:privacy",
+                "storage": "ms-settings:storagesense",
+                "software update": "ms-settings:windowsupdate",
+            }.get(page, "ms-settings:")
+            os.startfile(uri)  # noqa: S606
         elif command.startswith("wifi"):
-            os.startfile("ms-settings:network-wifi")  # switching it needs administrator rights, so the owner does it
+            os.startfile("ms-settings:network-wifi")  # switching it needs administrator rights, so the owner does it  # noqa: S606
         elif command.startswith("timer"):
             self._timer(int(command.split()[1]))
         elif command == "lock":
@@ -615,7 +759,10 @@ class WindowsBackend(Desktop):
 
     @staticmethod
     def _powershell(script: str, failed: str) -> None:
-        done = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop';" + script],
-                              capture_output=True, timeout=30)
+        done = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", "$ErrorActionPreference='Stop';" + script],
+            capture_output=True,
+            timeout=30,
+        )
         if done.returncode:
             raise ActionFailed(failed)

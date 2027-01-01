@@ -26,21 +26,82 @@ BORROWS_LABEL = {"button", "link", "row", "cell", "radio", "tab", "popup", "chec
 
 # Process name (without .exe) -> the name used everywhere else.
 NAMES = {
-    **dict.fromkeys(("windowsterminal", "cmd", "powershell", "pwsh", "conhost", "openconsole", "wezterm-gui", "wezterm", "alacritty",
-                     "kitty", "gnome-terminal-server", "gnome-terminal", "kgx", "ptyxis", "konsole", "xterm", "xfce4-terminal",
-                     "tilix", "terminator", "foot", "mintty", "ghostty", "warp", "hyper"), "Terminal"),
+    **dict.fromkeys(
+        (
+            "windowsterminal",
+            "cmd",
+            "powershell",
+            "pwsh",
+            "conhost",
+            "openconsole",
+            "wezterm-gui",
+            "wezterm",
+            "alacritty",
+            "kitty",
+            "gnome-terminal-server",
+            "gnome-terminal",
+            "kgx",
+            "ptyxis",
+            "konsole",
+            "xterm",
+            "xfce4-terminal",
+            "tilix",
+            "terminator",
+            "foot",
+            "mintty",
+            "ghostty",
+            "warp",
+            "hyper",
+        ),
+        "Terminal",
+    ),
     **dict.fromkeys(("explorer", "nautilus", "org.gnome.nautilus", "dolphin", "thunar", "nemo"), "File Explorer"),
-    **dict.fromkeys(("consent", "credentialuibroker", "logonui", "lockapp", "polkit-gnome-authentication-agent-1",
-                     "polkit-kde-authentication-agent-1", "gcr-prompter", "pinentry"), "SecurityAgent"),
+    **dict.fromkeys(
+        (
+            "consent",
+            "credentialuibroker",
+            "logonui",
+            "lockapp",
+            "polkit-gnome-authentication-agent-1",
+            "polkit-kde-authentication-agent-1",
+            "gcr-prompter",
+            "pinentry",
+        ),
+        "SecurityAgent",
+    ),
     **dict.fromkeys(("keepass", "keepassxc", "org.keepassxc.keepassxc"), "keepassxc"),
-    "1password": "1password", "bitwarden": "bitwarden", "lastpass": "lastpass", "dashlane": "dashlane", "seahorse": "passwords",
+    "1password": "1password",
+    "bitwarden": "bitwarden",
+    "lastpass": "lastpass",
+    "dashlane": "dashlane",
+    "seahorse": "passwords",
     "kwalletmanager5": "passwords",
-    "chrome": "Google Chrome", "google chrome": "Google Chrome", "google-chrome": "Google Chrome", "chromium": "Chromium",
-    "msedge": "Microsoft Edge", "firefox": "Firefox", "brave": "Brave Browser", "code": "Visual Studio Code", "cursor": "Cursor",
-    "notepad": "Notepad", "slack": "Slack", "whatsapp": "WhatsApp", "outlook": "Microsoft Outlook", "olk": "Microsoft Outlook",
-    "ms-teams": "Microsoft Teams", "teams": "Microsoft Teams", "telegram": "Telegram", "discord": "Discord", "signal": "Signal",
-    "spotify": "Spotify", "winword": "Microsoft Word", "excel": "Microsoft Excel", "powerpnt": "Microsoft PowerPoint",
-    "thunderbird": "Mail", "systemsettings": "Settings", "gnome-control-center": "Settings",
+    "chrome": "Google Chrome",
+    "google chrome": "Google Chrome",
+    "google-chrome": "Google Chrome",
+    "chromium": "Chromium",
+    "msedge": "Microsoft Edge",
+    "firefox": "Firefox",
+    "brave": "Brave Browser",
+    "code": "Visual Studio Code",
+    "cursor": "Cursor",
+    "notepad": "Notepad",
+    "slack": "Slack",
+    "whatsapp": "WhatsApp",
+    "outlook": "Microsoft Outlook",
+    "olk": "Microsoft Outlook",
+    "ms-teams": "Microsoft Teams",
+    "teams": "Microsoft Teams",
+    "telegram": "Telegram",
+    "discord": "Discord",
+    "signal": "Signal",
+    "spotify": "Spotify",
+    "winword": "Microsoft Word",
+    "excel": "Microsoft Excel",
+    "powerpnt": "Microsoft PowerPoint",
+    "thunderbird": "Mail",
+    "systemsettings": "Settings",
+    "gnome-control-center": "Settings",
 }
 
 
@@ -202,7 +263,7 @@ class Desktop:
             self._set_clipboard(kept or "")
 
     def _file(self, name: str, text: str) -> None:
-        """A new file in Documents, never over an old one. Opened in an editor, never run: on Windows, opening a script runs it."""
+        """A new file in Documents, never over an old one. Opened in an editor, never run: Windows runs an opened script."""
         folder = Path.home() / "Documents" / "Prontus"
         folder.mkdir(parents=True, exist_ok=True)
         name = os.path.basename(name).lstrip(". ") or "note.txt"
@@ -221,8 +282,13 @@ class Desktop:
 
     def _timer(self, seconds: int) -> None:
         """On its own, so it still rings if Prontus is closed."""
-        subprocess.Popen([sys.executable, "-m", "prontus.pc.timer", str(int(time.time()) + seconds)], stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detached())
+        subprocess.Popen(
+            [sys.executable, "-m", "prontus.pc.timer", str(int(time.time()) + seconds)],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            **detached(),
+        )
 
 
 def detached() -> dict:

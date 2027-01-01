@@ -11,6 +11,7 @@ from Xlib.ext import xtest
 from prontus.backends.base import ActionFailed
 from prontus.pc.keynames import SYMS, keysym
 
+
 class X11:
     def __init__(self) -> None:
         try:
@@ -115,4 +116,3 @@ class X11:
         with self.lock:
             self._fake(X.ButtonPress if down else X.ButtonRelease, number)
             self.d.sync()
-

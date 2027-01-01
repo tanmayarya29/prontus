@@ -16,8 +16,9 @@ from prontus.pc import autostart, dialog, hotkeys
 
 
 def _watch(engine, cfg, keys: dict | None = None) -> hotkeys.Takeover:
-    takeover = hotkeys.Takeover(running=lambda: engine.interruptible, on_stop=engine.stop, keys=keys or {},
-                                pause_on_mouse=cfg.pause_on_mouse)
+    takeover = hotkeys.Takeover(
+        running=lambda: engine.interruptible, on_stop=engine.stop, keys=keys or {}, pause_on_mouse=cfg.pause_on_mouse
+    )
     if not hotkeys.watch(takeover, engine.backend):
         print("On Wayland nothing can listen for Esc or the mouse. Use the Stop button, or: prontus stop", file=sys.stderr)
     return takeover
@@ -48,12 +49,13 @@ def up(args, cfg) -> int:
     try:
         from prontus.pc.ui import UI
     except ImportError as e:
-        print(f"The window parts are missing ({e}). Install with: uv tool install \"prontus[desktop]\"", file=sys.stderr)
+        print(f'The window parts are missing ({e}). Install with: uv tool install "prontus[desktop]"', file=sys.stderr)
         return 2
     from prontus.pc.runner import Runner
 
     engine = _engine(cfg, partial(dialog.dialog, name=cfg.name), show=True)
     if engine.planner:
+
         def warm() -> None:
             try:
                 engine.planner.warm()
@@ -65,8 +67,15 @@ def up(args, cfg) -> int:
     def listener(heard, final, quick):
         if not voice.installed(cfg.home, cfg.language):
             return None
-        return voice.Listener(voice.make_recognizer(cfg.home, cfg.language), on_partial=heard, on_final=final, is_quick=quick,
-                              silence=cfg.mic_silence, language=cfg.language, names=engine._names)
+        return voice.Listener(
+            voice.make_recognizer(cfg.home, cfg.language),
+            on_partial=heard,
+            on_final=final,
+            is_quick=quick,
+            silence=cfg.mic_silence,
+            language=cfg.language,
+            names=engine._names,
+        )
 
     runner = Runner(engine, cfg, partial(dialog.dialog, name=cfg.name), listener)
     ui = UI(runner, cfg.name)
@@ -92,15 +101,23 @@ def app(args, cfg) -> int:
 
     from prontus.backends.desktop import detached
 
-    subprocess.Popen(autostart.command(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detached())
+    subprocess.Popen(
+        autostart.command(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **detached()
+    )
     return 0
 
 
 def doctor(args, cfg) -> int:
     from prontus import backends, voice
 
-    report: dict = {"version": __version__, "python": platform.python_version(), "system": platform.platform(),
-                    "planner": cfg.planner, "model": cfg.model_name, "offline": cfg.offline}
+    report: dict = {
+        "version": __version__,
+        "python": platform.python_version(),
+        "system": platform.platform(),
+        "planner": cfg.planner,
+        "model": cfg.model_name,
+        "offline": cfg.offline,
+    }
     ok = True
 
     def line(good: bool, name: str, detail: str = "") -> None:
@@ -133,5 +150,6 @@ def doctor(args, cfg) -> int:
         with open(args.save, "w", encoding="utf-8") as f:
             json.dump(report, f, indent=2)
     return 0 if ok else 1
+
 
 COMMANDS = {"up": up, "do": do, "app": app, "doctor": doctor}

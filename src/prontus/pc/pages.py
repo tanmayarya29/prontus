@@ -10,20 +10,29 @@ from importlib.resources import files
 _SHIM = """<script nonce="%s">
 window.webkit = {messageHandlers: {desk: {postMessage(text) {
   const go = () => window.pywebview.api.desk(text);
-  window.pywebview && window.pywebview.api && window.pywebview.api.desk ? go() : addEventListener("pywebviewready", go, {once: true});
+  if (window.pywebview && window.pywebview.api && window.pywebview.api.desk) go();
+  else addEventListener("pywebviewready", go, {once: true});
 }}}};
 </script>
 """
 
 
 def _policy(nonce: str) -> str:
-    return f"default-src 'none'; img-src data:; style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'; form-action 'none'; base-uri 'none'"
+    inline = f"style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'"
+    return f"default-src 'none'; img-src data:; {inline}; form-action 'none'; base-uri 'none'"
 
 
 def window_page(name: str, logo: object) -> str:
     own, nonce = files("prontus"), secrets.token_urlsafe(16)
-    html = (own.joinpath("window.html").read_text(encoding="utf-8").replace("{{policy}}", _policy(nonce)).replace("{{nonce}}", nonce)
-            .replace("{{logo}}", json.dumps(logo)).replace("{{name}}", name).replace("{{glass}}", "false"))
+    html = (
+        own.joinpath("window.html")
+        .read_text(encoding="utf-8")
+        .replace("{{policy}}", _policy(nonce))
+        .replace("{{nonce}}", nonce)
+        .replace("{{logo}}", json.dumps(logo))
+        .replace("{{name}}", name)
+        .replace("{{glass}}", "false")
+    )
     return html.replace("<script", _SHIM % nonce + "<script", 1)
 
 
@@ -36,5 +45,10 @@ def bar_page(name: str) -> str:
 
 def as_script(data: dict) -> str:
     """As text inside a JSON string, so nothing in it can ever run as code."""
-    text = json.dumps(json.dumps(data, ensure_ascii=False)).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029").replace("<", "\\u003c")
+    text = (
+        json.dumps(json.dumps(data, ensure_ascii=False))
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+        .replace("<", "\\u003c")
+    )
     return f"window.fromApp && window.fromApp({text})"
