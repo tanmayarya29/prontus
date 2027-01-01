@@ -189,6 +189,7 @@ def test_models_page_lists_live_talking_ollama_models(window, monkeypatch):
 
     monkeypatch.setattr(models, "installed", lambda endpoint="": {"qwen2.5vl:3b", "qwen3.5:4b-mlx"})
     monkeypatch.setattr(models, "free_disk_gb", lambda: 12.0)
+    monkeypatch.setattr(desk, "_ram", lambda: 32.0)  # what fits depends on the machine, and CI's has little memory
     data = window.call("models", {})
     by_tag = {m["tag"]: m for m in data["live_models"]}
     assert {"minicpm-v4.6:1b", "qwen3.5:2b-mlx", "qwen2.5vl:3b", "qwen2.5vl:7b", "qwen3.5:4b-mlx"} <= set(by_tag)
