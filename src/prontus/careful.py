@@ -36,7 +36,8 @@ NEAR = 7             # names from the screen for one phrase
 _MISHEARD = (        # what this model makes of everyday Hinglish, time and again
     (re.compile(r"^(?:haille|hail+e?|hale|plea|ple|lay|le|pray|played|clay|flay|pele)\s+(?=(?!the\b).+\b(?:on|pe|par) (?:youtube|spotify)\b)", re.I), "Play "),
     (re.compile(r"\bkham (?=kar)", re.I), "kam "), (re.compile(r"\bthora\b", re.I), "thoda"), (re.compile(r"\bsamra+j(?= kar)", re.I), "summarize"),
-    (re.compile(r"\bala+m(?= (?:laga|set|band|bhar))", re.I), "alarm"), (re.compile(r"(?<=\w )(?:hello|holo|kolo|khulo)$", re.I), "kholo"),
+    (re.compile(r"\bala+m(?= (?:laga|set|band|bhar))", re.I), "alarm"), (re.compile(r"(?<=\w )(?:holo|kolo|khulo)$", re.I), "kholo"),
+    (re.compile(r"\b(chrome|safari|youtube|whatsapp|slack|spotify|notes|gmail|settings|code|claude|github|linkedin|folder|app|file|page|tab) hello$", re.I), r"\1 kholo"),
 )
 _GREETS = re.compile(r"^(?:oh |hey |hi |say |write |type |and |bolo |likho )*hello$|\b(?:say|write|type|said|send|bolo|likho|bol do) (?:\w+ )?hello$", re.I)
 

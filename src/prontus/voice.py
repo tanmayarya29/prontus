@@ -575,6 +575,10 @@ class _Live(threading.Thread):
 
     def finish(self, patience: float = 0.6) -> str:
         """The rest of what was said, if it comes soon."""
+        import numpy as np
+
+        # A streaming model holds the last sounds back until more arrives: with none, "volume" comes out as "volu".
+        self.feed(np.zeros(int(0.6 * RATE), np.float32))
         self.rest(False)
         end = time.monotonic() + patience
         while time.monotonic() < end and self._ear._rec.is_ready(self._stream):

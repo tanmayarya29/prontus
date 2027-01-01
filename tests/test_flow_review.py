@@ -123,3 +123,39 @@ def test_something_quick_said_aloud_beside_a_task(monkeypatch, held, words, show
     assert bool(answered) is shown and not later
     if shown:
         assert holds == []  # neither a pause they asked for nor the task is touched
+
+
+@pytest.mark.parametrize("said, meant", [
+    ("type karo mujhe ghar jana hai", "type “mujhe ghar jana hai”"),
+    ("type karo ek baar aur", "type “ek baar aur”"),
+    ("youtube pe tum se hi chalao", "search youtube for tum se hi"),
+    ("rahul ko whatsapp pe message karo ki mujhe kal ek file chahiye", "message rahul on whatsapp saying mujhe kal ek file chahiye"),
+    ("awaaz thodi kam karo", "volume down"),
+    ("paanch minute ka timer lagao", "set a timer for 5 minutes"),
+    ("subah saat baje ka alarm lagao", "set an alarm for 7 am"),
+    ("is tab ko band karo", "close tab"),
+])
+def test_hinglish_keeps_their_words(said, meant):
+    assert to_english(said, []) == meant
+
+
+def test_hello_is_only_misheard_kholo_after_something_one_opens():
+    from prontus.careful import mended
+
+    assert mended("chrome hello") == "chrome kholo" and mended("youtube hello") == "youtube kholo"
+    for said in ("play adele hello", "open hello", "reply with hello", "say hello"):
+        assert mended(said) == said
+
+
+def test_the_end_of_a_word_is_not_left_in_the_streaming_ear():
+    pytest.importorskip("numpy")
+    from prontus import voice
+
+    live = voice._Live.__new__(voice._Live)
+    fed, live.text = [], "volu"
+    live.feed = lambda piece: fed.append(len(piece))
+    live.rest = lambda how: None
+    live._ear = type("Ear", (), {"_rec": type("R", (), {"is_ready": lambda self, s: False})()})()
+    live._stream = None
+    live.finish()
+    assert sum(fed) >= voice.RATE // 2
