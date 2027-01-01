@@ -2,7 +2,9 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
-## Unreleased
+## 0.4.0
+
+First release with Windows and Linux. It also includes 0.3.1, which was not released on its own: one-line uninstall, clearer messages without a model and more Hinglish.
 
 - Windows and Linux: the same engine, safety rules, commands and main window, with a bar of its own. New and only tested on GitHub's machines.
 - Quicker to answer a hard request, and volume or a timer can be asked for while a long task runs.
@@ -10,6 +12,15 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
 - The streaming ear no longer drops the end of the last word.
 - Mac: more built-in commands for Calendar, Cursor, GitHub, Gmail, Messages, Notion, Spotify and Terminal, and a smaller floating bar.
 - Safety problems found in a review are fixed.
+
+**Install**
+
+- Mac: `curl -fsSL https://tanmayarya29.github.io/prontus/get.sh | bash`
+- Windows, in PowerShell: `irm https://tanmayarya29.github.io/prontus/get.ps1 | iex`
+- Linux: the same line as the Mac.
+
+The Windows and Linux versions have only run on GitHub's machines, not on a person's PC, and voice and models are untried there.
+The Mac app is not signed or notarised by Apple.
 
 ## 0.3.1
 
