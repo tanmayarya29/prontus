@@ -31,3 +31,9 @@ Missed complex requests: lunch time into the calendar, "the app where we write c
 Missed longer jobs: sign up (it stopped to ask before paying), three contacts (it gave up and said so), and nine that replied as if they had
 finished while the test judged the job not done: bill into notes, deep in the settings, train seats, reply and calendar, carry a number
 over, match the bank, a time for both, three conditions, a stubborn form. That gap between what it says and what happened is the weakest point.
+
+### The local model alone
+
+`prontus test --model ollama`, the same evening with qwen3.5:4b-mlx and no online model: complex requests **38 of 52**, typical 11.3 s,
+9 in 10 under 26 s, slowest 57 s. Easy requests were 130 of 130. The weak groups were reading the screen (3 of 7), several steps (6 of 12) and
+knowing the Mac (2 of 4). In several misses it clicked the same thing again and again instead of answering from what was on screen.
