@@ -109,7 +109,7 @@ def page(name: str, title: str, about: str, body: str, data: dict | None = None,
 <nav aria-label="Main"><a class="home" href="./"><img src="icon.png" width="28" height="28" alt="">Prontus</a>
 <a href="download.html">Download</a><a href="guide.html">Guide</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contribute</a><a href="{REPO}">GitHub</a></nav>
 <main>{body}</main>
-<footer><p class="more">{more}</p>Prontus is open source under Apache-2.0. Version 0.4, early. Not affiliated with OpenAI or Anthropic.<p><a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="28"></a></p></footer>
+<footer><p class="more">{more}</p>Prontus is open source under Apache-2.0. Version 0.5, early. Not affiliated with OpenAI or Anthropic.<p><a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="28"></a></p></footer>
 </div></body></html>
 """, encoding="utf-8")
 
@@ -152,7 +152,7 @@ run side by side. <a href="skydive-alternative.html">More on Skydive</a>. Names 
 <h2>Pick the right one</h2><ul><li><b>Prontus</b> for quick everyday commands, privacy, Hindi or Hinglish, and no subscription.</li>
 <li><b>Skydive</b> for long jobs in visual apps.</li>
 <li><b>Apple Voice Control</b> for full hands-free control of the Mac as an accessibility tool.</li></ul>
-<div class="end"><h2>Try it on your own Mac</h2><p>Free and open source. Version 0.4, early, so expect rough edges and tell us what it got wrong.</p>
+<div class="end"><h2>Try it on your own Mac</h2><p>Free and open source. Version 0.5, early, so expect rough edges and tell us what it got wrong.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="guide.html">Read the guide</a><a class="button quiet" href="{REPO}">GitHub</a></p></div>
 <h2>Read more</h2><ul><li><a href="offline-voice-control-mac.html">What works offline</a></li>
 <li><a href="hindi-voice-control-mac.html">Commands in Hindi and Hinglish</a></li><li><a href="claude-code-mac-control.html">Let Claude Code use your Mac</a></li></ul>""",
@@ -172,7 +172,10 @@ System Settings, Privacy &amp; Security, Accessibility. Run the same line again 
 <pre><code>curl -fsSL {URL}get.sh | bash -s -- --uninstall</code></pre>
 <h2 id="windows">Windows and Linux</h2>
 <p>New, and tested only on GitHub's Windows and Ubuntu machines, not yet on a person's PC. Voice and models have not been tried there.</p>
-<p>Windows, in PowerShell:</p><pre><code>irm {URL}get.ps1 | iex</code></pre>
+<p><a class="button" href="https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe">Download for Windows</a></p>
+<p>A native app with a tray icon; nothing else to install. It is not signed yet, so Windows SmartScreen warns: choose
+<b>More info</b>, then <b>Run anyway</b>. Remove it under Settings, Apps.</p>
+<p>Or, for the command line version, in PowerShell:</p><pre><code>irm {URL}get.ps1 | iex</code></pre>
 <p>Linux, in a terminal:</p><pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
 <p>Keys are Ctrl+Alt+Space to type and Ctrl+Alt+M to speak. Not there yet: calendar and reminders, reading text inside pictures, drawing,
 screen sharing, and terminal commands on Windows. On Wayland it takes no pictures and Esc does not stop it; use the Stop button.
@@ -218,7 +221,7 @@ so macOS may block <code>Install Prontus.command</code> if you double-click it. 
 {shot("question", "Prontus stops and asks before it buys something", "A card over the Prontus bar asks: Click Buy now? The buttons are Don't and Do it")}
 <h2>Pick Skydive if</h2><p>You want long jobs on visual apps done for you.</p>
 <h2>Pick Prontus if</h2><p>You want quick everyday commands, your screen to stay on your Mac, Hindi or Hinglish, or code you can read and change.
-It is version 0.4, so expect rough edges.</p>
+It is version 0.5, so expect rough edges.</p>
 <p><a class="button" href="download.html">Download Prontus</a><a class="button quiet" href="{REPO}#how-good-is-it">Measured results</a></p>""")
 
     page("offline-voice-control-mac.html", "Offline voice control for Mac, with local models | Prontus",
@@ -276,7 +279,7 @@ while it is on, your voice and pictures of the front window go to Google.</p>
                     ("Can it replace Apple Voice Control?", "It is a different tool: you ask for a result in your own words, and it also takes Hindi and Hinglish. Apple Voice Control is built into macOS and is the mature choice for full accessibility control.")))
 
     (OUT / f"{INDEXNOW}.txt").write_text(INDEXNOW)
-    (OUT / "llms.txt").write_text("# Prontus\n\n> Free, open source (Apache-2.0) voice and text control for the Mac, with new versions for Windows and Linux. Offline first in English, Hindi and Hinglish; more languages while sharing the screen, through Gemini Live. Version 0.4.\n\n"
+    (OUT / "llms.txt").write_text("# Prontus\n\n> Free, open source (Apache-2.0) voice and text control for the Mac, with new versions for Windows and Linux. Offline first in English, Hindi and Hinglish; more languages while sharing the screen, through Gemini Live. Version 0.5.\n\n"
                                   + "".join(f"- [{t}]({URL}{p})\n" for p, t in [("download.html", "Download"), ("guide.html", "Guide"), *PAGES])
                                   + f"- [Source code]({REPO})\n")
 

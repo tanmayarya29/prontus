@@ -35,7 +35,7 @@ Tools like OpenAI's Skydive send your screen to the cloud for every request. Pro
 make**. Most everyday commands run in about a millisecond of thinking, with no model at all. The rest go to a small model on your Mac, and
 only if you allow it, hard ones go to Claude or a free cloud model.
 
-**Version 0.4, early.** It works on the author's Mac. Expect rough edges, and please [tell us what it got wrong](../../issues/new/choose).
+**Version 0.5, early.** It works on the author's Mac. Expect rough edges, and please [tell us what it got wrong](../../issues/new/choose).
 
 ## What it does
 - **Acts:** opens apps, clicks by name, types, searches, scrolls, sound, music, Wi-Fi, timers, calendar, reminders, folders, terminal.
@@ -131,7 +131,10 @@ extras: terminal commands, your other AI apps, Shortcuts.
 | Esc twice | stop |
 
 ## Windows and Linux (new, not yet tried on a person's PC)
-Windows, in PowerShell:
+Windows: download and run [Prontus-Setup.exe](https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe). It is a native app with a tray icon, and needs nothing else
+installed. It is not signed yet, so SmartScreen warns: choose **More info**, then **Run anyway**.
+
+Or, for the command line version, in PowerShell:
 
 ```powershell
 irm https://tanmayarya29.github.io/prontus/get.ps1 | iex
