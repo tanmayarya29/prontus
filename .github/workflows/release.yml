@@ -125,7 +125,7 @@ jobs:
       - name: Add the Windows installer to the checksums
         run: cd dist && sha256sum -- *.exe >> SHA256SUMS
       # A signed record that these files came out of this workflow: gh attestation verify <file> -R <this repository>
-      - uses: actions/attest-build-provenance@v2
+      - uses: actions/attest-build-provenance@v4
         with:
           subject-path: |
             dist/*.zip
