@@ -17,24 +17,32 @@ window.webkit = {messageHandlers: {desk: {postMessage(text) {
 """
 
 
+# The same for the native Windows app, whose page sits in WebView2.
+_NATIVE = """<script nonce="%s">
+window.webkit = {messageHandlers: {desk: {postMessage(text) { window.chrome.webview.postMessage(text); }}}};
+</script>
+"""
+
+
 # What the shared page calls the computer, said for a PC.
 _WORDS = (("your Mac", "your computer"), ("This Mac", "This PC"), ("this Mac", "this PC"), ("Apple Shortcuts, Siri and", "other"),
           ("Shortcuts, Siri and scripts", "scripts"), ("macOS and local", "the system and local"))
 
 
-def _policy(nonce: str) -> str:
+def _policy(nonce: str, loose: bool = True) -> str:
     # pywebview builds the functions a page may call with `new Function`, so scripts need 'unsafe-eval' here. Only a
     # script that already has the nonce can reach it, and the pages put nothing on screen except as text.
-    inline = f"style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}' 'unsafe-eval'"
+    evals = " 'unsafe-eval'" if loose else ""
+    inline = f"style-src 'nonce-{nonce}'; script-src 'nonce-{nonce}'{evals}"
     return f"default-src 'none'; img-src data:; {inline}; form-action 'none'; base-uri 'none'"
 
 
-def window_page(name: str, logo: object) -> str:
+def window_page(name: str, logo: object, webview2: bool = False) -> str:
     own, nonce = files("prontus"), secrets.token_urlsafe(16)
     html = (
         own.joinpath("window.html")
         .read_text(encoding="utf-8")
-        .replace("{{policy}}", _policy(nonce))
+        .replace("{{policy}}", _policy(nonce, loose=not webview2))
         .replace("{{nonce}}", nonce)
         .replace("{{logo}}", json.dumps(logo))
         .replace("{{name}}", name)
@@ -42,7 +50,7 @@ def window_page(name: str, logo: object) -> str:
     )
     for mac, pc in _WORDS:
         html = html.replace(mac, pc)
-    return html.replace("<script", _SHIM % nonce + "<script", 1)
+    return html.replace("<script", (_NATIVE if webview2 else _SHIM) % nonce + "<script", 1)
 
 
 def bar_page(name: str) -> str:

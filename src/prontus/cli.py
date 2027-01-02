@@ -118,6 +118,11 @@ def _app(cfg, message: dict) -> dict:
     return answer or {"ok": False, "message": "Prontus is not running. Open it from Applications, or run: prontus app"}
 
 
+def host(args, cfg) -> int:
+    print("This is how the Windows app runs the engine. Open Prontus from the Start menu.", file=sys.stderr)
+    return 2
+
+
 def send(args, cfg) -> int:
     message = {"do": args.command}
     if args.command == "ask":
@@ -713,6 +718,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--after", type=float, default=0, help="wait this many seconds, so you can switch window")
     p.set_defaults(run=do)
     sub.add_parser("up", help="start the floating bar").set_defaults(run=up)
+    sub.add_parser("host").set_defaults(run=host)  # for the native Windows app, so it is not listed
     p = sub.add_parser("app", help="build and open Prontus.app")
     p.add_argument("--login", choices=["on", "off"], help="start at login")
     p.add_argument("--no-open", action="store_true")
@@ -805,7 +811,7 @@ def main(argv: list[str] | None = None) -> int:
             from prontus.pc import desk as pc_desk
 
             pc_desk.setup()
-            run = {do: pc.do, up: pc.up, app: pc.app, doctor: pc.doctor}.get(run, run)
+            run = {do: pc.do, up: pc.up, app: pc.app, doctor: pc.doctor, host: pc.host}.get(run, run)
         return run(args, cfg)
     except (ValueError, OSError) as e:
         print(f"prontus: {e}", file=sys.stderr)

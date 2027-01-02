@@ -295,6 +295,9 @@ class WindowsBackend(Desktop):
         super().__init__()
         self._local = threading.local()
         self._me = os.getpid()
+        # The native app draws the bar and the window from a process of its own, which is as much "us" as this one.
+        app = os.environ.get("PRONTUS_APP_PID", "")
+        self._mine = {self._me, int(app)} if app.isdigit() else {self._me}
 
     @property
     def _uia(self) -> _Automation:
@@ -306,14 +309,14 @@ class WindowsBackend(Desktop):
 
     def _front_id(self) -> int:
         hwnd = user32.GetForegroundWindow()
-        if hwnd and _pid_of(hwnd) != self._me and OWN in _title(hwnd):
+        if hwnd and _pid_of(hwnd) not in self._mine and OWN in _title(hwnd):
             raise ActionFailed(_OURS)
-        if hwnd and _pid_of(hwnd) != self._me:
+        if hwnd and _pid_of(hwnd) not in self._mine:
             return int(hwnd)
         # Our own window is in front, or nothing is: take the first real window under it.
         hwnd = user32.GetTopWindow(None)
         while hwnd:
-            seen = user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd) and _pid_of(hwnd) != self._me
+            seen = user32.IsWindowVisible(hwnd) and not user32.IsIconic(hwnd) and _pid_of(hwnd) not in self._mine
             if seen and _title(hwnd) and OWN not in _title(hwnd):
                 box = _box(hwnd)
                 style = user32.GetWindowLongW(hwnd, -20)
@@ -407,7 +410,7 @@ class WindowsBackend(Desktop):
         uia = self._uia
         try:
             node = uia.root.GetFocusedElementBuildCache(uia.cache)
-            if node is None or node.GetCachedPropertyValue(P_PID) == self._me:
+            if node is None or node.GetCachedPropertyValue(P_PID) in self._mine:
                 return None
             e = self._element(node, False, self._name(self._front_id()) in BROWSERS)
             if e is None:
@@ -465,7 +468,7 @@ class WindowsBackend(Desktop):
             if (
                 user32.IsWindowVisible(hwnd)
                 and int(hwnd) != front
-                and _pid_of(hwnd) != self._me
+                and _pid_of(hwnd) not in self._mine
                 and _title(hwnd)
                 and not user32.GetWindowLongW(hwnd, -20) & 0x80
                 and _class(hwnd) not in {"Progman", "Shell_TrayWnd"}
