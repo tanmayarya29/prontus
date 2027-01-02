@@ -171,7 +171,7 @@ def test_a_search_stays_on_the_site_in_front():
     engine.run("search for arijit singh")
     assert "youtube.com/results?search_query=arijit+singh" in m.log[-1]
     engine.run("search arijit on google")
-    assert "google.com" in m.log[-1]
+    assert m.log[-1].startswith("url https://www.google.com/search?q=")
     engine.run("on youtube")
     assert "youtube.com/results?search_query=arijit" in m.log[-1]
 
@@ -444,3 +444,14 @@ def test_scene_highlights_and_owner_spot_fallback():
 
     before = Snapshot("Safari", "Checkout", dialog=False)
     assert "Dialog opened" in news(before, snap) and "Dialog closed" in news(snap, before)
+
+
+def test_only_youtube_counts_as_youtube():
+    from prontus.goal import searched_youtube
+    from prontus.types import Step
+
+    def searched(host):
+        return searched_youtube([Step("url", text=f"https://{host}/results?search_query=lofi")])
+
+    assert searched("www.youtube.com") == searched("youtube.com") == "lofi"
+    assert searched("evilyoutube.com") == ""

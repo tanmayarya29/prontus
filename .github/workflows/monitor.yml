@@ -32,9 +32,9 @@ jobs:
             echo; echo "### Waiting for an answer for more than two weeks"
             gh issue list -R "$REPO" -S "is:open updated:<$old -label:monitor" -L 15 --json number,title -q '.[] | "- #\(.number) \(.title)"'
             echo; echo "### Open pull requests"
-            gh pr list -R "$REPO" -L 15 --json number,title,reviewDecision -q '.[] | "- #\(.number) \(.title) (\(.reviewDecision // "not reviewed"))"'
+            gh pr list -R "$REPO" -L 15 --json number,title,reviewDecision -q '.[] | "- #\(.number) \(.title) (\(if (.reviewDecision // "") == "" then "not reviewed" else .reviewDecision end))"'
             echo; echo "### Known holes in what we depend on"
-            uv export --no-hashes --no-emit-project -q > /tmp/needs.txt && (uvx pip-audit -r /tmp/needs.txt 2>&1 | tail -15 || true)
+            uv export --no-hashes --no-emit-project -q > /tmp/needs.txt && (uvx -q pip-audit -r /tmp/needs.txt 2>&1 | tail -15 || true)
           } > /tmp/report.md
       - name: Put it in the one monitor issue
         run: |
