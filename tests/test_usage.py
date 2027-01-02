@@ -37,3 +37,17 @@ def test_a_site_opened_through_the_engine_is_listed():
     for said in ("open youtube", "search youtube for lofi"):
         engine.run(said)
     assert "youtube.com (2)" in engine.run("what have you opened").message
+
+
+def test_the_model_on_this_mac_is_reminded_to_answer_a_question():
+    from prontus.planners.base import Ask
+    from prontus.planners.http import Ollama
+
+    planner = Ollama("qwen3.5:4b-mlx", "http://127.0.0.1:1")
+
+    def told(said):
+        return planner._body(Ask(said, world().snapshot()))["messages"][1]["content"]
+
+    for said in ("how much is my electricity bill", "pro plan kitne ka hai", "what time does Priya want to meet", "बिजली का बिल कितना है"):
+        assert "This is a question" in told(said), said
+    assert "This is a question" not in told("open the message from Priya")

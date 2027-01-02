@@ -37,3 +37,7 @@ over, match the bank, a time for both, three conditions, a stubborn form. That g
 `prontus test --model ollama`, the same evening with qwen3.5:4b-mlx and no online model: complex requests **38 of 52**, typical 11.3 s,
 9 in 10 under 26 s, slowest 57 s. Easy requests were 130 of 130. The weak groups were reading the screen (3 of 7), several steps (6 of 12) and
 knowing the Mac (2 of 4). In several misses it clicked the same thing again and again instead of answering from what was on screen.
+
+After reminding the local model to answer a question from what is listed (same day, same model): complex requests **43 of 52** (was 38),
+reading the screen 7 of 7 (was 3), typical 11.3 s, 9 in 10 under 23 s, slowest 26 s (was 57 s). Writing was 3 of 5 against 4 of 5 before; with
+two requests between them, one run cannot say whether that is noise.

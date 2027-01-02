@@ -16,7 +16,7 @@ import urllib.request
 from collections.abc import Iterator
 from urllib.parse import urlsplit
 
-from prontus import models
+from prontus import models, turn
 from prontus.planners.base import SCHEMA, SYSTEM, Ask, End, PlannerError, StepStream, render
 from prontus.power import tight
 from prontus.types import Step
@@ -28,6 +28,12 @@ _RETRY_ERRORS = (http.client.RemoteDisconnected, http.client.BadStatusLine, Conn
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):  # a local server must not be able to bounce screen text elsewhere
         return None
+
+
+# "pro plan kitne ka hai" asks too, with the question word in the middle.
+_ASKS_HINGLISH = re.compile(r"\b(?:kitn[aei]|kab|kya|kahan|kaun\w*)\b.*\b(?:hai|hain|tha|the|thi)\b|(?:कितन|कब|क्या|कहाँ|कौन).*(?:है|हैं|था|थी)", re.I)
+_ANSWER_IT = ("\nThis is a question. If what is listed above already answers it, give no steps and do not click anything: "
+              'put the answer in "say", status "done".')
 
 
 class _Http:
@@ -194,7 +200,10 @@ class Ollama(_Http):
         big = bool(ask.page or _DESIGNS.search(ask.request) or len(ask.goal) > 6)
         ctx = 8192 if big else 4096
         predict = 1800 if _DESIGNS.search(ask.request) else (900 if big else 450)
-        user: dict = {"role": "user", "content": render(ask, 60)}  # reading the prompt is the slow part on a laptop
+        content = render(ask, 60)  # reading the prompt is the slow part on a laptop
+        if turn.asks(ask.request) or _ASKS_HINGLISH.search(ask.request):
+            content += _ANSWER_IT  # a small model clicks the row that holds the answer, sees nothing change, and clicks it again
+        user: dict = {"role": "user", "content": content}
         if ask.image:
             user["images"] = [base64.b64encode(ask.image).decode()]
         return {"model": self.model, "stream": True, "think": False, "keep_alive": "2m" if tight() else "30m", "format": SCHEMA,
