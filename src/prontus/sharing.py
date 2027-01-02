@@ -407,6 +407,10 @@ class Sharing:
                     getattr(self.bar.cfg, "live_ollama_model", ""),
                     self.bar.cfg.model_name if self.bar.cfg.planner == "ollama" else "",
                 )
+                if self.bar.cfg.planner != "ollama" and not self.bar.cfg.offline and not models.installed(ollama_endpoint):
+                    self._tell("Talking with your screen shared needs a Gemini key, or a model on this Mac. Add either under Models", True)
+                    AppHelper.callAfter(self.bar.open_window, "models")
+                    return
             if not self._agreed(provider, model_tag):
                 if not self._quietly:
                     self._tell("Not shared. Say “share my screen” whenever you like", True)

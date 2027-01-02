@@ -384,17 +384,26 @@ const PAGES = {
           return row(mark(!rest, rest), text(m.name, detail), el("span.tag" + (rest ? ".bad" : ""), {}, tag));
         })),
       ] : null,
+      el("h2", {}, "Your own Gemini or OpenAI key"), el("p.soft.small", {}, "No model to download. Every request that needs one goes there, with the text of the front window and sometimes a picture of it. Gemini also does talking with your screen shared."),
+      el("div.list", {}, s.helpers.filter(h => h.id === "gemini" || h.id === "openai").map(h => {
+        const key = el("input.box", {type: "password", placeholder: "Paste your key", "aria-label": `${h.name} key`, autocomplete: "off"});
+        const found = !h.saved && h.found;
+        const choose = async () => { const r = await run("own_key", {name: h.id, allow: true, found, key: key.value}); if (!r.error) clean(key); swap(r, "models"); };
+        return row(mark(h.main), text(h.name, `${h.limits[0].toUpperCase() + h.limits.slice(1)}.${h.trains ? " Google may use what is sent to improve its products." : ""}`,
+          h.saved || found ? null : el("div.pair", {}, key, btn("Get a key", () => run("link", {name: h.id}), ".quiet"))),
+          h.main ? el("span.tag", {}, "in use") : btn(found ? "Use the key on this Mac" : "Use", choose));
+      })),
       el("h2", {}, "Help with hard requests"), el("p.soft.small", {}, "It switches by itself: when a request is long, needs writing, went wrong before, or the local model gets stuck."),
       el("div.list", {}, [row(mark(!s.helper), text("Nobody", "No model outside this Mac. Weather and searches you ask for still go online"), s.helper ? btn("Choose", async () => swap(await run("helper", {name: ""}), "models")) : null),
         ...s.helpers.map(h => {
-          const key = el("input.box", {type: "password", placeholder: "Paste your free key", "aria-label": `${h.name} key`, autocomplete: "off"});
+          const key = el("input.box", {type: "password", placeholder: h.paid ? "Paste your key" : "Paste your free key", "aria-label": `${h.name} key`, autocomplete: "off"});
           const choose = async () => { const r = await run("helper", {name: h.id, allow: true, key: key.value}); if (!r.error) clean(key); swap(r, "models"); };
           return row(mark(s.helper === h.id), text(h.name, `${h.limits[0].toUpperCase() + h.limits.slice(1)}. ${h.privacy[0].toUpperCase() + h.privacy.slice(1)}${h.privacy.endsWith(".") ? "" : "."}`,
             h.key && !h.saved ? el("div.pair", {}, key, btn("Get a key", () => run("link", {name: h.id}), ".quiet")) : null),
             s.helper === h.id ? el("span.tag", {}, "in use") : h.here ? btn("Allow", choose) : el("span.tag", {}, "not here"));
         })]),
       el("h2", {}, "Free and fast, for everything else"), el("p.soft.small", {}, "These answer in about a second and go first until their free limit is used up. Then it goes on with the next. The text of the front window is sent to them."),
-      el("div.list", {}, s.helpers.filter(h => h.key).map(h => {
+      el("div.list", {}, s.helpers.filter(h => h.key && !h.paid).map(h => {
         const key = el("input.box", {type: "password", placeholder: "Paste your free key", "aria-label": `${h.name} key`, autocomplete: "off"});
         const turn = (on, found) => async () => swap(await run("fast", {name: h.id, on, found: !!found, key: key.value}), "models");
         return row(mark(h.fast), text(h.name, `${h.limits[0].toUpperCase() + h.limits.slice(1)}.${h.trains ? " Google may use what is sent to improve its products." : ""}`,

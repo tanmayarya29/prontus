@@ -2,6 +2,11 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
+## Unreleased
+
+- Use your own Gemini or OpenAI API key as the only model, with nothing to download: `prontus use gemini`, `prontus use openai`,
+  or Models in the window. OpenAI is paid per use. Talking with your screen shared still needs Gemini or a model on the Mac.
+
 ## 0.5.0
 
 - Windows has a native app with an installer: [Prontus-Setup.exe](https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe). It has a blurred bar, a tray icon, jump list,

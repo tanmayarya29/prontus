@@ -105,12 +105,14 @@ class Desk:
         access, screen = _permissions()
         local, none = self._cfg.planner == "ollama", self._cfg.planner == "none"
         have = models.installed(self._cfg.endpoint) if local else set()
+        online = next((s.label for s in models.SERVICES.values() if self._cfg.planner == "openai" and s.base == self._cfg.endpoint), "")
         thinking = not local or bool({self._cfg.model_name, f"{self._cfg.model_name}:latest"} & have)
         return [
             {"id": "access", "ok": access, "title": "Control your Mac", "must": True,
              "why": "Lets it see buttons, click and type. Switch it on in the list macOS shows."},
             {"id": "model", "ok": thinking and not none, "title": "Think", "must": not none,
              "why": "Everyday commands need no model. Choose one for harder requests." if none else
+             f"{online} answers online, with your key." if online else
              f"{self._cfg.model_name} answers on this Mac." if thinking else
              "Ollama is not running, or the model is not downloaded." if not have else f"{self._cfg.model_name} is not downloaded yet."},
             {"id": "voice", "ok": voice.installed(self._cfg.home, self._cfg.language), "title": "Listen", "must": False,
@@ -243,7 +245,7 @@ class Desk:
 
         helpers = [{"id": "claude-code", "name": "Claude, with your own plan", "here": bool(which("claude")), "limits": "uses your Claude plan's limits",
                     "privacy": "The text of the front window goes to Anthropic for hard requests.", "key": False}]
-        helpers += [{"id": s.name, "name": s.name.capitalize(), "here": True, "limits": s.limits, "privacy": s.privacy, "key": True, "page": s.key_page,
+        helpers += [{"id": s.name, "name": s.label, "here": True, "limits": s.limits, "privacy": s.privacy, "key": True, "paid": s.paid, "main": self._cfg.planner == "openai" and self._cfg.endpoint == s.base, "page": s.key_page,
                      "trains": s.trains, "saved": bool(models.read_key(s.name)), "found": s.name in self._found, "fast": s.name in self._cfg.fast.split(",")} for s in models.SERVICES.values()]
         left = getattr(self.bar.engine.planner, "resting", dict)()
         for h in helpers:
@@ -284,7 +286,7 @@ class Desk:
     def do_fast(self, name: str, on: bool = True, key: str = "", found: bool = False) -> dict:
         """A free online model that answers first, next to whatever is chosen for hard requests."""
         name = str(name)
-        if name not in models.SERVICES:
+        if name not in models.SERVICES or models.SERVICES[name].paid:
             raise ValueError("I do not know that service.")
         if on and found and not models.adopt(name):
             raise ValueError("The key on this Mac could not be read.")
@@ -297,6 +299,24 @@ class Desk:
         self._replan()
         return self.do_models()
 
+    def do_own_key(self, name: str, allow: bool = False, key: str = "", found: bool = False) -> dict:
+        """Gemini or OpenAI, with the owner's key, as the model for every request that needs one. Nothing to download."""
+        name = str(name)
+        if name not in {"gemini", "openai"}:
+            raise ValueError("Choose Gemini or OpenAI.")
+        if not allow:
+            raise ValueError("That sends text from your screen to a company, so it needs your yes.")
+        if found and not models.adopt(name):
+            raise ValueError("The key on this Mac could not be read.")
+        if key and not (_KEY.fullmatch(key.strip()) and models.save_key(name, key.strip())):
+            raise ValueError("That does not look like a key. Copy it again from the page.")
+        if not models.read_key(name):
+            raise ValueError("Paste your key first.")
+        service = models.SERVICES[name]
+        self._change(planner="openai", model=service.model, base_url=service.base, offline=False)
+        self._replan()
+        return self.do_models()
+
     def do_helper(self, name: str, allow: bool = False, key: str = "") -> dict:
         name = str(name)
         if name and not allow:
@@ -305,7 +325,7 @@ class Desk:
             if key and not (_KEY.fullmatch(key.strip()) and models.save_key(name, key.strip())):
                 raise ValueError("That does not look like a key. Copy it again from the page.")
             if not models.read_key(name):
-                raise ValueError("Paste your free key first.")
+                raise ValueError("Paste your key first.")
         self._change(helper=name, offline=not name and self._cfg.planner in {"ollama", "none"})
         self._replan()
         return self.do_models()

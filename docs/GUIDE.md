@@ -120,6 +120,7 @@ Most everyday commands need no model. For the rest:
 |---|---|
 | `prontus models` | free models, and which fit this Mac |
 | `prontus use local` | a model on your Mac |
+| `prontus use gemini` or `prontus use openai` | your own API key, with no model to download (OpenAI bills each use) |
 | `prontus use claude` | your own Claude plan, through Claude Code |
 | `prontus helper claude` | Claude only for hard requests |
 | `prontus helper none` | no helper |

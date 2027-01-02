@@ -198,3 +198,16 @@ def test_models_page_lists_live_talking_ollama_models(window, monkeypatch):
     switched = window.call("live_use", {"tag": "qwen2.5vl:3b"})
     assert switched["live_provider"] == "ollama" and switched["live_ollama_model"] == "qwen2.5vl:3b"
     assert "error" in window.call("live_use", {"tag": "not-downloaded:1b"})
+
+
+def test_one_gemini_or_openai_key_is_enough(window, tmp_path, monkeypatch):
+    keys = {}
+    monkeypatch.setattr(desk.models, "save_key", lambda name, key: bool(keys.update({name: key})) or True)
+    monkeypatch.setattr(desk.models, "read_key", keys.get)
+    assert "yes" in window.call("own_key", {"name": "openai", "key": "sk-proj-abcdefghijkl"})["error"]
+    assert "Paste" in window.call("own_key", {"name": "openai", "allow": True})["error"]
+    page = window.call("own_key", {"name": "openai", "allow": True, "key": "sk-proj-abcdefghijkl"})
+    saved = config.load(tmp_path / "config.toml")
+    assert (saved.planner, saved.model, saved.offline) == ("openai", "gpt-6-luna", False)
+    assert [h["id"] for h in page["helpers"] if h.get("main")] == ["openai"]
+    assert "error" in window.call("fast", {"name": "openai", "on": True})
