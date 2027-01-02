@@ -140,7 +140,7 @@ def test_the_page_is_valid_javascript(tmp_path):
     if not node:
         pytest.skip("needs Node")
     html = (Path(prontus.__file__).parent / "window.html").read_text()
-    script = "\n".join(re.findall(r"<script[^>]*>(.*?)</script>", html, re.S))
+    script = "\n".join(re.findall(r"<script[^>]*>(.*?)</script[^>]*>", html, re.S | re.I))
     (tmp_path / "page.js").write_text(re.sub(r"\{\{[a-z_]*\}\}", "{}", script))
     done = subprocess.run([node, "--check", str(tmp_path / "page.js")], capture_output=True, text=True)
     assert done.returncode == 0, done.stderr[:600]

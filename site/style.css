@@ -36,6 +36,10 @@ figcaption,.note{color:var(--dim);font-size:14px;margin-top:8px}
 .hero .kicker{display:block;margin-bottom:12px;font-size:14px;font-weight:600;color:var(--dim)}
 .facts{display:flex;flex-wrap:wrap;gap:8px;list-style:none;padding:0;margin:8px 0 0}
 .facts li{border:1px solid var(--line);border-radius:999px;padding:4px 12px;font-size:14px;color:var(--dim)}
+.traffic{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:32px 0 0}
+.traffic div{display:flex;flex-direction:column-reverse;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.traffic dd{margin:0;font-size:28px;line-height:1.2;font-weight:600;font-variant-numeric:tabular-nums}
+.traffic dt{font-size:14px;color:var(--dim)}
 .say{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;list-style:none;padding:0}
 .say li{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
 .say q{display:block;font-weight:600}

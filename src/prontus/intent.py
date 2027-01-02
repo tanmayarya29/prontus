@@ -83,7 +83,7 @@ def wants_whole(text: str) -> bool:
     return bool(re.search(r"\b(?:whole|entire|full|complete|poori|puri|pura|poora|sari|saari)\b", text, re.I))
 
 
-CLEARS = re.compile(r"(?:please |ok(?:ay)? |ab )*(?:(?:clear|remove|hide|erase|wipe|delete|hata ?o|hata do|mita do|saaf karo) (?:(?:the|that|this|those|these|all|all the|your|my|ye|yeh|wo|woh|sab|sari|saari) )*"
+CLEARS = re.compile(r"(?:please |ok(?:ay)? |ab )*(?:(?:clear|remove|hide|erase|wipe|delete|hata ?o|hata do|mita do|saaf karo) (?:(?:the|that|this|those|these|all|your|my|ye|yeh|wo|woh|sab|sari|saari) )*"
                     r"(?:arrows?|drawings?|marks?|circles?|pointers?|notes on (?:the |my )?screen|annotations?|overlays?|lines on (?:the |my )?screen|nishaan|teer)|(?:(?:ye|yeh|wo|woh|sab|sari|saari) )*(?:arrows?|drawings?|marks?|nishaan|teer) (?:hata ?o|hata do|mita do|saaf karo))"
                     r"(?: (?:from|on|off) (?:the |my )?screen)?(?: (?:now|please|na))*[\s.!?]*", re.I)
 

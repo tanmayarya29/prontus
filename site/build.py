@@ -43,6 +43,17 @@ def shot(name: str, words: str, alt: str) -> str:
     return f'<figure><img src="shots/{name}.png" width="{wide}" height="{high}" loading="lazy" alt="{alt}"><figcaption>{words}</figcaption></figure>'
 
 
+# GitHub, Insights, Traffic. A dated copy: GitHub keeps only 14 days, and reading it needs the owner's sign-in.
+TRAFFIC = [("1,799", "Git clones"), ("337", "Unique cloners"), ("75", "Page views"), ("16", "Unique visitors")]
+TRAFFIC_NOTE = ("GitHub's traffic figures for 26 December 2026 to 1 January 2027. Clones include automated ones, "
+                "such as our own test runs, so they are not a count of users.")
+
+
+def traffic() -> str:
+    figures = "".join(f"<div><dt>{what}</dt><dd>{count}</dd></div>" for count, what in TRAFFIC)
+    return f'<dl class="traffic">{figures}</dl><p class="note">{TRAFFIC_NOTE}</p>'
+
+
 # what people say, and what happens: the home page shows these
 SAY = [
     ("open Notes and type buy milk", "Opens Notes and types it"),
@@ -134,6 +145,7 @@ English, Hindi and Hinglish. Share your screen to talk in more languages through
 <p class="note">Paste into Terminal on your Mac. It asks before a large download. <a href="download.html#windows">New: Windows and Linux</a>.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="#see">See it work</a></p>
 <ul class="facts"><li>No subscription</li><li>Everyday commands stay on your Mac</li><li>Asks before risky steps</li><li>Mac, Windows, Linux</li></ul></div>
+{traffic()}
 <picture><source media="(prefers-color-scheme:dark)" srcset="shots/window-home-dark.png">
 <img class="shot" src="shots/window-home.png" width="1600" height="1161" alt="The Prontus main window with a request box, suggestions and recent requests in English and Hinglish"></picture>
 <h2>Just say it</h2><ul class="say">{say}</ul>

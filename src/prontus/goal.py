@@ -270,7 +270,10 @@ def searched_youtube(steps: list[Step]) -> str:
     if not steps or steps[-1].kind != "url":
         return ""
     url = urlsplit(steps[-1].text)
-    return (parse_qs(url.query).get("search_query") or [""])[0] if (url.hostname or "").endswith("youtube.com") else ""
+    host = url.hostname or ""
+    if host != "youtube.com" and not host.endswith(".youtube.com"):  # not evil-youtube.com
+        return ""
+    return (parse_qs(url.query).get("search_query") or [""])[0]
 
 
 def wants_answer(request: str, steps: list[Step]) -> bool:
