@@ -85,3 +85,95 @@ def test_a_clear_microphone_that_failed_gets_another_turn(monkeypatch):
     with contextlib.suppress(SystemExit):
         ear.run()
     assert opened == ["clear", "plain", "clear"]
+
+
+def _listen(monkeypatch, audio, words):
+    """The real listening loop with a pretend model and clock. `words(i)` is what the first model has after i pieces of 40 ms."""
+    from concurrent.futures import Future
+
+    from prontus import voice
+
+    at, clock, finals, reading = [0], [1000.0], [], []  # reading: the second one, and when it is done
+    monkeypatch.setattr(voice.time, "monotonic", lambda: clock[0])
+    ear = voice.Listener(None, on_partial=lambda t: None, on_final=lambda t: finals.append((at[0] * 0.04, t)), is_quick=lambda t: False)
+
+    class Audio:
+        def get(self, timeout=0):
+            if at[0] >= len(audio):
+                ear._on.clear()
+                raise voice.queue.Empty
+            at[0] += 1
+            clock[0] += 0.04
+            if reading and at[0] >= reading[0][1] and not reading[0][0].done():
+                reading[0][0].set_result(reading[0][2])
+            ear._came = ear._real = clock[0]
+            return audio[at[0] - 1]
+
+        def qsize(self):
+            return 0
+
+        def empty(self):
+            return True
+
+    class Live:
+        level = True
+        text = property(lambda self: words(at[0]))
+
+        def __init__(self, ear, pieces): ...
+        def feed(self, piece): ...
+        def rest(self, on): ...
+        def end(self): ...
+
+        def finish(self):
+            return self.text
+
+    class Second:
+        names = ()
+
+        def start(self, pieces):
+            f = Future()
+            reading[:] = [(f, at[0] + 8, words(at[0]))]  # it takes a third of a second
+            return f
+
+    monkeypatch.setattr(voice, "_Live", Live)
+    ear._audio, ear.careful = Audio(), Second()
+    ear._on.set()
+    ear._listen()
+    return finals
+
+
+SAID = "please write a note saying the meeting is moved to friday because the room is taken and tell everyone".split()  # noqa: SIM905
+
+
+def _said(i):
+    return " ".join(SAID[:max(0, (i - 30) // 5)])
+
+
+def _audio(*parts):
+    import numpy as np
+
+    rng = np.random.default_rng(1)
+    return [p for level, count in parts for p in _pieces(level, count, rng)]
+
+
+def test_a_cough_does_not_split_the_request_after_it(monkeypatch):
+    audio = _audio((0.0008, 30), (0.5, 2), (0.06, 150), (0.0008, 80))
+    assert len(_listen(monkeypatch, audio, _said)) == 1
+
+
+def test_speaking_more_softly_does_not_end_the_request(monkeypatch):
+    audio = _audio((0.0008, 30), (0.08, 40), (0.022, 100), (0.0008, 80))
+    finals = _listen(monkeypatch, audio, _said)
+    assert len(finals) == 1 and finals[0][0] > 170 * 0.04
+
+
+def test_talk_across_the_room_ends_the_request_and_stays_out_of_it(monkeypatch):
+    """The second reading begins although the other talk has gaps, and later words are not taken into the request."""
+    television = [part for _ in range(40) for part in ((0.009, 3), (0.0008, 2))]
+    audio = _audio((0.0008, 30), (0.08, 40), *television)
+
+    def words(i):
+        return "write a note about the meeting" if i < 106 else "write a note about the meeting tonight on the news"
+
+    finals = _listen(monkeypatch, audio, words)
+    assert finals and finals[0][0] < 5.0 and finals[0][1] == "write a note about the meeting"
