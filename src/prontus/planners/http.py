@@ -188,6 +188,18 @@ class _Http:
                 conn.close()
 
 
+# One size for every request, so that Ollama never has to load the model again. 4096 was too few: the instructions alone are 3814
+# tokens with minicpm-v4.6:1b, and with a window of 40 controls it refused the request, 4453 tokens (measured on a 16 GB Mac).
+CTX = 8192
+
+
+def stays(model: str) -> str:
+    """How long Ollama keeps the model loaded. A large one is let go soon when memory is tight. A small one stays: loading it again
+    took 3 to 7 seconds."""
+    known = models.local(model)
+    return "2m" if tight() and not (known and known.gb < 2) else "30m"
+
+
 class Ollama(_Http):
     name = "Ollama"
     _blind: set[str] = set(models.BLIND_LOCAL)  # models that turned out not to take pictures
@@ -198,7 +210,6 @@ class Ollama(_Http):
 
     def _body(self, ask: Ask) -> dict:
         big = bool(ask.page or _DESIGNS.search(ask.request) or len(ask.goal) > 6)
-        ctx = 8192 if big else 4096
         predict = 1800 if _DESIGNS.search(ask.request) else (900 if big else 450)
         content = render(ask, 60)  # reading the prompt is the slow part on a laptop
         if turn.asks(ask.request) or _ASKS_HINGLISH.search(ask.request):
@@ -206,8 +217,8 @@ class Ollama(_Http):
         user: dict = {"role": "user", "content": content}
         if ask.image:
             user["images"] = [base64.b64encode(ask.image).decode()]
-        return {"model": self.model, "stream": True, "think": False, "keep_alive": "2m" if tight() else "30m", "format": SCHEMA,
-                "options": {"temperature": 0, "num_ctx": ctx, "num_predict": predict},
+        return {"model": self.model, "stream": True, "think": False, "keep_alive": stays(self.model), "format": SCHEMA,
+                "options": {"temperature": 0, "num_ctx": CTX, "num_predict": predict},
                 "messages": [{"role": "system", "content": SYSTEM + self.about}, user]}
 
     def _deltas(self, ask: Ask) -> Iterator[str]:
@@ -228,8 +239,9 @@ class Ollama(_Http):
 
     def warm(self) -> None:
         """Load the model and cache the system prompt, so the first real request does not pay for either."""
-        body = {"model": self.model, "stream": False, "think": False, "keep_alive": "2m" if tight() else "30m",
-                "options": {"num_ctx": 4096, "num_predict": 1}, "messages": [{"role": "system", "content": SYSTEM + self.about}]}
+        body = {"model": self.model, "stream": False, "think": False, "keep_alive": stays(self.model),
+                "options": {"num_ctx": CTX, "num_predict": 1},  # without a user message some templates answer with error 500
+                "messages": [{"role": "system", "content": SYSTEM + self.about}, {"role": "user", "content": "Ready?"}]}
         for _ in self._lines("/api/chat", body):
             pass
 

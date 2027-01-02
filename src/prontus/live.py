@@ -38,7 +38,7 @@ from urllib.parse import urlsplit
 from prontus import models
 from prontus.hands import encoded
 from prontus.intent import ends_share
-from prontus.power import tight
+from prontus.planners.http import CTX, stays
 from prontus.sight import View
 
 MODELS = ("gemini-live-1", "gemini-4-live")  # the second if the first is not to be had with this key
@@ -1024,9 +1024,9 @@ class OllamaLive(_SessionBase):
             "model": self._model,
             "stream": True,
             "think": False,
-            "keep_alive": "2m" if tight() else "30m",
+            "keep_alive": stays(self._model),
             "format": _OLLAMA_LIVE_SCHEMA,
-            "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 320},
+            "options": {"temperature": 0.2, "num_ctx": CTX, "num_predict": 320},
             "messages": messages,
         }
         buf: list[str] = []
