@@ -8,6 +8,12 @@
   <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="20"></a>
 </p>
 
+| Git clones | Unique cloners | Page views | Unique visitors |
+|:-:|:-:|:-:|:-:|
+| **1,799** | **337** | **75** | **16** |
+
+<sub>GitHub's traffic figures for 26 December 2026 to 1 January 2027. Clones include automated ones, such as our own test runs, so they are not a count of users.</sub>
+
 **Try it now** (Apple Silicon Mac): paste this into Terminal. [What it does](#install). On a PC, see [Windows and Linux](#windows-and-linux-new-not-yet-tried-on-a-persons-pc).
 
 ```sh
