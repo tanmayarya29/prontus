@@ -71,7 +71,7 @@ def test_a_clear_microphone_that_failed_gets_another_turn(monkeypatch):
     monkeypatch.setattr(ear, "_plain_mic", lambda again: mic("plain"))
     monkeypatch.setattr(voice, "first_in_line", lambda: None)
     monkeypatch.setattr(voice.time, "sleep", lambda s: None)
-    ear._wait, ear._deaf = 0.0, lambda: ""
+    ear._wait, ear._deaf = -1.0, lambda: ""  # Windows counts time in 15 ms steps, so "after no time" may never come
     real = ear._listen
 
     def listen():
