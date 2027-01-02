@@ -18,7 +18,7 @@ from urllib.parse import quote_plus, urlsplit
 
 from rapidfuzz import fuzz
 
-from prontus import cards, experts, match, past, personal, safety, selection, shell, weather
+from prontus import cards, experts, match, past, personal, safety, selection, shell, usage, weather
 from prontus.ahead import Ahead
 from prontus.answers import Answers
 from prontus.backends.base import ActionFailed, Backend
@@ -292,6 +292,10 @@ class Engine:
             return self._only_show(next(g for g in dry.groups() if g))
         if trusted and self.witness is not None and (what := asked_when(request)):
             return Result(True, "answer", self.look_out(what))
+        if trusted and usage.ASKED.fullmatch(request.strip(" .!?।")):
+            if not self.history.on:
+                return Result(True, "answer", "History is off, so I keep no record of what I open.")
+            return Result(True, "answer", usage.told(self.history.rows, 7 if "week" in request.lower() else 1))
         if trusted and (reply := self.answers.reply(request)):
             return Result(True, "answer", reply)
         if trusted and goes_on(request) and not (self.goals.now and self.goals.now.open) and not self.backend.glance().dialog:

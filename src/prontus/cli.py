@@ -428,6 +428,17 @@ def compare(args, cfg) -> int:
     return 0
 
 
+def used(args, cfg) -> int:
+    from prontus import usage
+    from prontus.history import History
+
+    if not cfg.history:
+        print("History is off, so there is no record of what was opened.")
+        return 0
+    print(usage.told(History(cfg.home / "history.jsonl").rows, max(1, args.days)))
+    return 0
+
+
 def skills(args, cfg) -> int:
     from pathlib import Path
 
@@ -739,6 +750,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("model", nargs="*", help="models already downloaded; all of them if left out")
     p.add_argument("--save", metavar="FILE")
     p.set_defaults(run=compare)
+    p = sub.add_parser("usage", help="which apps and websites Prontus opened, from the history on this Mac")
+    p.add_argument("--days", type=int, default=1, help="1 is today (the default)")
+    p.set_defaults(run=used)
     p = sub.add_parser("skills", help="what Prontus knows about your apps, and how to teach it more")
     p.add_argument("--add", metavar="FILE")
     p.set_defaults(run=skills)

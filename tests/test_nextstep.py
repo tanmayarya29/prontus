@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from prontus import exam
 from prontus.engine import Engine
 from prontus.exam import world
 from prontus.history import History
@@ -63,3 +64,10 @@ def test_the_bar_takes_a_yes_only_when_nothing_else_waits_for_one():
     assert not takes("yes")
     assert bar.Bar._only_opens(me, "open notes") and bar.Bar._only_opens(me, "open youtube")
     assert not bar.Bar._only_opens(me, "scroll down") and not bar.Bar._only_opens(me, "delete this file")
+
+
+def test_the_benchmark_reports_easy_and_complex_apart():
+    report = exam.Report(rows=[{"instant": True, "ok": True, "ms": 10, "group": "a"}, {"instant": False, "ok": False, "ms": 900, "group": "b"}])
+    assert report.levels()["Easy, no model"]["right"] == 1
+    assert report.levels()["Complex, model"] == {"right": 0, "of": 1, "median_ms": 900, "p90_ms": 900, "slowest_ms": 900}
+    assert "Complex, model" in exam.summary(report)

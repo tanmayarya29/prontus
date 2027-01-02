@@ -415,6 +415,7 @@ def run(planner, tasks: list[Task] | None = None, say: Callable[[str], None] = p
             return step.kind == "event"  # they asked for it; anything else would have to be done without
 
         engine = Engine(world, planner, confirm=confirm, skills=Skills(), few=True, max_rounds=20, machine=Machine(sorted(world._apps), "Google Chrome", {}, []), guide=Guide())
+        engine.bold = True  # as the app is set up: no questions about typing and clicking
         began = time.perf_counter()
         result = engine.run(task.say)
         seconds = time.perf_counter() - began
