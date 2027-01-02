@@ -2,6 +2,14 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
+## 0.5.0
+
+- Windows has a native app with an installer: [Prontus-Setup.exe](https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe). It has a blurred bar, a tray icon, jump list,
+  Windows notifications, shortcuts registered with Windows and its own question dialog, and it stops when you lock the screen.
+  Nothing else has to be installed. It runs the same engine and safety rules as the Mac.
+- The installer is not signed yet, so Windows SmartScreen warns: choose More info, then Run anyway.
+- Tried on GitHub's Windows machines only, not yet on a person's PC.
+
 ## 0.4.0
 
 First release with Windows and Linux. It also includes 0.3.1, which was not released on its own: one-line uninstall, clearer messages without a model and more Hinglish.

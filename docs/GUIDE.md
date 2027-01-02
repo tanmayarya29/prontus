@@ -1,6 +1,6 @@
 # Using Prontus
 
-Version 0.4. It is early software that clicks and types on your Mac, so keep banking, health and company secrets away from it for now.
+Version 0.5. It is early software that clicks and types on your Mac, so keep banking, health and company secrets away from it for now.
 
 This guide is written for the Mac. On a PC, start with [Windows and Linux](#windows-and-linux).
 
@@ -41,7 +41,10 @@ The `prontus` command runs from the folder it was installed from, so keep that f
 
 New, and tested only on GitHub's Windows and Ubuntu machines. Voice, models and Wayland have not been tried on them.
 
-Windows, in PowerShell:
+Windows: download and run [Prontus-Setup.exe](https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe). It is not signed yet, so SmartScreen warns:
+choose More info, then Run anyway. Remove it under Settings, Apps. Your settings are kept.
+
+Or, for the command line version, in PowerShell:
 
 ```powershell
 irm https://tanmayarya29.github.io/prontus/get.ps1 | iex

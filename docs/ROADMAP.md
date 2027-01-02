@@ -18,7 +18,7 @@ wide bar, offline voice with whispers, Mac app, phone remote, MCP server, a wide
 **Gate:** plain commands start in under 150 ms on a real Mac (median), and the task set passes 85%.
 
 ## Windows and Linux
-First version done. Next: a run on real PCs, calendar, text in pictures, screen sharing, and terminal commands on Windows.
+First version and a native Windows app with an installer done. Next: code signing, a run on real PCs, calendar, text in pictures, screen sharing, and terminal commands on Windows.
 
 ## Phones
 Done in 0.1: use the Mac from Android or iPhone (`prontus phone`).

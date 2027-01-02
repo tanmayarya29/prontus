@@ -52,20 +52,11 @@ def do(args, cfg) -> int:
     return 0 if result.ok else 1
 
 
-def up(args, cfg) -> int:
-    from prontus import control, voice
-    from prontus.cli import _engine
-
-    if control.call(cfg.home, {"do": "show"}, 5):  # already running
-        return 0
-    try:
-        from prontus.pc.ui import UI
-    except ImportError as e:
-        print(f'The window parts are missing ({e}). Install with: uv tool install "prontus[desktop]"', file=sys.stderr)
-        return 2
+def _start(engine, cfg, ask):
+    """The running app without its windows: the planner warming up, and the worker with its voice."""
+    from prontus import voice
     from prontus.pc.runner import Runner
 
-    engine = _engine(cfg, partial(dialog.dialog, name=cfg.name), show=True)
     if engine.planner:
 
         def warm() -> None:
@@ -89,7 +80,23 @@ def up(args, cfg) -> int:
             names=engine._names,
         )
 
-    runner = Runner(engine, cfg, partial(dialog.dialog, name=cfg.name), listener)
+    return Runner(engine, cfg, ask, listener)
+
+
+def up(args, cfg) -> int:
+    from prontus import control
+    from prontus.cli import _engine
+
+    if control.call(cfg.home, {"do": "show"}, 5):  # already running
+        return 0
+    try:
+        from prontus.pc.ui import UI
+    except ImportError as e:
+        print(f'The window parts are missing ({e}). Install with: uv tool install "prontus[desktop]"', file=sys.stderr)
+        return 2
+    ask = partial(dialog.dialog, name=cfg.name)
+    engine = _engine(cfg, ask, show=True)
+    runner = _start(engine, cfg, ask)
     ui = UI(runner, cfg.name)
     actions = {"show": ui.toggle, "talk": runner.toggle_mic, "stop": runner.stop}
     _watch(engine, cfg, {combo: actions.get(what) or partial(runner.ask, what) for combo, what in cfg.keys.items()})
@@ -100,6 +107,22 @@ def up(args, cfg) -> int:
     if engine.planner:
         engine.planner.close()
     return 0
+
+
+def host(args, cfg) -> int:
+    """The engine for the native Windows app. Its keys are the app's to listen for; Esc and the mouse are watched here."""
+    from prontus.cli import _engine
+    from prontus.pc import host as native
+
+    def start(engine, cfg, ask):
+        runner = _start(engine, cfg, partial(ask, name=cfg.name))
+        _watch(engine, cfg)
+        return runner
+
+    def make(cfg, ask):
+        return _engine(cfg, partial(ask, name=cfg.name), show=True)
+
+    return native.serve(args, cfg, make, start)
 
 
 def app(args, cfg) -> int:

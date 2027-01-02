@@ -6,7 +6,7 @@ on:
   push:
     tags: ['v*']
   pull_request:
-    paths: [.github/workflows/release.yml, pyproject.toml, src/prontus/__init__.py, CHANGELOG.md, install.sh, Install Prontus.command]
+    paths: [.github/workflows/release.yml, windows/**, pyproject.toml, src/prontus/__init__.py, CHANGELOG.md, install.sh, Install Prontus.command]
   workflow_dispatch:
 
 permissions:
@@ -84,9 +84,29 @@ jobs:
         run: |
           [ "$(uv run --no-project --isolated --python 3.13 --with "dist/prontus-$V-py3-none-any.whl" prontus --version)" = "$V" ]
 
+  # The Windows installer. ci.yml, which a tag also runs, installs it and tries the installed app.
+  windows:
+    needs: build
+    if: ${{ !cancelled() && needs.build.result == 'success' }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with: {dotnet-version: 10.0.x}
+      - name: Build the installer
+        shell: powershell
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          ./windows/build.ps1
+          # One more under a name that never changes, for the download link.
+          Copy-Item windows/build/out/Prontus-Setup-*.exe windows/build/out/Prontus-Setup.exe
+      - uses: actions/upload-artifact@v7
+        with: {name: windows, path: windows/build/out/*.exe, if-no-files-found: error}
+
   publish:
-    needs: [build, try]
-    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.try.result == 'success' }}
+    needs: [build, try, windows]
+    if: ${{ !cancelled() && github.ref_type == 'tag' && needs.try.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -98,12 +118,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: files
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows
+          path: dist
+      - name: Add the Windows installer to the checksums
+        run: cd dist && sha256sum -- *.exe >> SHA256SUMS
       # A signed record that these files came out of this workflow: gh attestation verify <file> -R <this repository>
       - uses: actions/attest-build-provenance@v2
         with:
           subject-path: |
             dist/*.zip
             dist/*.whl
+            dist/*.exe
       - name: Release
         env:
           GH_TOKEN: ${{ github.token }}

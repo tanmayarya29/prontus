@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
@@ -9,6 +10,8 @@ RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
 def command() -> list[str]:
+    if app := os.environ.get("PRONTUS_APP_EXE"):  # started by the native Windows app, so that is what starts again
+        return [app]
     python = Path(sys.executable)
     quiet = python.with_name("pythonw.exe")  # no console window
     return [str(quiet if quiet.exists() else python), "-m", "prontus", "up"]

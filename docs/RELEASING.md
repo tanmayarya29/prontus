@@ -7,7 +7,7 @@
    a new release, create the tag `v<version>` on `main` there and publish it. The workflow fills in the files and notes.
 
 The tag starts `.github/workflows/release.yml`. It runs the tests, builds the Mac download and the wheel, installs both on
-a real Mac, and only then creates the GitHub release with checksums and a build attestation
+a real Mac, builds the Windows installer, and only then creates the GitHub release with checksums and a build attestation
 (`gh attestation verify <file> -R tanmayarya29/prontus`).
 
 A pull request that touches these files, or a manual run, does everything except publish.
