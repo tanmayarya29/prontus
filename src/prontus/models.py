@@ -39,6 +39,11 @@ class Service:
     limits: str
     privacy: str
     trains: bool = False
+    paid: bool = False  # billed by use, so it is never in the chain of free ones
+
+    @property
+    def label(self) -> str:
+        return {"openai": "OpenAI", "openrouter": "OpenRouter"}.get(self.name, self.name.capitalize())
 
 
 BLIND_LOCAL: frozenset[str] = frozenset({"qwen3.5:4b-mlx"})  # local models known to reject raw images
@@ -90,6 +95,8 @@ SERVICES = {s.name: s for s in [
     Service("gemini", "https://generativelanguage.googleapis.com/v1beta/openai", "gemini-3.5-flash-lite",
             "https://aistudio.google.com/apikey", "free tier: see your limits in AI Studio",
             "Google uses free-tier content to improve its products", trains=True),
+    Service("openai", "https://api.openai.com/v1", "gpt-6-luna", "https://platform.openai.com/api-keys",
+            "paid: OpenAI bills your account for each use", "see OpenAI's own data terms", paid=True),
 ]}
 
 
@@ -126,7 +133,8 @@ def save_key(name: str, key: str) -> bool:
     return done.returncode == 0 and read_key(name) == key
 
 
-_ELSEWHERE = {"groq": ("GROQ_API_KEY",), "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"), "openrouter": ("OPENROUTER_API_KEY",)}
+_ELSEWHERE = {"groq": ("GROQ_API_KEY",), "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"), "openrouter": ("OPENROUTER_API_KEY",),
+              "openai": ("OPENAI_API_KEY",)}
 
 
 def _shell(name: str) -> str:

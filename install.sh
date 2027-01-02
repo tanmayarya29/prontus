@@ -54,12 +54,17 @@ else
   echo "  1  A model on this Mac: private, free, works offline"
   echo "  2  Your Claude plan, through Claude Code: smarter, but the text of your screen goes to Anthropic"
   echo "  3  None for now: plain commands only"
+  echo "  4  Your own Gemini key: nothing to download, the text of your screen goes to Google"
+  echo "  5  Your own OpenAI key: nothing to download, paid, the text of your screen goes to OpenAI"
   choice=1; [ -n "$yes" ] || read -r -p "Choose [1] " choice
   called=Prontus; [ -n "$yes" ] || read -r -p "What do you want to call it? [Prontus] " called
   called="${called:-Prontus}"
   case "${choice:-1}" in
     2) prontus init --name "$called" --planner claude-code ;;
     3) prontus init --name "$called" --planner none ;;
+    4|5) prontus init --name "$called" --planner none
+       service=gemini; [ "$choice" = 5 ] && service=openai
+       prontus use "$service" || echo "Not set up. Try again later with: prontus use $service" ;;
     *) prontus init --name "$called" ;;
   esac
 fi
@@ -134,6 +139,7 @@ if [ -n "$quick" ]; then
   echo "Extras, when you want them (all off until you turn them on):"
   echo "  Voice, if you skipped the speech model:     prontus language both"
   echo "  A model on this Mac, for harder requests:   prontus use local"
+  echo "  Or your own key, nothing to download:       prontus use gemini  (or openai)"
   echo "  Terminal commands, your AI apps, Shortcuts: cd \"$PWD\" && ./install.sh"
   echo "  If something does not work:                 prontus doctor"
   echo "Open a new Terminal window to use the prontus command."

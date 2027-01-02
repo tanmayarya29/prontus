@@ -107,6 +107,11 @@ It installs what it needs, builds the app and opens it, and asks before a large 
 try "open Notes and type hello". Everyday commands need no model; add one later with `prontus use local`
 (needs [Ollama](https://ollama.com/download)). Run the same line again to update.
 
+**No model to download?** Run `prontus use gemini` or `prontus use openai` and paste your own API key, or do the same under
+Models in the window. The key is kept in your Mac's Keychain, and the text of the front window (sometimes a picture of it)
+goes to that company. A ChatGPT or Gemini subscription is not an API key. Talking with your screen shared needs Gemini or a
+model on your Mac; the microphone still uses the speech model on your Mac.
+
 Not for you? One line removes it and keeps your settings:
 
 ```sh

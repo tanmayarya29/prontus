@@ -237,6 +237,7 @@ class Ollama(_Http):
 class OpenAICompatible(_Http):
     name = "The model server"
     _key: str | None = None
+    _no_effort = False  # OpenAI's larger models cannot be told not to think first
     _loose = False  # some servers cannot hold a model to a form as large as ours, so they are only told to answer in JSON
 
     @property
@@ -244,6 +245,8 @@ class OpenAICompatible(_Http):
         return "gpt-oss" not in self.model
 
     def _explain(self, code: int, detail: str) -> str:
+        if code == 429 and urlsplit(self.base).hostname == "api.openai.com":
+            return "OpenAI says the limit or credit on your account is used up. Check billing at platform.openai.com"
         if code == 429:
             return "The free limit is used up for now. Wait a little, or switch back with: prontus use local"
         if code in {401, 403}:
@@ -267,9 +270,14 @@ class OpenAICompatible(_Http):
         try:
             yield from self._written(ask)
         except PlannerError as e:
-            if self._loose or "error 400" not in str(e) or not re.search(r"schema|response_format|constraint", str(e), re.I):
+            if "error 400" not in str(e):
                 raise
-            self._loose = True
+            if not self._no_effort and "reasoning_effort" in str(e):
+                self._no_effort = True
+            elif not self._loose and re.search(r"schema|response_format|constraint", str(e), re.I):
+                self._loose = True
+            else:
+                raise
             yield from self._written(ask)
 
     def _written(self, ask: Ask) -> Iterator[str]:
@@ -285,6 +293,11 @@ class OpenAICompatible(_Http):
                 "messages": [{"role": "system", "content": SYSTEM + self.about}, {"role": "user", "content": content}]}
         if "gpt-oss" in self.model:
             body["reasoning_effort"] = "low"  # these think before they answer, and here speed matters more
+        if urlsplit(self.base).hostname == "api.openai.com":  # it refuses the two older settings that others still take
+            body["max_completion_tokens"] = body.pop("max_tokens")
+            del body["temperature"]
+            if not self._no_effort:
+                body["reasoning_effort"] = "none"
         for line in self._lines("/chat/completions", body):
             if not line.startswith("data:") or line.endswith("[DONE]"):
                 continue

@@ -168,7 +168,7 @@ def models(args, cfg) -> int:
     for x in m.LOCAL:
         state = "downloaded" if x.tag in here else m.fit(x, ram, disk, False)
         print(f"  {x.tag:<18}{x.gb:>4} GB  {state:<32}{x.note}")
-    print("\nIn the cloud: free with limits, and the text on your screen leaves this Mac")
+    print("\nIn the cloud, with your own key: the text on your screen leaves this Mac")
     for x in m.SERVICES.values():
         print(f"  {x.name:<12}{x.limits:<42}{x.privacy}")
     print("\nSwitch: prontus use qwen3.5:2b-mlx     Compare: prontus compare lfm3:1.7b qwen3.5:4b-mlx")
@@ -190,7 +190,7 @@ def use(args, cfg) -> int:
         if not _yes("Use it?"):
             return 1
         if not m.read_key(name):
-            print(f"Get a free key at {x.key_page}\nIt goes into your Mac's Keychain. Paste it below; nothing will show.")
+            print(f"Get {'a' if x.paid else 'a free'} key at {x.key_page}\nIt goes into your Mac's Keychain. Paste it below; nothing will show.")
             if not m.ask_key(name):
                 raise ValueError("The key was not saved.")
         values = {"planner": "openai", "model": x.model, "base_url": x.base, "offline": False}
@@ -232,7 +232,7 @@ def helper(args, cfg) -> int:
         if not _yes("Allow that?"):
             return 1
     if name in m.SERVICES and not m.read_key(name):
-        print(f"Get a free key at {m.SERVICES[name].key_page}\nIt goes into your Mac's Keychain. Paste it below; nothing will show.")
+        print(f"Get {'a' if m.SERVICES[name].paid else 'a free'} key at {m.SERVICES[name].key_page}\nIt goes into your Mac's Keychain. Paste it below; nothing will show.")
         if not m.ask_key(name):
             raise ValueError("The key was not saved.")
     config.set_value("helper", name)
@@ -727,10 +727,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("request", nargs="*", help="leave out to remove the shortcut")
     p.set_defaults(run=keys)
     sub.add_parser("models", help="free models you can use, and which fit this Mac").set_defaults(run=models)
-    p = sub.add_parser("use", help="switch model: a name from `prontus models`, or local, or claude")
+    p = sub.add_parser("use", help="switch model: gemini or openai with your own key, local, claude, or a name from `prontus models`")
     p.add_argument("model")
     p.set_defaults(run=use)
-    p = sub.add_parser("helper", help="a stronger model that takes over for hard requests: claude, groq, openrouter, gemini or none")
+    p = sub.add_parser("helper", help="a stronger model that takes over for hard requests: claude, groq, openrouter, gemini, openai or none")
     p.add_argument("which", nargs="?")
     p.add_argument("--yes", action="store_true")
     p.set_defaults(run=helper)

@@ -27,6 +27,7 @@ name = "{name}"
 #   "ollama"       a model on this Mac (private, free, works offline)
 #   "openai"       any OpenAI-compatible server, such as LM Studio or mlx_lm.server on this Mac
 #   "claude-code"  your own Claude Code, signed in with your Claude plan (personal use on this Mac)
+#                  Your own Gemini or OpenAI key, with nothing to download: prontus use gemini, or prontus use openai
 #   "anthropic"    the Claude API with a key from ANTHROPIC_API_KEY (use this if you ship to others)
 #   "none"         only commands that need no model
 planner = "{planner}"
@@ -39,7 +40,7 @@ model = "{model}"
 offline = {offline}
 
 # A stronger model that takes over when a request is hard or the first one gets stuck: "claude-code", "groq", "openrouter",
-# "gemini", or "" for never. It sees the text of the front window, so it also needs offline = false.
+# "gemini", "openai" (paid), or "" for never. It sees the text of the front window, so it also needs offline = false.
 helper = ""
 
 # Free online models that go first for everything else, quickest first, until their daily limit is used up: "groq,gemini".
@@ -164,7 +165,7 @@ class Config:
         check_name(self.name)
         if self.language not in {"english", "hindi", "both"}:
             raise ValueError('language must be "english", "hindi" or "both"')
-        if self.helper not in {"", "claude-code", "anthropic", "groq", "openrouter", "gemini"}:
+        if self.helper not in {"", "claude-code", "anthropic", "groq", "openrouter", "gemini", "openai"}:
             raise ValueError(f"unknown helper {self.helper!r} in config.toml")
         if bad := [n for n in self.fast.replace(" ", "").split(",") if n and n not in {"groq", "openrouter", "gemini"}]:
             raise ValueError(f"unknown model in fast: {bad[0]!r}")
