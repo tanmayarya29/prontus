@@ -10,7 +10,7 @@ import os
 import subprocess
 import sys
 
-from prontus import desk, models, voice
+from prontus import desk, models
 from prontus.desk import Desk
 from prontus.pc import autostart, secrets
 
@@ -38,15 +38,21 @@ class PcDesk(Desk):
         model, ear = rows["model"], rows["voice"]
         model["why"] = model["why"].replace("this Mac", "this PC")
         ear["why"] = ear["why"].replace("this Mac", "this PC")
-        mine = rows["mine"]
-        mine["ok"] = (self._cfg.home / "voice.json").exists()
-        return [model, ear, *([mine] if voice.installed(self._cfg.home, self._cfg.language) else [])]
+        return [model, ear]  # knowing your voice is not built for a PC yet
 
     def _mac_ready(self) -> list[dict]:
         return Desk._ready(self)
 
+    # `pc` tells the shared page to leave out what only the Mac does, so no switch looks like it works when it does not.
+    def do_state(self) -> dict:
+        return {**super().do_state(), "pc": True}
+
+    def do_models(self) -> dict:
+        return {**super().do_models(), "live_models": []}
+
     def do_settings(self) -> dict:
-        return {**super().do_settings(), "login": autostart.starts_at_login()}
+        return {**super().do_settings(), "pc": True, "login": autostart.starts_at_login(),
+                "live_options": {"provider": False, "model": False, "local_models": []}}
 
     def do_set(self, name: str, value: object) -> dict:
         if name == "login":

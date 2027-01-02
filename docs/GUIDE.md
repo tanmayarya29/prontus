@@ -41,10 +41,10 @@ The `prontus` command runs from the folder it was installed from, so keep that f
 
 New, and tested only on GitHub's Windows and Ubuntu machines. Voice, models and Wayland have not been tried on them.
 
-Windows: download and run [Prontus-Setup.exe](https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe). It is not signed yet, so SmartScreen warns:
-choose More info, then Run anyway. Remove it under Settings, Apps. Your settings are kept.
+Windows: an installer is coming with the next release. It will not be signed yet, so SmartScreen will warn: choose More info,
+then Run anyway. You will remove it under Settings, Apps, and your settings are kept.
 
-Or, for the command line version, in PowerShell:
+Today, install the command line version in PowerShell:
 
 ```powershell
 irm https://tanmayarya29.github.io/prontus/get.ps1 | iex
@@ -53,12 +53,12 @@ irm https://tanmayarya29.github.io/prontus/get.ps1 | iex
 Linux: the same line as the Mac above.
 
 Open Prontus from the Start menu or your apps, press `Ctrl+Alt+Space` and type `open Notepad and type hello` (on Linux, use your editor's
-name). `Ctrl+Alt+M` is the microphone. If something does not work, run `prontus doctor`.
+name). `Ctrl+Alt+M` is the microphone. If something does not work in the command line version or on Linux, run `prontus doctor`.
 
 Not there yet: calendar and reminders, reading text inside pictures, drawing and the flying arrow, screen sharing, and on Windows terminal
 commands. On Wayland it presses controls by name only, takes no pictures, and Esc does not stop it (use the Stop button).
 
-To remove it, keeping your settings, on Windows:
+To remove the command line version, keeping your settings, on Windows:
 
 ```powershell
 & ([scriptblock]::Create((irm https://tanmayarya29.github.io/prontus/get.ps1))) -Uninstall

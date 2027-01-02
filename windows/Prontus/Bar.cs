@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -22,11 +24,12 @@ internal sealed class Bar : Window
     private Border _card = null!;
     private Ellipse _dot = null!;
     private TextBox _input = null!;
-    private TextBlock _status = null!, _hint = null!, _reply = null!;
+    private TextBlock _status = null!, _hint = null!;
+    private TextBox _reply = null!;  // a box, so that an answer can be selected and copied
     private ScrollViewer _scroll = null!;
     private Button _mic = null!;
     private string _mood = "idle";
-    private bool _placed, _listening;
+    private bool _moved, _listening;
 
     public string Status => _status.Text;
     public string Reply => _reply.Text;
@@ -47,6 +50,7 @@ internal sealed class Bar : Window
         WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 0, ResizeBorderThickness = new Thickness(0), GlassFrameThickness = new Thickness(-1) });
         Build(name);
         SourceInitialized += (_, _) => Native.Dress(this, acrylic: true);
+        SizeChanged += (_, _) => Place();  // a longer answer grows upward, not off the screen
         PreviewKeyDown += (_, e) => { if (e.Key == Key.Escape) { e.Handled = true; Hide(); } };
         Closing += (_, e) => { e.Cancel = true; Hide(); };
     }
@@ -58,6 +62,10 @@ internal sealed class Bar : Window
         Build(Title.TrimEnd('\u2063'));
         (_status.Text, _input.Text) = (status, text);
         SetReply(reply);
+        ShowMic();
+        var mood = _mood;
+        _mood = "";
+        SetMood(mood);
         Native.Dress(this, acrylic: true);
     }
 
@@ -67,7 +75,7 @@ internal sealed class Bar : Window
         Background = Native.Glass ? Brushes.Transparent : Theme.Solid;
         _dot = new Ellipse { Width = 9, Height = 9, Fill = Theme.Accent, Margin = new Thickness(4, 0, 12, 0), RenderTransformOrigin = new Point(.5, .5), RenderTransform = new ScaleTransform(1, 1) };
         _input = new TextBox { Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Theme.Ink, CaretBrush = Theme.Ink, FontSize = 15.5, VerticalContentAlignment = VerticalAlignment.Center, MaxLength = 2000 };
-        System.Windows.Automation.AutomationProperties.SetName(_input, "Ask " + name);
+        AutomationProperties.SetName(_input, "Ask " + name);
         _hint = new TextBlock { Text = "Ask " + name, Foreground = Theme.Soft, FontSize = 15.5, IsHitTestVisible = false, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 0, 0) };
         _input.TextChanged += (_, _) => _hint.Visibility = _input.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         _input.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; Submit(); } };
@@ -90,7 +98,12 @@ internal sealed class Bar : Window
         top.Children.Add(field);
 
         _status = new TextBlock { Text = "Ready", Foreground = Theme.Soft, FontSize = 12, Margin = new Thickness(25, 0, 4, 2), TextTrimming = TextTrimming.CharacterEllipsis };
-        _reply = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(4, 10, 8, 4) };
+        _reply = new TextBox { IsReadOnly = true, TextWrapping = TextWrapping.Wrap, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Foreground = Theme.Ink, Margin = new Thickness(2, 10, 8, 4) };
+        // A text box keeps the wheel to itself; the answer has to scroll.
+        _reply.PreviewMouseWheel += (_, e) => { e.Handled = true; _scroll.ScrollToVerticalOffset(_scroll.VerticalOffset - e.Delta / 3.0); };
+        AutomationProperties.SetName(_reply, "Answer");
+        AutomationProperties.SetLiveSetting(_reply, AutomationLiveSetting.Polite);
+        AutomationProperties.SetLiveSetting(_status, AutomationLiveSetting.Polite);
         _scroll = new ScrollViewer
         {
             Content = new Border { BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = _reply, Margin = new Thickness(0, 8, 0, 0) },
@@ -103,8 +116,14 @@ internal sealed class Bar : Window
         stack.Children.Add(top);
         stack.Children.Add(_status);
         stack.Children.Add(_scroll);
-        _card = new Border { Child = stack, Padding = new Thickness(12, 9, 10, 9), Background = Theme.Tint, RenderTransform = new TranslateTransform() };
-        _card.MouseLeftButtonDown += (_, e) => { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); };
+        _card = new Border { Child = stack, Padding = new Thickness(12, 9, 10, 9), Background = Theme.Tint, BorderBrush = Theme.Line, BorderThickness = new Thickness(1), RenderTransform = new TranslateTransform() };
+        _card.MouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ButtonState != MouseButtonState.Pressed) return;
+            var (left, top) = (Left, Top);
+            DragMove();
+            _moved |= Left != left || Top != top;  // once put somewhere by hand, it stays there
+        };
         Content = _card;
     }
 
@@ -122,14 +141,8 @@ internal sealed class Bar : Window
     {
         var appearing = !IsVisible;
         ShowActivated = focus;
-        if (!_placed)
-        {
-            var area = SystemParameters.WorkArea;
-            Left = area.Left + Math.Max(0, (area.Width - Wide) / 2);
-            Top = Math.Max(area.Top, area.Bottom - 440);
-            _placed = true;
-        }
         Show();
+        Place();
         if (appearing && SystemParameters.ClientAreaAnimation)
         {
             var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
@@ -142,6 +155,26 @@ internal sealed class Bar : Window
         Native.SetForegroundWindow(new WindowInteropHelper(this).Handle);
         _input.Focus();
     }
+
+    /// <summary>Just above the taskbar, out of the way of the work.</summary>
+    private void Place()
+    {
+        if (_moved || ActualHeight == 0) return;
+        var area = SystemParameters.WorkArea;
+        Left = area.Left + Math.Max(0, (area.Width - Wide) / 2);
+        Top = Math.Max(area.Top, area.Bottom - ActualHeight - 12);
+    }
+
+    private void ShowMic()
+    {
+        ((Path)((Viewbox)_mic.Content).Child).Stroke = _listening ? Theme.Warm : Theme.Soft;
+        var name = _listening ? "Turn microphone off" : "Turn microphone on";  // said, not only shown by colour
+        _mic.ToolTip = name;
+        AutomationProperties.SetName(_mic, name);
+    }
+
+    private static void Announce(UIElement element) =>
+        UIElementAutomationPeer.CreatePeerForElement(element)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
 
     public void Toggle()
     {
@@ -171,17 +204,22 @@ internal sealed class Bar : Window
     /// <summary>One event from the engine, the same ones the other bars show.</summary>
     public void Apply(JsonElement data)
     {
-        if (Text(data, "status") is { } status) _status.Text = status;
+        if (Text(data, "status") is { } status && status != _status.Text)
+        {
+            _status.Text = status;
+            Announce(_status);
+        }
         if (Text(data, "mood") is { } mood) SetMood(mood);
         if (data.TryGetProperty("mic", out var mic) && mic.ValueKind is JsonValueKind.True or JsonValueKind.False)
         {
             _listening = mic.GetBoolean();
-            ((Path)((Viewbox)_mic.Content).Child).Stroke = _listening ? Theme.Accent : Theme.Soft;
+            ShowMic();
         }
         var card = data.TryGetProperty("card", out var c) && c.ValueKind == JsonValueKind.Object ? Card(c) : "";
         var reply = card.Length > 0 ? card : Text(data, "reply");
         if (reply is null) return;
         SetReply(reply);
+        if (reply.Length > 0) Announce(_reply);
         if (reply.Length > 0 && !IsVisible) Present(focus: false);  // the answer is worth seeing, without stealing the keyboard
     }
 

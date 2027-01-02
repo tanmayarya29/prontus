@@ -137,10 +137,10 @@ extras: terminal commands, your other AI apps, Shortcuts.
 | Esc twice | stop |
 
 ## Windows and Linux (new, not yet tried on a person's PC)
-Windows: download and run [Prontus-Setup.exe](https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe). It is a native app with a tray icon, and needs nothing else
-installed. It is not signed yet, so SmartScreen warns: choose **More info**, then **Run anyway**.
+Windows: an installer is coming with the next release. It will not be signed yet, so SmartScreen will warn: choose **More info**,
+then **Run anyway**.
 
-Or, for the command line version, in PowerShell:
+Today, install the command line version in PowerShell:
 
 ```powershell
 irm https://tanmayarya29.github.io/prontus/get.ps1 | iex
