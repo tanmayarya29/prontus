@@ -25,9 +25,9 @@ internal sealed class MainPage : Window
         _open = open;
         Title = name + mark;
         Width = 960;
-        Height = 680;
+        Height = Math.Min(680, SystemParameters.WorkArea.Height);
         MinWidth = 720;
-        MinHeight = 520;
+        MinHeight = Math.Min(520, SystemParameters.WorkArea.Height);
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = Theme.Solid;
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/prontus.ico"));

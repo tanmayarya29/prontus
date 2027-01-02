@@ -13,22 +13,32 @@ from collections.abc import Callable
 import objc
 import Quartz
 from AppKit import (
+    NSAccessibilityAnnouncementKey,
+    NSAccessibilityAnnouncementRequestedNotification,
+    NSAccessibilityPostNotificationWithUserInfo,
+    NSAccessibilityPriorityHigh,
+    NSAccessibilityPriorityKey,
     NSAppearance,
     NSApplication,
     NSApplicationActivationPolicyAccessory,
+    NSAttributedString,
     NSBackingStoreBuffered,
     NSColor,
     NSEvent,
     NSFont,
+    NSFontAttributeName,
+    NSForegroundColorAttributeName,
     NSImage,
     NSMakeRect,
     NSMenu,
     NSMenuItem,
+    NSMutableAttributedString,
     NSPanel,
     NSPasteboard,
     NSScreen,
     NSStatusBar,
     NSTextField,
+    NSTrackingArea,
     NSVariableStatusItemLength,
     NSView,
     NSVisualEffectView,
@@ -190,8 +200,65 @@ class _Echo:
         self._tell(text)
 
 
+def aside(x: float, size: float, mouse_x: float, left: float, right: float) -> float:
+    """Where the small icon goes so that the pointer can reach what is under it: one step to the side away from the pointer."""
+    step = size + 12
+    first, second = (x - step, x + step) if mouse_x >= x + size / 2 else (x + step, x - step)
+    return first if left <= first <= right - size else second
+
+
 class Orb(NSView):
-    """The small icon. Click it to open the bar, drag it to move it."""
+    """The small icon. Click it to open the bar, drag it to move it. It steps aside when the pointer first comes to it, so
+    that it never keeps anybody from what is under it; follow it and it stays."""
+
+    home = None  # where it stepped aside from, until the pointer has gone
+
+    def updateTrackingAreas(self):
+        for area in list(self.trackingAreas()):
+            self.removeTrackingArea_(area)
+        # entered and left, also while another app is in front
+        self.addTrackingArea_(NSTrackingArea.alloc().initWithRect_options_owner_userInfo_(self.bounds(), 0x01 | 0x80, self, None))
+
+    def mouseEntered_(self, event):
+        if self.home is not None or NSEvent.pressedMouseButtons():
+            return  # already out of the way, or something is being dragged onto it
+        window = self.window()
+        here, screen = window.frame(), (window.screen() or NSScreen.mainScreen()).visibleFrame()
+        self.home = (here.origin.x, here.origin.y)
+        x = aside(here.origin.x, here.size.width, NSEvent.mouseLocation().x, screen.origin.x, screen.origin.x + screen.size.width)
+        self._move(x, here.origin.y)
+        AppHelper.callLater(0.6, self._back)
+
+    @objc.python_method
+    def _move(self, x, y):
+        frame = self.window().frame()
+        self.window().setFrame_display_animate_(NSMakeRect(x, y, frame.size.width, frame.size.height), True, not look.still())
+
+    @objc.python_method
+    def _back(self):
+        if self.home is None:
+            return
+        mouse, frame = NSEvent.mouseLocation(), self.window().frame()
+        near = any(abs(mouse.x - x - frame.size.width / 2) < 90 and abs(mouse.y - y - frame.size.height / 2) < 90
+                   for x, y in (self.home, (frame.origin.x, frame.origin.y)))
+        if near and self.window().isVisible():
+            AppHelper.callLater(0.6, self._back)
+            return
+        home, self.home = self.home, None
+        self._move(*home)
+
+    def isAccessibilityElement(self):
+        return True
+
+    def accessibilityRole(self):
+        return "AXButton"
+
+    def accessibilityLabel(self):
+        return f"Open {self.bar.engine.name}"
+
+    def accessibilityPerformPress(self):
+        self.bar.show()
+        return True
 
     def acceptsFirstMouse_(self, event):
         return True
@@ -204,10 +271,14 @@ class Orb(NSView):
         dx, dy = now.x - self.at.x, now.y - self.at.y
         self.moved = self.moved or abs(dx) + abs(dy) > 4
         if self.moved:
+            self.home = None  # dragged: where it is put is where it belongs
             self.window().setFrameOrigin_((self.was.x + dx, self.was.y + dy))
 
     def mouseUp_(self, event):
         if not self.moved:
+            if self.home is not None:  # it had stepped aside: back to its place, so that clicks never walk it across the screen
+                self.window().setFrameOrigin_(self.home)
+                self.home = None
             self.bar.show()
 
 
@@ -450,7 +521,8 @@ class Bar:
         look.tint(back, WIDTH, HEIGHT)
         self.panel.setContentView_(back)
         self.field = NSTextField.alloc().initWithFrame_(NSMakeRect(40, 10, WIDTH - 134, 22))
-        self.field.setPlaceholderString_(f"Ask {self.engine.name}…")
+        self.field.setPlaceholderAttributedString_(NSAttributedString.alloc().initWithString_attributes_(
+            f"Ask {self.engine.name}…", {NSForegroundColorAttributeName: look.color((1, 1, 1), 0.6), NSFontAttributeName: NSFont.systemFontOfSize_(13.5)}))
         self.field.setFont_(NSFont.systemFontOfSize_(13.5))
         self.field.setUsesSingleLineMode_(True)
         self.field.cell().setWraps_(False)
@@ -466,11 +538,11 @@ class Bar:
         back.addSubview_(self.field)
         back.addSubview_(self.status)
         self._buttons = [
-            look.button(back, title, tip, bx, 9, 24, self._delegate, action, sign=sign, height=24, radius=12, symbol_size=11.5)
+            look.button(back, title, tip, bx, 7, 28, self._delegate, action, sign=sign, height=28, radius=14, symbol_size=11.5)
             for title, tip, bx, action, sign in (
-                ("Microphone", "Microphone on or off", WIDTH - 88, "toggleMic:", "mic.fill"),
-                ("Stop", "Stop. Esc twice does the same", WIDTH - 60, "stopNow:", "stop.fill"),
-                ("Make small", "Shrink to the small icon", WIDTH - 32, "small:", "chevron.down"),
+                ("Microphone", "Microphone on or off", WIDTH - 94, "toggleMic:", "mic.fill"),
+                ("Stop", "Stop. Esc twice does the same", WIDTH - 64, "stopNow:", "stop.fill"),
+                ("Make small", "Shrink to the small icon", WIDTH - 34, "small:", "chevron.down"),
             )
         ]
         self.face = look.Logo(back, 10, 9, 24, self._loudness)
@@ -518,8 +590,8 @@ class Bar:
         self.card_bar.setFrame_(((0, 0), (CARD_WIDTH, 2)))
         self.card_bar.setBackgroundColor_(look.color(look.WARM, 0.85).CGColor())
         sheet.layer().addSublayer_(self.card_bar)
-        look.button(sheet, "Don't", "Esc twice does the same", CARD_WIDTH - 176, 12, 76, self._delegate, "no:", height=26, radius=8)
-        look.button(sheet, "Do it", "Only this once", CARD_WIDTH - 92, 12, 78, self._delegate, "yes:", strong=True, height=26, radius=8)
+        look.button(sheet, "Don't", "Esc twice does the same", CARD_WIDTH - 176, 11, 76, self._delegate, "no:", height=28, radius=8)
+        look.button(sheet, "Do it", "Only this once", CARD_WIDTH - 92, 11, 78, self._delegate, "yes:", strong=True, height=28, radius=8)
 
         whole = NSScreen.screens()[0].frame()
         sky = self._floating(NSMakeRect(0, 0, whole.size.width, whole.size.height), clicks=False)
@@ -615,6 +687,10 @@ class Bar:
             self._dispatch("activity.set", activity=mood)
         mood_gen = self._ui.activity_gen
         look.lit(self._buttons[0], listening)
+        # Dimmed when there is nothing to stop. It stays enabled: Stop must never fail to work.
+        speaking = self._voice is not None and self._voice.poll() is None
+        busy = self.engine.running or self.engine.asking or self.sharing.on or speaking
+        self._buttons[1].setAlphaValue_(0.45 if mood in {"idle", "listening"} and not busy else 1.0)
         for part in (self.face, self.glow, self.pointer, self.orb_face):
             part.set(mood)
         self._sync_badge()
@@ -864,7 +940,10 @@ class Bar:
         if step.kind == "type":
             text += f"\n“{step.text[:400]}”"
         text = text[:820] + ("\nSay “yes, delete it” or “yes, pay”, or click. “No” leaves it." if serious else "\nSay yes or no, or click.")
-        self.card_text.setStringValue_(text)
+        shown = NSMutableAttributedString.alloc().initWithString_attributes_(text, {NSFontAttributeName: NSFont.systemFontOfSize_(13.5), NSForegroundColorAttributeName: NSColor.labelColor()})
+        first = len(text.split("\n")[0].encode("utf-16-le")) // 2  # AppKit counts in UTF-16
+        shown.addAttribute_value_range_(NSFontAttributeName, NSFont.boldSystemFontOfSize_(13.5), (0, first))
+        self.card_text.setAttributedStringValue_(shown)
         width = CARD_WIDTH - 36
         height = min(float(self.card_text.cell().cellSizeForBounds_(NSMakeRect(0, 0, width, 10000)).height), 320.0)
         self.card.setFrame_display_(self._above(height + 64), True)
@@ -881,6 +960,9 @@ class Bar:
         self.status.setStringValue_("Waiting for your answer")
         look.appear(self.card)
         self.card.orderFrontRegardless()
+        # The card never takes the keyboard, so that a Return on its way cannot answer it. VoiceOver is told instead.
+        NSAccessibilityPostNotificationWithUserInfo(self.card, NSAccessibilityAnnouncementRequestedNotification,
+                                                    {NSAccessibilityAnnouncementKey: text, NSAccessibilityPriorityKey: NSAccessibilityPriorityHigh})
         AppHelper.callLater(1.0, self._tick_card, turn, now + 60.0, 60.0)
 
     def settle(self, yes: bool) -> None:
@@ -1238,7 +1320,7 @@ class Bar:
                 (self.cfg.home / "mic.json").unlink(missing_ok=True)
                 return {"ok": True, "message": "It can hear you while music plays." if mic.works(self.cfg.home) else
                         "This Mac's echo cancelling did not work, so it uses the plain microphone. Lower the music while you speak."}
-            case "share":  # a dry run: the eyes, the ear, the voice and the sign, and nothing leaves the Mac
+            case "share":  # a dry run: the eyes, the ear and the voice, and nothing leaves the Mac
                 return self.sharing.rehearse()
             case "talk":
                 AppHelper.callAfter(self.toggle_mic)

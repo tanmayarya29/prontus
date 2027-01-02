@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Prontus">
-<meta name="theme-color" content="#faf7ff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15101f" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7faf9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101515" media="(prefers-color-scheme: dark)">
 <title>Prontus</title>
 <link rel="icon" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
@@ -36,13 +36,13 @@ textarea{flex:1;min-width:0;font:inherit;color:inherit;background:var(--card);bo
 :focus-visible{outline:3px solid var(--go);outline-offset:2px}
 .logo{position:relative;width:40px;height:40px;flex:none}
 .logo img{position:relative;display:block}
-.logo::before{content:"";position:absolute;inset:-3px;border-radius:14px;opacity:0;transition:opacity .3s;background:conic-gradient(from var(--a),#2fe0be,#ffa62b,#0a8488,#2fe0be)}
+.logo::before{content:"";position:absolute;inset:-3px;border-radius:14px;opacity:0;transition:opacity .18s;background:conic-gradient(from var(--a),#2fe0be,#ffa62b,#0a8488,#2fe0be)}
 .busy .logo::before{opacity:1;animation:turn 1.4s linear infinite}
 @property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
 @keyframes turn{to{--a:360deg}}
 @keyframes rise{from{opacity:0;transform:translateY(10px)}}
-#log p.new{animation:rise .28s cubic-bezier(.2,.8,.2,1)}
-#question:not([hidden]){animation:rise .28s cubic-bezier(.2,.8,.2,1)}
+#log p.new{animation:rise .18s cubic-bezier(.2,.8,.2,1)}
+#question:not([hidden]){animation:rise .18s cubic-bezier(.2,.8,.2,1)}
 button{transition:transform .12s}button:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 [hidden]{display:none!important}

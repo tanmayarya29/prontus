@@ -25,7 +25,7 @@ footer button.did{color:var(--go)}
 .n{width:18px;flex:none;color:var(--faint);font-variant-numeric:tabular-nums;text-align:right}
 .past{opacity:.45}
 .box{width:17px;height:17px;border-radius:5px;border:1.5px solid var(--faint);flex:none;margin-top:2px;display:grid;place-items:center;color:#04231f}
-.box svg{width:12px;height:12px;stroke-width:2.6;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .25s}
+.box svg{width:12px;height:12px;stroke-width:2.6;stroke-dasharray:20;stroke-dashoffset:20;transition:stroke-dashoffset .18s}
 .on>.box{background:var(--go);border-color:var(--go)}.on>.box svg{stroke-dashoffset:0}
 .on>div{color:var(--soft)}
 .now>.box{border-color:var(--warm);animation:wait 1.1s ease-in-out infinite alternate}@keyframes wait{to{background:#ffa62b55}}
@@ -43,7 +43,8 @@ td:first-child{font-weight:560}
 .choices button{padding:9px 13px;background:var(--field);color:var(--ink);width:100%}
 .choices button:hover{background:#2fe0be2e}
 .choices b{color:var(--go);font-weight:600;width:14px}
-@media (prefers-reduced-motion:no-preference){.in{animation:in .32s cubic-bezier(.2,.8,.2,1) backwards}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+@media (prefers-reduced-motion:no-preference){.in{animation:in .18s cubic-bezier(.2,.8,.2,1) backwards}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><div id="c"></div>
 <script nonce="{{nonce}}">
 const $ = id => document.getElementById(id);
@@ -60,7 +61,7 @@ const BODY = {
   facts: c => el("div.facts", {}, ...c.items.map(x => el("div.in", {}, el("div.big", {}, x.text), el("div.more", {}, x.more)))),
   draft: c => el("div.draft.in", {}, c.text),
   list: c => el("div", {}, ...c.items.map((x, n) => el("div.it.in" + (x.past ? ".past" : ""), {}, x.lead ? el("span.lead", {}, x.lead) : el("span.n", {}, `${n + 1}`), words(x), x.when ? tool("bell", "Remind me", () => send("remind", n)) : null, x.url ? tool("go", "Open", () => send("link", n)) : null))),
-  checklist: c => el("div", {}, ...c.items.map(x => { const it = el("div.it.in", {}, box(), words(x)); it.onclick = () => it.classList.toggle("on"); return it; })),
+  checklist: c => el("div", {}, ...c.items.map(x => { const it = el("div.it.in", {tabIndex: 0}, box(), words(x)); it.setAttribute("role", "checkbox"); it.setAttribute("aria-checked", "false"); it.onclick = () => it.setAttribute("aria-checked", it.classList.toggle("on")); it.onkeydown = e => { if (e.key === " ") { e.preventDefault(); it.click(); } }; return it; })),
   plan: c => el("div", {}, ...c.items.map((x, n) => el("div.it" + (n < c.at ? ".on" : n === c.at ? ".now" : ""), {}, box(), words(x)))),
   timer: c => { const clock = el("div.clock"), run = el("i"), show = () => { const left = Math.max(0, Math.round(c.end - Date.now() / 1000)), h = Math.floor(left / 3600), two = n => String(n).padStart(2, "0"); clock.textContent = (h ? h + ":" : "") + two(Math.floor(left / 60) % 60) + ":" + two(left % 60); run.style.transform = `scaleX(${left / (c.end - c.from)})`; if (!left) { clearInterval(tick); clock.textContent = "Time is up"; } }; show(); tick = setInterval(show, 500); return el("div", {}, clock, el("div.bar", {}, run)); },
   question: c => el("div.choices", {}, ...c.choices.map((x, n) => el("button.in", {onclick: () => send("choice", n)}, el("b", {}, `${n + 1}`), x))),

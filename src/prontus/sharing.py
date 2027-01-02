@@ -1,5 +1,5 @@
 # ruff: noqa: E501
-"""The live mode as the owner meets it: asking once, the small sign at the top of the screen, the microphone, and the way out."""
+"""The live mode as the owner meets it: asking once, the microphone, and the way out."""
 
 from __future__ import annotations
 
@@ -12,59 +12,15 @@ import tempfile
 import threading
 import time
 
-from AppKit import NSColor, NSFont, NSMakeRect, NSScreen, NSTextField
 from PyObjCTools import AppHelper
 
-from prontus import live, look, models
+from prontus import live, models
 from prontus.backends.mac import can_see_screen, locked
 from prontus.careful import FEW
 from prontus.hands import Hands
 from prontus.hindi import is_hindi
 from prontus.intent import ends_share, is_no, is_stop, is_yes, wants_share
 from prontus.listen import Desk
-
-HIGH, WIDE = 38, 300
-
-
-class Sign:
-    """Says for as long as it lasts that the screen is shared, which app is seen, and ends it with one click."""
-
-    def __init__(self, panel, target):
-        self.panel, glass = panel, look.glass(WIDE, HIGH, HIGH / 2)
-        panel.setContentView_(glass)
-        self._dot = look.Quartz.CALayer.layer()
-        self._dot.setFrame_(((17, HIGH / 2 - 4), (8, 8)))
-        self._dot.setCornerRadius_(4)
-        self._dot.setBackgroundColor_(look.color(look.ACCENT).CGColor())
-        glass.layer().addSublayer_(self._dot)
-        self.text = NSTextField.labelWithString_("")
-        self.text.setFont_(NSFont.systemFontOfSize_(13))
-        self.text.setTextColor_(NSColor.whiteColor())
-        self.text.setLineBreakMode_(4)
-        self.text.setFrame_(NSMakeRect(34, 10, WIDE - 34 - 66, 18))
-        glass.addSubview_(self.text)
-        look.button(glass, "Stop", "Stop sharing", WIDE - 62, 4, 54, target, "share:")
-
-    def show(self, words: str) -> None:
-        self.text.setStringValue_(words)
-        if self.panel.isVisible():
-            return
-        space = NSScreen.mainScreen().visibleFrame()
-        self.panel.setFrame_display_(NSMakeRect(space.origin.x + (space.size.width - WIDE) / 2, space.origin.y + space.size.height - HIGH - 10, WIDE, HIGH), True)
-        look.appear(self.panel)
-        self.panel.orderFrontRegardless()
-        if not look.still():
-            beat = look.Quartz.CABasicAnimation.animationWithKeyPath_("opacity")
-            beat.setFromValue_(1.0)
-            beat.setToValue_(0.35)
-            beat.setDuration_(1.1)
-            beat.setAutoreverses_(True)
-            beat.setRepeatCount_(1e9)
-            self._dot.addAnimation_forKey_(beat, "beat")
-
-    def hide(self) -> None:
-        self._dot.removeAllAnimations()
-        self.panel.orderOut_(None)
 
 
 class _LocalVoice:
@@ -87,7 +43,7 @@ class _LocalVoice:
 
 class Sharing:
     def __init__(self, bar):
-        self.bar, self._live, self._sign, self._starting, self._app = bar, None, None, False, ""
+        self.bar, self._live, self._starting, self._app = bar, None, False, ""
         self._lock = threading.Lock()
         self._file_lock = threading.Lock()
         self._gen = 0
@@ -328,7 +284,6 @@ class Sharing:
             current.stop(why)
         elif was_starting:
             self._close_opened_mic()
-            AppHelper.callAfter(self._hide)
             AppHelper.callAfter(self.bar._mood)
             self._tell(why, True)
 
@@ -470,7 +425,6 @@ class Sharing:
                     self._close_opened_mic()
                     return
             self._tell("Connecting…")
-            AppHelper.callAfter(self._show, None)
             engine, name = self.bar.engine, self.bar.engine.name
 
             def on_event(kind: str, text: str) -> None:
@@ -531,7 +485,6 @@ class Sharing:
                 with contextlib.suppress(Exception):
                     session.stop("Failed to start")
             self._close_opened_mic()
-            AppHelper.callAfter(self._hide)
             self._tell(f"Sharing could not start: {type(e).__name__}: {e}", True)
         finally:
             with self._lock:
@@ -608,14 +561,12 @@ class Sharing:
                     return
         match kind:
             case "on":
-                AppHelper.callAfter(self._show, self._app)
                 AppHelper.callAfter(bar._mood, "listening")
-                self._tell("I see and hear you. Say “stop sharing” to end", not self._quietly)
+                self._tell("I see and hear you. Say “stop sharing” to end")  # on the bar only, never a pop-up
                 self._failed, self._mine = 0, False
                 print(f"Sharing with {text}.", flush=True)
             case "app":
                 self._app = text
-                AppHelper.callAfter(self._show, text)
             case "heard":
                 AppHelper.callAfter(bar._show_heard, text)
                 if is_stop(text) and len(text.split()) < 4:
@@ -645,7 +596,6 @@ class Sharing:
                 if bar._listener is not None:
                     bar._listener.tap = None
                 bar._ear = Desk()
-                AppHelper.callAfter(self._hide)
                 if text == "Stopped sharing":
                     self._hold(True)
                 if bar.cfg.live_always and not wanted and not bar.cfg.offline:
@@ -654,14 +604,6 @@ class Sharing:
                     self._close_opened_mic()  # as it was before
                 AppHelper.callAfter(bar._mood)
                 self._tell(text or "Stopped sharing", wanted or not bar.cfg.live_always or "used up" in text)
-
-    def _show(self, app: str | None) -> None:
-        """None while it connects."""
-        if not self.on:
-            return
-        if self._sign is None:
-            self._sign = Sign(self.bar._floating(NSMakeRect(0, 0, WIDE, HIGH), clicks=True), self.bar._delegate)
-        self._sign.show("Connecting…" if app is None else f"Sharing {app}" if app else "Sharing, nothing to see here")
 
     def rehearse(self) -> dict:
         """Everything but the network, for five seconds. What would be sent is counted and thrown away."""
@@ -700,7 +642,6 @@ class Sharing:
             session = live.Live("", self.bar.engine.backend.view, Hands(self.bar.engine), lambda k, t: self._hears(k, t, gen), speaker, url="", connect=Nowhere, echo=not ear.clear)
             with self._lock:
                 self._live = session
-            AppHelper.callAfter(self._show, None)
             ear.tap = self._piece
             session.start()
             for _ in range(50):
@@ -708,7 +649,6 @@ class Sharing:
                     break
                 time.sleep(0.1)
                 seen = self._app or seen
-            shown = self._sign is not None and bool(self._sign.panel.isVisible())
             session.stop("That was only a test")
         except Exception as e:
             return {"ok": False, "message": f"{type(e).__name__}: {e}"}
@@ -723,11 +663,6 @@ class Sharing:
                     self._live = None
                     self._starting = False
             self._close_opened_mic()
-            AppHelper.callAfter(self._hide)
-        good = sent["audio"] > 20 and sent["video"] > 0 and shown
-        return {"ok": good, "message": f"saw {seen or 'nothing'}, {sent['video']} pictures, {sent['audio'] / 10:.1f} s of sound, sign {'shown' if shown else 'missing'}"
+        good = sent["audio"] > 20 and sent["video"] > 0
+        return {"ok": good, "message": f"saw {seen or 'nothing'}, {sent['video']} pictures, {sent['audio'] / 10:.1f} s of sound"
                                        f"{', microphone leaves out the Mac' if ear.clear else ', plain microphone'}{', ' + why if why else ''}"}
-
-    def _hide(self) -> None:
-        if self._sign is not None:
-            self._sign.hide()

@@ -25,9 +25,11 @@ internal static class Theme
     public static Brush Ink => Native.Dark ? Brush(255, 242, 242, 244) : Brush(255, 24, 24, 27);
     public static Brush Soft => Native.Dark ? Brush(255, 170, 170, 178) : Brush(255, 92, 92, 100);
     public static Brush Line => Native.Dark ? Brush(30, 255, 255, 255) : Brush(24, 0, 0, 0);
-    public static Brush Accent => Native.Dark ? Brush(255, 44, 198, 179) : Brush(255, 15, 130, 118);
+    public static Brush Accent => Native.Dark ? Brush(255, 63, 217, 191) : Brush(255, 11, 122, 119);
     public static Brush Warn => Brush(255, 217, 119, 6);
-    public static Brush Solid => Native.Dark ? Brush(255, 32, 32, 35) : Brush(255, 247, 247, 249);
+    /// <summary>The voice colour: the microphone while it listens.</summary>
+    public static Brush Warm => Brush(255, 255, 166, 43);
+    public static Brush Solid => Native.Dark ? Brush(255, 18, 23, 22) : Brush(255, 250, 252, 251);
     /// <summary>A thin tint over the blur, so that text stays readable on any wallpaper.</summary>
     public static Brush Tint => !Native.Glass ? Solid : Native.Dark ? Brush(150, 28, 28, 31) : Brush(170, 248, 248, 250);
 
@@ -51,7 +53,8 @@ internal static class Theme
   </Border>
   <ControlTemplate.Triggers>
     <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='B' Property='Opacity' Value='0.75'/></Trigger>
-    <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='B' Property='BorderBrush' Value='#FF2CC6B3'/></Trigger>
+    <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='B' Property='BorderBrush' Value='{(Native.Dark ? "#FFEEF3F2" : "#FF15201F")}'/></Trigger>
+    <Trigger Property='IsEnabled' Value='False'><Setter TargetName='B' Property='Opacity' Value='0.45'/></Trigger>
     <Trigger Property='IsPressed' Value='True'><Setter TargetName='B' Property='Opacity' Value='0.55'/></Trigger>
   </ControlTemplate.Triggers>
 </ControlTemplate>");
@@ -69,6 +72,7 @@ internal static class Theme
             BorderThickness = new Thickness(1),
             Template = Flat(8),
             ToolTip = name,
+            FocusVisualStyle = null,  // the border below is the focus ring
             Cursor = System.Windows.Input.Cursors.Hand,
         };
         System.Windows.Automation.AutomationProperties.SetName(button, name);

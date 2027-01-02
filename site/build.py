@@ -83,6 +83,37 @@ PAGES = [
 ]
 
 
+# Set to True once a release carries Prontus-Setup.exe. Until then the button would be a "not found" page.
+INSTALLER = False
+SETUP = """<p><a class="button" href="https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe">Download for Windows</a></p>
+<p>Windows 10 (1809) or later, 64-bit. A native app with a tray icon. Its main window uses Microsoft Edge WebView2, which most PCs
+already have. It is not signed yet, so Windows SmartScreen warns: choose <b>More info</b>, then <b>Run anyway</b>. Remove it under
+Settings, Apps. To update, run the new installer.</p>
+<p>Or, for the command line version, in PowerShell:</p>"""
+NOT_YET = "<p>A Windows installer is coming with the next release. Today, install the command line version in PowerShell:</p>"
+
+
+# Copy buttons for the commands, and a way to stop the film. Without scripts the pages read the same.
+SCRIPT = """<script>
+const drawn = d => '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '"/></svg>';
+document.querySelectorAll("pre").forEach(pre => {
+  if (!navigator.clipboard) return;
+  const b = document.createElement("button"), said = document.createElement("span");
+  b.type = "button"; b.className = "copy"; b.setAttribute("aria-label", "Copy command");
+  b.innerHTML = drawn("M5.5 5.5h8v8h-8zM10.5 5.5v-3h-8v8h3");
+  said.className = "said"; said.setAttribute("role", "status");
+  const text = pre.textContent.trim();
+  b.onclick = () => navigator.clipboard.writeText(text).then(() => { said.textContent = "Copied"; setTimeout(() => said.textContent = "", 1600); });
+  const box = document.createElement("div"); box.className = "cmd"; pre.replaceWith(box); box.append(pre, b, said);
+});
+const film = document.getElementById("film"), stop = document.getElementById("pause");
+if (film && stop && !matchMedia("(prefers-reduced-motion:reduce)").matches) {
+  stop.hidden = false;
+  stop.onclick = () => { const playing = film.getAttribute("src").endsWith(".gif"); film.src = playing ? "shots/card-day.png" : "shots/demo.gif"; stop.textContent = playing ? "Play the film" : "Stop the film"; };
+}
+</script>"""
+
+
 def page(name: str, title: str, about: str, body: str, data: dict | None = None, questions: tuple = ()) -> None:
     graph = [data] if data else []
     if name != "index.html":
@@ -90,13 +121,13 @@ def page(name: str, title: str, about: str, body: str, data: dict | None = None,
             {"@type": "ListItem", "position": 1, "name": "Prontus", "item": URL},
             {"@type": "ListItem", "position": 2, "name": title, "item": URL + name}]})
     if questions:
-        body += "<h2>Questions</h2>" + "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in questions)
+        body += ("" if name == "faq.html" else "<h2>Questions</h2>") + "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in questions)
         graph.append({"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in questions]})
     address = URL + ("" if name == "index.html" else name)
     proof = f'<meta name="google-site-verification" content="{GOOGLE}">' if name == "index.html" else ""
     ld = "".join(f'<script type="application/ld+json">{json.dumps(d)}</script>' for d in graph)
-    more = "".join(f'<a href="{p}">{t}</a>' for p, t in PAGES)
+    more = "".join(f'<a href="{p}">{t}</a>' for p, t in PAGES) + f'<a href="{REPO}/blob/main/CONTRIBUTING.md">Contribute</a>'
     (OUT / name).write_text(f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{title}</title><meta name="description" content="{about}"><link rel="canonical" href="{address}">
@@ -107,10 +138,10 @@ def page(name: str, title: str, about: str, body: str, data: dict | None = None,
 {proof}
 </head><body><div class="wrap">
 <nav aria-label="Main"><a class="home" href="./"><img src="icon.png" width="28" height="28" alt="">Prontus</a>
-<a href="download.html">Download</a><a href="guide.html">Guide</a><a href="{REPO}/blob/main/CONTRIBUTING.md">Contribute</a><a href="{REPO}">GitHub</a></nav>
+<a href="download.html">Download</a><a href="guide.html">Guide</a><a class="extra" href="{REPO}/blob/main/CONTRIBUTING.md">Contribute</a><a href="{REPO}">GitHub</a></nav>
 <main>{body}</main>
 <footer><p class="more">{more}</p>Prontus is open source under Apache-2.0. Version 0.5, early. Not affiliated with OpenAI or Anthropic.<p><a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives" height="28"></a></p></footer>
-</div></body></html>
+</div>{SCRIPT}</body></html>
 """, encoding="utf-8")
 
 
@@ -131,7 +162,8 @@ def build() -> None:
 <p class="lead">A free voice assistant for your Mac. It opens, types, searches and clicks for you, and works offline in
 English, Hindi and Hinglish. Share your screen to talk in more languages through Google's Gemini Live.</p>
 <pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
-<p class="note">Paste into Terminal on your Mac. It asks before a large download. <a href="download.html#windows">New: Windows and Linux</a>.</p>
+<p class="note">Paste into Terminal on your Mac. It asks before a large download.</p>
+<p>On Windows or Linux? <a href="download.html#windows">Get it here</a>.</p>
 <p><a class="button" href="download.html">Download free</a><a class="button quiet" href="#see">See it work</a></p>
 <ul class="facts"><li>No subscription</li><li>Everyday commands stay on your Mac</li><li>Asks before risky steps</li><li>Mac, Windows, Linux</li></ul></div>
 <picture><source media="(prefers-color-scheme:dark)" srcset="shots/window-home-dark.png">
@@ -139,7 +171,8 @@ English, Hindi and Hinglish. Share your screen to talk in more languages through
 <h2>Just say it</h2><ul class="say">{say}</ul>
 <h2 id="see">See it work</h2>
 <picture><source media="(prefers-reduced-motion:reduce)" srcset="shots/card-day.png">
-<img class="shot" src="shots/demo.gif" width="960" height="640" loading="lazy" alt="Prontus hears youtube pe lofi chalao, ticks off a plan and shows a table of prices, then asks before it clicks Buy now"></picture>
+<img class="shot" id="film" src="shots/demo.gif" width="960" height="640" loading="lazy" alt="Prontus hears youtube pe lofi chalao, ticks off a plan and shows a table of prices, then asks before it clicks Buy now"></picture>
+<p><button type="button" class="button quiet" id="pause" hidden>Stop the film</button></p>
 <div class="shots">{shot("question", "Asks before it buys", "A card asks: Click Buy now? The buttons are Don't and Do it")}{shot("card-table", "Shows answers as cards", "A card with a table of three shoes, their prices and whether they are in stock")}</div>
 <p class="note">Pictures of the real app on a pretend Mac, with made-up data; the cards and the plan are examples. The film is shortened, so it says nothing about speed.</p>
 <h2>Start in three steps</h2>
@@ -172,10 +205,7 @@ System Settings, Privacy &amp; Security, Accessibility. Run the same line again 
 <pre><code>curl -fsSL {URL}get.sh | bash -s -- --uninstall</code></pre>
 <h2 id="windows">Windows and Linux</h2>
 <p>New, and tested only on GitHub's Windows and Ubuntu machines, not yet on a person's PC. Voice and models have not been tried there.</p>
-<p><a class="button" href="https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe">Download for Windows</a></p>
-<p>A native app with a tray icon; nothing else to install. It is not signed yet, so Windows SmartScreen warns: choose
-<b>More info</b>, then <b>Run anyway</b>. Remove it under Settings, Apps.</p>
-<p>Or, for the command line version, in PowerShell:</p><pre><code>irm {URL}get.ps1 | iex</code></pre>
+{SETUP if INSTALLER else NOT_YET}<pre><code>irm {URL}get.ps1 | iex</code></pre>
 <p>Linux, in a terminal:</p><pre><code>curl -fsSL {URL}get.sh | bash</code></pre>
 <p>Keys are Ctrl+Alt+Space to type and Ctrl+Alt+M to speak. Not there yet: calendar and reminders, reading text inside pictures, drawing,
 screen sharing, and terminal commands on Windows. On Wayland it takes no pictures and Esc does not stop it; use the Stop button.
@@ -190,7 +220,7 @@ Please <a href="{REPO}/issues/new/choose">report what breaks</a>.</p>
 <tr><td>notes kholo aur doodh lana hai likho</td><td>opens Notes and types "doodh lana hai"</td></tr>
 <tr><td>chrome mat kholo</td><td>nothing: it understands "don't"</td></tr>
 <tr><td>आवाज़ कम करो</td><td>Devanagari works too</td></tr></tbody></table></div>
-<h2>On a Mac you need</h2><ul><li>Apple Silicon</li><li>Apple's command line tools; if they are missing, the installer opens Apple's window for them</li>
+<h2>On a Mac you need</h2><ul><li>Apple Silicon for local models; Intel Macs run plain commands</li><li>Apple's command line tools; if they are missing, the installer opens Apple's window for them</li>
 <li><a href="https://ollama.com/download">Ollama</a>, only if you want a model on your Mac, now or later</li></ul>
 <h2>Rather see it first?</h2><p><a href="get.sh">Read the script</a>. Or get the code with git and run the longer setup, which also offers the extras:</p>
 <pre><code>git clone {REPO}
@@ -220,7 +250,7 @@ so macOS may block <code>Install Prontus.command</code> if you double-click it. 
 <tr><th>Systems</th><td>macOS, Windows</td><td>macOS; Windows and Linux are new</td></tr></tbody></table></div>
 {shot("question", "Prontus stops and asks before it buys something", "A card over the Prontus bar asks: Click Buy now? The buttons are Don't and Do it")}
 <h2>Pick Skydive if</h2><p>You want long jobs on visual apps done for you.</p>
-<h2>Pick Prontus if</h2><p>You want quick everyday commands, your screen to stay on your Mac, Hindi or Hinglish, or code you can read and change.
+<h2>Pick Prontus if</h2><p>You want quick everyday commands, your screen to stay on your Mac (with offline set to true), Hindi or Hinglish, or code you can read and change.
 It is version 0.5, so expect rough edges.</p>
 <p><a class="button" href="download.html">Download Prontus</a><a class="button quiet" href="{REPO}#how-good-is-it">Measured results</a></p>""")
 
@@ -273,7 +303,7 @@ while it is on, your voice and pictures of the front window go to Google.</p>
          questions=(("Which languages does it understand?", "Everyday commands in English, Hindi and Hinglish work with no model. While you share your screen you talk through Google's Gemini Live, which Google lists as supporting 70 languages; we have not tested Prontus in the others. Sharing needs your own free Gemini key and sends your voice and the window to Google."),
                     ("What does Prontus cost?", "Nothing. It is open source under Apache-2.0. If you connect a paid model, that provider charges you."),
                     ("Does it send my screen anywhere?", "With offline set to true, no. Otherwise the text of the front window can go to the model you chose, and while you share your screen your voice and pictures of the window go to Google."),
-                    ("Is it safe to let it click and type?", "It asks before it sends, deletes, buys, installs or runs a command, and Esc twice stops it. It is early software, so keep banking, health and company secrets away from it for now."),
+                    ("Is it safe to let it click and type?", "It asks before paying, deleting, installing, running a command, or sending something you did not tell it to send, and Esc twice stops it. It is early software, so keep banking, health and company secrets away from it for now."),
                     ("Does it run on Windows or Linux?", "Yes, as a new version tested only on GitHub's Windows and Ubuntu machines. Voice and models have not been tried there, and it has no calendar, screen sharing or drawing yet."),
                     ("How accurate is it?", "On 24 December 2026 it got 167 of 174 everyday test requests right on a 16 GB Apple Silicon Mac, with a small local model and Claude Haiku helping. The test is our own, so expect less on requests nobody thought of."),
                     ("Can it replace Apple Voice Control?", "It is a different tool: you ask for a result in your own words, and it also takes Hindi and Hinglish. Apple Voice Control is built into macOS and is the mature choice for full accessibility control.")))

@@ -309,15 +309,6 @@ def _see(args) -> int:
     except Exception as e:
         print(f"Sharing the window failed: {type(e).__name__}: {e}")
     NSApplication.sharedApplication()
-    from prontus import portrait, sharing
-
-    small = NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(NSMakeRect(0, 0, sharing.WIDE, sharing.HIGH), 0, NSBackingStoreBuffered, False)
-    sign = sharing.Sign(small, None)
-    sign.text.setStringValue_("Sharing Google Chrome")
-    it = small.contentView()
-    rep = it.bitmapImageRepForCachingDisplayInRect_(it.bounds())
-    it.cacheDisplayInRect_toBitmapImageRep_(it.bounds(), rep)
-    portrait._save(rep, Path(args.save or "drawing.png").with_name("sign.png"))
     panel = NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(NSMakeRect(0, 0, 1100, 620), 0, NSBackingStoreBuffered, False)
     marks = look.Marks(panel, 1100, 620)
     marks._layer.setBackgroundColor_(NSColor.colorWithSRGBRed_green_blue_alpha_(0.95, 0.96, 0.96, 1).CGColor())

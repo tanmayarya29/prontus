@@ -36,8 +36,11 @@ internal sealed class Confirm : Window
         yes.Click += (_, _) => { Yes = true; Close(); };
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 18, 0, 0) };
-        buttons.Children.Add(no);
+        // Windows order: the action first, the way out last. Enter and Esc still mean no.
+        yes.Margin = new Thickness(0);
         buttons.Children.Add(yes);
+        buttons.Children.Add(no);
+        System.Windows.Automation.AutomationProperties.SetHelpText(no, question);  // read out with the focused button
         var body = new StackPanel { Margin = new Thickness(20) };
         body.Children.Add(new TextBlock { Text = question, TextWrapping = TextWrapping.Wrap });
         body.Children.Add(buttons);
@@ -61,7 +64,8 @@ internal sealed class Confirm : Window
         Background = fill,
         Foreground = ink,
         BorderBrush = Brushes.Transparent,
-        BorderThickness = new Thickness(1),
+        BorderThickness = new Thickness(2),
+        FocusVisualStyle = null,
         Template = Theme.Flat(7),
     };
 }

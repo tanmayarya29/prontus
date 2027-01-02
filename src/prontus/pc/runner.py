@@ -146,12 +146,13 @@ class Runner:
             if self._make_listener:
                 self._listener = self._make_listener(lambda text: self.show({"status": text}), self._heard, self._quick)
         except Exception as e:
-            self.show({"status": f"Voice could not start: {e}"})
+            print(f"voice: {type(e).__name__}", flush=True)
+            self.show({"status": "Voice could not start. Check the microphone, then try again."})
             return
         finally:
             self._loading = False
         if self._listener is None:
-            self.show({"status": "Voice is not set up yet. Run: prontus voice-setup"})
+            self.show({"status": "Voice is not set up yet. Download it in Settings."})
             return
         self._listener.on_error = lambda text: self.show({"status": text, "mic": False})
         self.toggle_mic()

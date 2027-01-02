@@ -9,6 +9,11 @@ Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor v
   Nothing else has to be installed. It runs the same engine and safety rules as the Mac.
 - The installer is not signed yet, so Windows SmartScreen warns: choose More info, then Run anyway.
 - Tried on GitHub's Windows machines only, not yet on a person's PC.
+- A review of how it looks and works: typed words and keyboard focus survive a redraw of the window, VoiceOver and Narrator
+  read the yes or no question, text contrast is higher, and the Windows bar sits above the taskbar and answers can be copied.
+- Windows and Linux no longer show switches for things only the Mac does.
+- Mac: no pill at the top of the screen while the screen is shared, and the small icon steps aside when the pointer first
+  reaches it. Say "stop sharing", or use Live Talk in the menu bar, to stop.
 
 ## 0.4.0
 

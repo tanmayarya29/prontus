@@ -26,7 +26,9 @@ window.webkit = {messageHandlers: {desk: {postMessage(text) { window.chrome.webv
 
 # What the shared page calls the computer, said for a PC.
 _WORDS = (("your Mac", "your computer"), ("This Mac", "This PC"), ("this Mac", "this PC"), ("Apple Shortcuts, Siri and", "other"),
-          ("Shortcuts, Siri and scripts", "scripts"), ("macOS and local", "the system and local"))
+          ("Shortcuts, Siri and scripts", "scripts"), ("macOS and local", "the system and local"),
+          ("Use Apple Mail", "Use Outlook"),
+          ("nav{padding:40px 8px 10px", "nav{padding:12px 8px 10px"))  # no Mac window buttons to clear on a PC
 
 
 def _policy(nonce: str, loose: bool = True) -> str:

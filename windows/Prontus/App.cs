@@ -102,7 +102,7 @@ internal sealed partial class App : Application
         _hotkeys.Pressed += action =>
         {
             if (action == "show") _bar.Toggle();
-            else if (action == "talk") _engine.Send(new { t = "talk" });
+            else if (action == "talk") Do("--talk");  // with the bar, so that "Listening" and any problem are seen
             else if (action == "stop") _engine.Send(new { t = "stop" });
             else
             {
@@ -181,7 +181,14 @@ internal sealed partial class App : Application
 
     private void OnTheme(object sender, UserPreferenceChangedEventArgs e)
     {
-        if (e.Category == UserPreferenceCategory.General) Dispatcher.BeginInvoke(() => _bar?.Repaint());
+        if (e.Category != UserPreferenceCategory.General) return;
+        Dispatcher.BeginInvoke(() =>
+        {
+            _bar?.Repaint();
+            if (_window is null) return;
+            _window.Background = Theme.Solid;
+            Native.Dress(_window, acrylic: false);
+        });
     }
 
     /// <summary>Right-click the taskbar or Start entry: the same four things as the tray.</summary>

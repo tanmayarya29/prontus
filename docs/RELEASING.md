@@ -13,3 +13,5 @@ a real Mac, builds the Windows installer, and only then creates the GitHub relea
 A pull request that touches these files, or a manual run, does everything except publish.
 
 A version change does not rebuild the Mac app, so people who update keep the permissions they gave it.
+
+After the first release that carries `Prontus-Setup.exe`, set `INSTALLER = True` in `site/build.py` and put the download link back under "Windows and Linux" in `README.md` and `docs/GUIDE.md`.
