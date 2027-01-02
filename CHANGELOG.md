@@ -2,6 +2,13 @@
 
 Versions follow [Semantic Versioning](https://semver.org). Before 1.0, a minor version may change how things work.
 
+## Unreleased
+
+- The model on your Mac answers again. It refused requests with error 500 or "exceeds the available context size", and a small model now
+  stays loaded when memory is tight.
+- A request ends while quieter talk carries on across the room, and the microphone that removes your Mac's own sound is tried again after
+  it failed. Talk that is loud at the microphone still holds it up.
+
 ## 0.5.0
 
 - Windows has a native app with an installer: [Prontus-Setup.exe](https://github.com/tanmayarya29/prontus/releases/latest/download/Prontus-Setup.exe). It has a blurred bar, a tray icon, jump list,

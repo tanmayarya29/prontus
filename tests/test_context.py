@@ -88,7 +88,7 @@ def test_ollama_dynamic_ctx_and_auto_fast_patience():
     assert PATIENCE <= 1.0
     ollama = Ollama("qwen3.5:4b-mlx", "http://127.0.0.1:11434")
     small = ollama._body(Ask("click Save", Snapshot("Notes")))
-    assert small["options"]["num_ctx"] == 4096
+    assert small["options"]["num_ctx"] == 8192  # the same for all, or Ollama loads the model again
     assert small["options"]["num_predict"] == 450
 
     big = ollama._body(Ask("summarize this page", Snapshot("Safari"), page="Long article text..."))

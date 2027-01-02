@@ -59,6 +59,10 @@ LOCAL = [
 _LOCAL_BY_TAG = {m.tag: m for m in LOCAL}
 
 
+def local(tag: str) -> Local | None:
+    return _LOCAL_BY_TAG.get(tag)
+
+
 def can_see(tag: str) -> bool:
     """Whether a local model tag is believed to accept raw images (consistent with Ollama._blind)."""
     if not tag or tag in BLIND_LOCAL or tag.startswith(BLIND_PREFIXES) or _EMBED_MODEL.search(tag):
