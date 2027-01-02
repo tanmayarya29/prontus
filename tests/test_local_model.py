@@ -25,3 +25,63 @@ def test_a_small_model_stays_loaded_when_memory_is_tight(monkeypatch):
     assert http.stays("minicpm-v4.6:1b") == "30m"
     assert http.stays("qwen3.5:4b-mlx") == "2m"
     assert http.stays("something-unknown:7b") == "2m"
+
+
+def _pieces(level, count, rng):
+    import numpy as np
+
+    return [(rng.normal(0, level, 640)).astype(np.float32) for _ in range(count)]
+
+
+def test_other_talk_in_the_room_does_not_count_as_still_speaking():
+    """Measured: with a television behind the voice a request ran on for 11 seconds after the last word."""
+    import numpy as np
+
+    from prontus.voice import Lift
+
+    rng, lift = np.random.default_rng(1), Lift()
+    for piece in _pieces(0.0008, 30, rng) + _pieces(0.08, 30, rng):
+        lift(piece)
+    assert lift.near
+    for piece in _pieces(0.012, 10, rng):  # somebody else, further away
+        lift(piece)
+        assert lift.voice and not lift.near
+    for piece in _pieces(0.04, 5, rng):  # the speaker again, trailing off
+        lift(piece)
+        assert lift.near
+
+
+def test_a_clear_microphone_that_failed_gets_another_turn(monkeypatch):
+    import contextlib
+
+    from prontus import voice
+
+    ear = voice.Listener(None, on_partial=lambda t: None, on_final=lambda t: None, is_quick=lambda t: False, clear=lambda: True)
+    opened = []
+
+    @contextlib.contextmanager
+    def mic(kind):
+        opened.append(kind)
+        if len(opened) == 3:
+            ear._on.clear()
+            raise SystemExit  # enough
+        yield
+
+    monkeypatch.setattr(voice, "ClearMic", lambda hear: mic("clear"))
+    monkeypatch.setattr(ear, "_plain_mic", lambda again: mic("plain"))
+    monkeypatch.setattr(voice, "first_in_line", lambda: None)
+    monkeypatch.setattr(voice.time, "sleep", lambda s: None)
+    ear._wait, ear._deaf = 0.0, lambda: ""
+    real = ear._listen
+
+    def listen():
+        if len(opened) == 1:
+            raise OSError("no sound came in")
+        real()
+
+    monkeypatch.setattr(ear, "_listen", listen)
+    ear._audio.put(__import__("numpy").zeros(640, dtype="float32"))
+    ear._on.set()
+    with contextlib.suppress(SystemExit):
+        ear.run()
+    assert opened == ["clear", "plain", "clear"]

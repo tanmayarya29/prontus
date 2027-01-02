@@ -173,6 +173,7 @@ class Lift:
     It follows how loud the room is between words, so that a silent room is not turned into loud hiss."""
 
     TARGET, MOST = 0.06, 24.0
+    NEAR = 0.3   # of the loudness of the one speaking to us: what stays below it is other talk in the room
 
     def __init__(self) -> None:
         self._floor, self._level, self._gain, self._last = 0.002, 0.0, 1.0, (0.0, 0.0)
@@ -180,6 +181,8 @@ class Lift:
         self.begins = False   # something louder than the room, which may be the start of a word
         self.voice = False    # somebody can be heard at this moment
         self.whisper = False
+        self._own = 0.0      # how loud the one speaking to us is, forgotten over a few seconds
+        self.near = False    # it is them who can be heard, not a television across the room
 
     def __call__(self, audio):
         import numpy as np
@@ -199,6 +202,8 @@ class Lift:
         self._level *= 0.9985  # forget slowly how loud they were, so that a whisper after a shout still counts
         self.voice = level > max(self._floor * 4, self._level * 0.11, 2.5e-4)  # as loud as somebody speaking, also the soft last word
         self.begins = level > max(self._floor * 3, 2.5e-4)
+        self._own = max(self._own * 0.995, level if self.voice else 0.0)
+        self.near = self.voice and level > self._own * self.NEAR
         if level > self._floor * 2.5:  # somebody is speaking
             self._level = level if not self._level else 0.85 * self._level + 0.15 * level
             wanted = min(max(self.TARGET / max(self._level, 1e-5), 1.0), self.MOST)
@@ -209,6 +214,7 @@ class Lift:
 
 
 SILENT = 3.0  # seconds without any sound data at all: even an empty room gives some
+CLEAR_AGAIN = 120.0, 1800.0  # when the clear microphone failed: try it again after this long, then less and less often
 
 
 class Listener(threading.Thread):
@@ -230,6 +236,7 @@ class Listener(threading.Thread):
         self.online = None  # one more ear for what stays unclear, if the owner allowed it, see online.py
         self.unclear = 0    # how many phrases would have needed it
         self.plain, self._came, self._real = False, 0.0, 0.0  # which microphone, when sound last came, and when it was more than zeros
+        self._again, self._wait = float("inf"), CLEAR_AGAIN[0]  # when to give the clear microphone another turn
         self.tap: Callable | None = None  # gets the sound first, while the screen is shared
         self.on_known: Callable[[str], None] = lambda text: None  # told in a pause what was said so far, in the better reading
         self.whose = None   # knows the owner's voice, see whose.py
@@ -312,6 +319,10 @@ class Listener(threading.Thread):
             self._on.wait()
             self.plain = not self._clear() or fails % 2 == 1  # after a failure the other kind has its turn
             opened = self._came = self._real = time.monotonic()
+            # The plain one also hears what the Mac plays, so a request runs on for as long as a video talks. It is not for ever.
+            self._again = opened + self._wait if self.plain and self._clear() else float("inf")
+            if self.plain and self._clear():
+                self._wait = min(self._wait * 2, CLEAR_AGAIN[1])
             try:
                 # The microphone is only open while listening is on, so the orange dot tells the truth.
                 with self._plain_mic(fails > 0) if self.plain else ClearMic(self._hear_clear):
@@ -399,6 +410,7 @@ class Listener(threading.Thread):
         more = None  # what the ear online makes of it
         who = None  # whose voice it is, once that has been worked out
         told: str | None = None  # what was said about this pause: None for nothing yet, then "" and then the words
+        closing = False  # done speaking, while others can still be heard
         self._end.reset()
         try:
             while self._on.is_set():
@@ -417,12 +429,15 @@ class Listener(threading.Thread):
                         self._end.reset()
                     before.clear()
                     continue
+                if live is None and time.monotonic() > self._again:
+                    return  # in a quiet moment: run() opens the microphone anew
                 if live is None:
                     before.append(piece)
                     loud = loud + 1 if self.lift.begins else 0
                     if loud < 2:
                         continue
                     whole, spoke, since, shown, again, parts = list(before), loud, now, "", None, []
+                    closing = False
                     self._early, who = list(before), None
                     live = _Live(self, whole)
                     before.clear()
@@ -432,7 +447,8 @@ class Listener(threading.Thread):
                     if len(self._early) < 200:
                         self._early.append(piece)
                     live.feed(piece)
-                if self.lift.voice:
+                closing = closing and not self.lift.near  # they went on after all
+                if self.lift.voice and not closing:
                     since, spoke, told, more = now, spoke + 1, None, None
                     if again is not None and len(whole) * 0.04 >= 2.5:
                         # A long request is read in pieces, one at each pause, so that at the end only the last piece is left to read.
@@ -471,7 +487,10 @@ class Listener(threading.Thread):
                                 self.on_known(guess)
                 if not live.level:
                     self._end.behind(now)
-                over = self._end.update(max(text, known, key=len), now, self.lift.voice, seconds if self.careful is not None else 0.0)
+                over = self._end.update(max(text, known, key=len), now, self.lift.near, seconds if self.careful is not None else 0.0)
+                if over and again is None and self.careful is not None and self.lift.voice and not self.lift.near and not (live.level and self._sure(text) and self._quick(text)):
+                    # Only others are heard now, so there was no pause to use for the better reading. It begins here.
+                    again, closing, over = self.careful.start(whole), True, False
                 if over and again is not None and not known and not again.done() and now - since < 5 and not (live.level and self._sure(text) and self._quick(text)):
                     over = False  # the better reading is nearly there, and if they go on speaking meanwhile, all the better
                 if over:
